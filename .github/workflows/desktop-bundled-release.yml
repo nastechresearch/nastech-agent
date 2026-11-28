@@ -2374,16 +2374,11 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os
-          from scripts.releases.stable import require_success
+          from scripts.releases.stable import require_canary_success_env
           needs = json.loads(os.environ['RELEASE_NEEDS'])
-          required = list(needs)
-          # A skipped lane is not a failed lane: an unsigned canary dispatches no
-          # native smokes and its updater publishers are gated off on purpose.
-          if os.environ.get('SKIP_TESTS') == 'true':
-              required = [name for name in required if not name.startswith('smoke-')]
-          if os.environ.get('SKIP_SIGNED') == 'true':
-              required = [name for name in required if not name.endswith('-updater')]
-          require_success(needs, required)
+          # One policy for every gate: a declared skip lane may report
+          # skipped or success, never a failure.
+          require_canary_success_env(needs, os.environ, list(needs))
           PY
 
   commit-builds-summary:
@@ -2461,6 +2456,8 @@ jobs:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           BUNDLE_ENV_JSON: ${{ inputs.bundle_env }}
           RELEASE_NEEDS: ${{ toJSON(needs) }}
+          SKIP_TESTS: ${{ inputs.skip-tests }}
+          SKIP_SIGNED: ${{ inputs.skip-signed }}
           GH_TOKEN: ${{ github.token }}
         run: python -m scripts.releases.commit_build receipt
 
@@ -2654,6 +2651,8 @@ jobs:
           RELEASE_TAG_OBJECT: ${{ needs.validate.outputs.tag-object }}
           RELEASE_COMMIT: ${{ needs.validate.outputs.sha }}
           RELEASE_NEEDS: ${{ toJSON(needs) }}
+          SKIP_TESTS: ${{ inputs.skip-tests }}
+          SKIP_SIGNED: ${{ inputs.skip-signed }}
           CLOUDFLARE_R2_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
           CLOUDFLARE_R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
           CLOUDFLARE_R2_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
