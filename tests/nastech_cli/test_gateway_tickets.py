@@ -27,6 +27,7 @@ from gateway.runtime_bootstrap import TicketStore
 from tests.gateway.test_native_http_auth import daemon, headers
 from tests.gateway.test_normal_runtime_boot import control
 from tests.nastech_cli.test_gateway_attach import REPO, _attach, _serve
+from tests.fixtures.child_env import nastech_child_env
 
 
 @pytest.fixture
@@ -430,7 +431,7 @@ def _multiplexing_daemon(tmp_path, names):
     for name in names:
         (home / "profiles" / name).mkdir(parents=True)
         (home / "profiles" / name / "config.yaml").write_text(json.dumps(model))
-    env = {k: os.environ[k] for k in ("PATH", "LANG", "TZ", "TIRITH_ENABLED") if k in os.environ}
+    env = nastech_child_env(("PATH", "LANG", "TZ", "TIRITH_ENABLED"))
     env.update(HOME=str(user), USERPROFILE=str(user), NASTECH_HOME=str(home), PYTHONPATH=str(REPO),
                PYTHONUNBUFFERED="1")
     with (tmp_path / "gateway.log").open("w+") as log:

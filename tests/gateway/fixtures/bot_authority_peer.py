@@ -11,6 +11,7 @@ import threading
 from automation_peer import Model
 from local_recovery_probe import daemon, websocket, rpc
 from tests.waiting import async_wait_until
+from tests.fixtures.child_env import nastech_child_env
 
 
 def probe(base):
@@ -25,7 +26,7 @@ def probe(base):
     (home / 'config.yaml').write_text(json.dumps({'gateway': {'multiplex_profiles': False},
         'model': {'provider': 'custom', 'default': 'local-fixture', 'base_url': url},
         'auxiliary': {'title_generation': {'enabled': False}}}))
-    env = {k: os.environ[k] for k in ('PATH', 'LANG', 'TZ', 'TIRITH_ENABLED') if k in os.environ}
+    env = nastech_child_env(('PATH', 'LANG', 'TZ', 'TIRITH_ENABLED'))
     env.update(HOME=str(user), USERPROFILE=str(user), NASTECH_HOME=str(home), PYTHONPATH=str(root),
                OPENAI_API_KEY='loopback-only', OPENAI_BASE_URL=url)
 

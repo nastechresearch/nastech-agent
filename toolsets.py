@@ -211,12 +211,7 @@ TOOLSETS = {
     "nastech-email": _bundle("Email bot toolset - interact with Nastech via email (IMAP/SMTP)"),
     "nastech-mattermost": _bundle("Mattermost bot toolset - self-hosted team messaging (full access)"),
     "nastech-matrix": _bundle("Matrix bot toolset - decentralized encrypted messaging (full access)"),
-    "nastech-dingtalk": _bundle("DingTalk bot toolset - enterprise messaging platform (full access)"),
     "nastech-feishu": _bundle("Feishu/Lark bot toolset - enterprise messaging via Feishu/Lark (full access)", _FEISHU_TOOLS),
-    "nastech-weixin": _bundle("Weixin bot toolset - personal WeChat messaging via iLink (full access)"),
-    "nastech-qqbot": _bundle("QQBot toolset - QQ messaging via Official Bot API v2 (full access)"),
-    "nastech-wecom": _bundle("WeCom bot toolset - enterprise WeChat messaging (full access)"),
-    "nastech-wecom-callback": _bundle("WeCom callback toolset - enterprise self-built app messaging (full access)"),
     "nastech-sms": _bundle("SMS bot toolset - interact with Nastech via SMS (Twilio)"),
     "nastech-webhook": _ts("Webhook toolset - receive and process external webhook events", _NASTECH_WEBHOOK_SAFE_TOOLS),
     "nastech-gateway": _ts(
@@ -225,12 +220,19 @@ TOOLSETS = {
         includes=[
             "nastech-telegram", "nastech-discord", "nastech-whatsapp", "nastech-slack",
             "nastech-signal", "nastech-bluebubbles", "nastech-email",
-            "nastech-sms", "nastech-mattermost", "nastech-matrix", "nastech-dingtalk",
-            "nastech-feishu", "nastech-wecom", "nastech-wecom-callback", "nastech-weixin",
-            "nastech-qqbot", "nastech-webhook",
+            "nastech-sms", "nastech-mattermost", "nastech-matrix",
+            "nastech-feishu",
+            "nastech-webhook",
         ],
     ),
 }
+
+# Core-tools-only ``nastech-<platform>`` bundles of platforms that left core (their plugin registers no toolset).
+# A saved selection naming one (a cron job's ``enabled_toolsets``, a ``platform_toolsets`` row, delegation) still
+# resolves to the core tools it carried; they stay out of TOOLSETS, ``nastech-gateway`` and every listing so no
+# surface advertises an adapter core no longer ships.
+RETIRED_CORE_BUNDLES = {"nastech-weixin": _bundle("Weixin toolset (retired; Weixin is the weixin plugin)"),
+                        "nastech-qqbot": _bundle("QQ Bot toolset (retired; QQ Bot is the qqbot plugin)")}
 
 # Toolset -> the session platforms it exists for, from the specs that carry ``platforms``.
 TOOLSET_SESSION_PLATFORMS = {name: spec["platforms"] for name, spec in TOOLSETS.items() if "platforms" in spec}
@@ -276,7 +278,7 @@ def get_toolset(name: str, *, include_registry: bool = True) -> Optional[dict[st
     ``_get_platform_tools`` uses False so that a tool registered into a toolset but absent from a platform's
     static composite does not drop the whole toolset from inference. See issue #49622.
     """
-    toolset = TOOLSETS.get(name)
+    toolset = TOOLSETS.get(name) or RETIRED_CORE_BUNDLES.get(name)
     if not include_registry:
         return {**toolset, "tools": list(toolset.get("tools", [])), "includes": list(toolset.get("includes", []))} if toolset else None
 
@@ -341,7 +343,11 @@ def _plugin_platform_bundle(name: str) -> list[str]:
     try:
         from gateway.platform_registry import platform_registry
         if not platform_registry.is_registered(platform_name):
-            return []
+            # ``nastech-wecom-callback`` names platform ``wecom_callback``: toolset names use dashes
+            # where platform names use underscores (the name core's built-in bundle had).
+            platform_name = platform_name.replace("-", "_")
+            if not platform_registry.is_registered(platform_name):
+                return []
     except Exception:
         return []
     tools = set(_NASTECH_CORE_TOOLS)
@@ -484,7 +490,7 @@ def agent_tool_surface(agent: Any, tools: list[dict[str, Any]]) -> list[dict[str
 
 
 def validate_toolset(name: str) -> bool:
-    return (name in {"all", "*"} or name in TOOLSETS
+    return (name in {"all", "*"} or name in TOOLSETS or name in RETIRED_CORE_BUNDLES
             or name in _get_plugin_toolset_names() or name in _get_registry_toolset_aliases())
 
 

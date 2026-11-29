@@ -1,12 +1,12 @@
 ---
 sidebar_position: 4
 title: "Memory Providers"
-description: "External memory provider plugins — Honcho, OpenViking, Mem0, Hindsight, Holographic, RetainDB, ByteRover, Supermemory"
+description: "External memory provider plugins — Honcho, OpenViking, Mem0, Hindsight, Holographic, Supermemory, ByteRover, RetainDB"
 ---
 
 # Memory Providers
 
-Nastech Agent ships with 2 external memory provider plugins (RetainDB and ByteRover) that give the agent persistent, cross-session knowledge beyond the built-in MEMORY.md and USER.md, and more (such as Honcho, Hindsight, Supermemory and Holographic) are available from the [plugin catalog](./plugins.md). Only **one** external provider can be active at a time — the built-in memory is always active alongside it.
+External memory provider plugins give the agent persistent, cross-session knowledge beyond the built-in MEMORY.md and USER.md. They install from the [plugin catalog](./plugins.md) (Honcho, Hindsight, Supermemory, Mem0, OpenViking, Holographic, and the Nastech Labs ByteRover and RetainDB plugins). Only **one** external provider can be active at a time — the built-in memory is always active alongside it.
 
 ## Quick Start
 
@@ -22,9 +22,8 @@ Or set manually in `~/.nastech/config.yaml`:
 
 ```yaml
 memory:
-  provider: retaindb  # or byterover,
-                      # or honcho / hindsight / supermemory / mem0 / openviking / holographic
-                      # (plugin catalog — run `nastech plugins install <name>` first)
+  provider: honcho  # or hindsight / supermemory / mem0 / openviking / holographic / byterover / retaindb
+                    # (plugin catalog — run `nastech plugins install <name>` first)
 ```
 
 ## How It Works
@@ -604,60 +603,6 @@ If you installed Nastech Research's interim copy by URL (`NastechResearch/nastec
 
 ---
 
-### RetainDB
-
-Cloud memory API with hybrid search (Vector + BM25 + Reranking), 7 memory types, and delta compression.
-
-| | |
-|---|---|
-| **Best for** | Teams already using RetainDB's infrastructure |
-| **Requires** | RetainDB account + API key |
-| **Data storage** | RetainDB Cloud |
-| **Cost** | $20/month |
-
-**Tools (10):** `retaindb_profile` (user profile), `retaindb_search` (semantic search), `retaindb_context` (task-relevant context), `retaindb_remember` (store with type + importance), `retaindb_forget` (delete memories), plus file tools: `retaindb_upload_file`, `retaindb_list_files`, `retaindb_read_file`, `retaindb_ingest_file`, `retaindb_delete_file`
-
-**Setup:**
-```bash
-nastech memory setup    # select "retaindb"
-# Or manually:
-nastech config set memory.provider retaindb
-echo "RETAINDB_API_KEY=your-key" >> ~/.nastech/.env
-```
-
----
-
-### ByteRover
-
-Persistent memory via the `brv` CLI — hierarchical knowledge tree with tiered retrieval (fuzzy text → LLM-driven search). Local-first with optional cloud sync.
-
-| | |
-|---|---|
-| **Best for** | Developers who want portable, local-first memory with a CLI |
-| **Requires** | ByteRover CLI (`npm install -g byterover-cli` or [install script](https://byterover.dev)) |
-| **Data storage** | Local (default) or ByteRover Cloud (optional sync) |
-| **Cost** | Free (local) or ByteRover pricing (cloud) |
-
-**Tools:** `brv_query` (search knowledge tree), `brv_curate` (store facts/decisions/patterns), `brv_status` (CLI version + tree stats)
-
-**Setup:**
-```bash
-# Install the CLI first
-curl -fsSL https://byterover.dev/install.sh | sh
-
-# Then configure Nastech
-nastech memory setup    # select "byterover"
-# Or manually:
-nastech config set memory.provider byterover
-```
-
-**Key features:**
-- Automatic pre-compression extraction (saves insights before context compression discards them)
-- Knowledge tree stored at `$NASTECH_HOME/byterover/` (profile-scoped)
-- SOC2 Type II certified cloud sync (optional)
-
----
-
 ### Supermemory
 
 :::info Plugin catalog
@@ -750,11 +695,47 @@ Base URL precedence is `supermemory.json` → `SUPERMEMORY_BASE_URL` → `https:
 
 Supermemory used to ship inside the Nastech tree (and as the `nastech-agent[supermemory]` pip extra). If your `config.yaml` already has `memory.provider: supermemory`, there is nothing to do for most users:
 
-- `nastech update` installs the catalog plugin into every profile home that names the provider (this runs even when `security.allow_lazy_installs` is `false`).
+- `nastech update` installs the catalog plugin into every profile home that names the provider. Without a terminal (the Desktop app, a script, a service) a profile with `security.allow_lazy_installs: false` gets the `nastech -p <profile> plugins install supermemory` command instead.
 - If the plugin is still missing on the first agent start (`nastech chat`, the gateway, …), Nastech installs it and prints `✓ Memory provider 'supermemory' moved out of core — installed its plugin from the catalog (your memory.supermemory settings and data are unchanged).`
 - With `security.allow_lazy_installs: false`, the agent-start path instead logs one line — ``Memory provider 'supermemory' is not installed; security.allow_lazy_installs is off — run `nastech plugins install supermemory`.`` — and you run `nastech plugins install supermemory` yourself.
 
 What changes on disk: the plugin appears in `~/.nastech/plugins/supermemory/` and `config.yaml` gains `plugins.enabled: [supermemory]`. The Supermemory SDK is installed from the plugin's own package metadata, so the `nastech-agent[supermemory]` extra is no longer needed. `memory.provider`, `$NASTECH_HOME/supermemory.json`, the `SUPERMEMORY_*` keys in `.env` and the memories stored in your Supermemory account are untouched. Verify with `nastech memory status` (provider active) and `nastech plugins list` (plugin installed and enabled).
+
+### ByteRover and RetainDB (Nastech Labs)
+
+:::caution Nastech Labs plugins: not supported
+ByteRover and RetainDB used to ship inside Nastech. They now install from the plugin catalog as
+[Nastech Labs](https://github.com/NastechResearch/nastech-labs-plugins) plugins: built by Nastech Research,
+**not supported**, and likely not maintained going forward. Fixes from the community are welcome.
+A profile that already had `memory.provider: byterover` or `retaindb` gets the plugin installed
+automatically (same migration as the other providers below) with a one-time notice saying so.
+When a cron job migrates first, the notice waits for your next CLI, TUI, Desktop or chat session.
+A profile whose `plugins.disabled` lists the provider is left alone. The plugins need Nastech 0.22.0
+or newer.
+:::
+
+**ByteRover** — persistent memory via the external `brv` CLI: a hierarchical knowledge tree with
+tiered retrieval (fuzzy text, then LLM-driven search), local-first with optional cloud sync
+(`BRV_API_KEY`). Tools: `brv_query`, `brv_curate`, `brv_status`. Knowledge tree at
+`$NASTECH_HOME/byterover/`.
+
+```bash
+npm install -g byterover-cli          # the brv CLI (installed separately)
+nastech plugins install byterover
+nastech config set memory.provider byterover
+```
+
+**RetainDB** — cloud memory API (paid RetainDB account, `RETAINDB_API_KEY`; `RETAINDB_BASE_URL`
+for a self-hosted instance) with hybrid search over seven memory types, a user profile,
+remember/forget tools and a file store. Project names are derived per profile.
+
+```bash
+nastech plugins install retaindb
+nastech config set memory.provider retaindb
+echo "RETAINDB_API_KEY=your-key" >> ~/.nastech/.env
+```
+
+---
 
 ### Memori
 
@@ -801,9 +782,9 @@ package command. Restart Nastech after successful dependency preparation.
 | **Mem0** (plugin catalog) | Cloud/Self-hosted | Free/Paid | 4 | `nastech plugins install mem0` | Server-side LLM extraction + self-hosted/OSS modes |
 | **Hindsight** (plugin catalog) | Cloud/Local | Free/Paid | 3 | `nastech plugins install hindsight` | Knowledge graph + reflect synthesis |
 | **Holographic** (plugin catalog) | Local | Free | 2 | `nastech plugins install holographic` | HRR algebra + trust scoring |
-| **RetainDB** | Cloud | $20/mo | 10 | `requests` | Delta compression |
-| **ByteRover** | Local/Cloud | Free/Paid | 3 | `brv` CLI | Pre-compression extraction |
 | **Supermemory** (plugin catalog) | Cloud/Self-hosted | Free/Paid | 4 | `nastech plugins install supermemory` | Context fencing + session graph ingest + multi-container |
+| **ByteRover** (Nastech Labs, unsupported) | Local/Cloud | Free/Paid | 3 | `nastech plugins install byterover` + `brv` CLI | Pre-compression extraction |
+| **RetainDB** (Nastech Labs, unsupported) | Cloud | Paid | 10 | `nastech plugins install retaindb` | Delta compression |
 | **Memori** | Cloud | Free/Paid | 5 | `nastech-memori` | Tool-aware memory + structured recall |
 
 ## Profile Isolation
@@ -825,16 +806,21 @@ published through the [plugin catalog](./plugins.md). Hindsight moved first (see
 [Migrating from bundled Mem0](#migrating-from-bundled-mem0)) and OpenViking (see
 [Migrating from bundled OpenViking](#migrating-from-bundled-openviking)) and Holographic (now
 maintained by itpartypattaya, see
-[Migrating from bundled Holographic](#migrating-from-bundled-holographic)). RetainDB and
-ByteRover leave core on October 15, 2026; their standalone repositories are unmaintained and
-open for a new maintainer. Nothing changes for you: the
+[Migrating from bundled Holographic](#migrating-from-bundled-holographic)). Nothing changes for you: the
 provider name, the settings it reads, its data directory and its tools stay the same.
 When a provider you have configured stops shipping with Nastech, `nastech update` installs its
-catalog plugin for every profile that names it; if you update through the Desktop app, the
+catalog plugin for every profile that names it (only providers that shipped with Nastech: a
+`memory.provider` naming any other catalog plugin is never installed for you); if you update through the Desktop app, the
 agent does the same the first time it starts. Every outcome is shown to you — in the terminal,
 in Desktop, or with the first reply on a messaging platform. If the install cannot happen
 (`security.allow_lazy_installs: false`, offline, declined), the warning includes the exact
 `nastech plugins install <name>` command.
+
+ByteRover and RetainDB found no maintainer, so they moved to the
+[Nastech Labs](https://github.com/NastechResearch/nastech-labs-plugins) repository instead (built by
+Nastech Research, not supported). They migrate the same way: `nastech update` or the next agent start
+installs the catalog plugin for a profile that names one, and that install line adds once that it
+is now an unsupported Nastech Labs plugin. Your config, data directory and keys stay as they are.
 
 ## Building a Memory Provider
 

@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.nastech_cli.test_plugin_host import _home_with_plugins
+from tests.nastech_cli.plugin_host_support import _home_with_plugins
 
 TERN = {'name': 'nastech-tern', 'version': '0.4.1'}
 

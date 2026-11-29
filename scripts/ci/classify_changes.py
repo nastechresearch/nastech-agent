@@ -371,7 +371,7 @@ _UPDATE_DEPENDENCIES = (
     "nastech_cli/desktop_build_reuse.py",  # source_build keeps the packaged app when no input changed
     "nastech_cli/desktop_release_holders.py",  # main_desktop names/closes a holder of release/ on a failed swap
     "nastech_cli/memory_provider_migration.py",
-    "nastech_cli/left_core_migration.py",  # source_build migrates plugins that left core
+    "nastech_cli/left_core_migration/",  # source_build migrates plugins that left core
     "nastech_cli/default_plugins.py",  # the update tail and boot bootstrap install catalog defaults
     "nastech_cli/config_version_stamp.py",  # post_update converts legacy AGENT_BROWSER_* before stamping
     "nastech_cli/web_build_limits.py",  # source_build caps the dashboard Node build
@@ -409,6 +409,7 @@ _UPDATE_DEPENDENCIES = (
     "nastech_platform/resolver/__init__.py",  # update_cmd_commit's interpreter lookup
     "nastech_platform/resolver/base.py",
     "nastech_platform/resolver/core.py",
+    "nastech_platform/resolver/git.py",  # macOS CLT git guard used by _subprocess_compat and source_check
     "agent/curator.py",
     "plugins/memory/__init__.py",
     "agent/checkpoints/maintenance.py",

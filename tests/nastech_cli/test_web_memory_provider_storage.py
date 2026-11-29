@@ -5,6 +5,7 @@ core coerces values, keeps secrets write-only, and never opens the file itself."
 import json
 
 import pytest
+from tests.fixtures.child_env import nastech_child_env
 
 _INIT = """
 import json
@@ -322,7 +323,7 @@ def test_the_enable_command_run_from_another_shell_enables_only_the_inspected_ho
 
     # A shell somewhere else follows the notice: its own NASTECH_HOME (or none), with NASTECH_HOME set when told to.
     repo = Path(__file__).resolve().parents[2]
-    env = {k: v for k, v in os.environ.items() if not k.startswith("NASTECH_")}
+    env = nastech_child_env(lambda k: not k.startswith("NASTECH_"))
     env.update(HOME=str(tmp_path), PYTHONPATH=str(repo), **({"NASTECH_HOME": str(tmp_path / shell)} if shell else {}))
     told = re.search(r"with NASTECH_HOME set to (.+)\.$", notice)
     if told:

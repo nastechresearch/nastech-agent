@@ -12,7 +12,7 @@ Full docs: https://nastechresearch.github.io/nastech-agent/docs/integrations/pro
 | anthropic | API key | `ANTHROPIC_API_KEY` (also `CLAUDE_CODE_OAUTH_TOKEN`) |
 | nastech | OAuth device code | `nastech auth add nastech` (or `NASTECH_API_KEY`) |
 | openai-codex | OAuth | `nastech auth add openai-codex` |
-| qwen-oauth | OAuth | `nastech auth add qwen-oauth` |
+| qwen-oauth | OAuth (discontinued) | Existing `~/.qwen/oauth_creds.json` only; new users pick `alibaba-token-plan`, `alibaba-coding-plan` or `alibaba` |
 | minimax-oauth | OAuth | `nastech auth add minimax-oauth` |
 | gemini | API key | `GOOGLE_API_KEY` or `GEMINI_API_KEY` |
 | xai | API key | `XAI_API_KEY` (SuperGrok OAuth also supported) |

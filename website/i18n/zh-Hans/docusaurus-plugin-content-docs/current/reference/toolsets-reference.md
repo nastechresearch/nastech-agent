@@ -101,16 +101,11 @@ nastech tools                            # curses UI to enable/disable per platf
 | `nastech-email` | 与 `nastech-cli` 相同。 |
 | `nastech-sms` | 与 `nastech-cli` 相同。 |
 | `nastech-bluebubbles` | 与 `nastech-cli` 相同。 |
-| `nastech-dingtalk` | 与 `nastech-cli` 相同。 |
 | `nastech-feishu` | 添加了五个 `feishu_doc_*` / `feishu_drive_*` 工具（仅由文档评论处理器使用，不用于常规聊天适配器）。 |
-| `nastech-qqbot` | 与 `nastech-cli` 相同。 |
-| `nastech-wecom` | 与 `nastech-cli` 相同。 |
-| `nastech-wecom-callback` | 与 `nastech-cli` 相同。 |
-| `nastech-weixin` | 与 `nastech-cli` 相同。 |
 | `nastech-webhook` | 与 `nastech-cli` 相同。 |
 | `nastech-gateway` | 内部 gateway 编排器工具集——所有 `nastech-<platform>` 工具集的并集；当 gateway 需要接受任意消息来源时使用。 |
 
-由插件提供的平台会获得一个隐式的 `nastech-<platform>` 工具集，且不属于 `nastech-gateway`。例如，安装插件目录中的 `homeassistant` 插件后，`nastech-homeassistant` 仍可解析，但它已不再是内置工具集。
+由插件提供的平台会获得一个隐式的 `nastech-<platform>` 工具集，且不属于 `nastech-gateway`。例如，安装插件目录中的 `homeassistant` / `weixin` 插件后（`weixin` 默认安装），`nastech-homeassistant` / `nastech-weixin` 仍可解析，但它们已不再是内置工具集。
 
 ## 动态工具集
 
