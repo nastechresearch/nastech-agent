@@ -89,6 +89,41 @@ def require_success(needs: dict, required: list[str]) -> None:
         raise ValueError("Release blocked: " + ", ".join(failures))
 
 
+def require_canary_success(needs: dict, required: list[str], *, skip_tests: bool = False,
+                           skip_signed: bool = False) -> None:
+    """The canary gate with the dispatch's declared skip lanes applied.
+
+    An unsigned canary dispatches no native smokes (``skip-tests``) and gates its
+    updater publishers off (``skip-signed``). Those jobs may report ``skipped``
+    or ``success``; every other job must still succeed. A failure is never
+    admitted as a skip. The workflow builds table and the protected-head
+    controller share this policy so they cannot drift apart again.
+    """
+    if not required or len(set(required)) != len(required):
+        raise ValueError("Invalid required-job list")
+    failures = []
+    for name in required:
+        allowed = {"success"}
+        if skip_tests and name.startswith("smoke-"):
+            allowed.add("skipped")
+        if skip_signed and name.endswith("-updater"):
+            allowed.add("skipped")
+        result = needs.get(name, {}).get("result", "missing")
+        if result not in allowed:
+            failures.append(f"{name}={result} (expected {' or '.join(sorted(allowed))})")
+    if failures:
+        raise ValueError("Release blocked: " + ", ".join(failures))
+
+
+def require_canary_success_env(needs: dict, env: dict[str, str], required: list[str]) -> None:
+    """Apply the canary gate using the dispatch's declared skip lanes from env."""
+    require_canary_success(
+        needs, required,
+        skip_tests=env.get("SKIP_TESTS") == "true",
+        skip_signed=env.get("SKIP_SIGNED") == "true",
+    )
+
+
 # Each signed-package upgrade arm and the transitions job that plans it.
 PACKAGED_BY = {"macos-packaged-arm64": "transitions-darwin-arm64",
                "windows-packaged": "transitions-win32"}

@@ -145,9 +145,17 @@ def canary_publisher(jobs: dict) -> str:
 
 
 def phase_result(jobs: dict) -> str:
-    """The stable-phase verdict: the job that judges every phase job's result."""
+    """The stable-phase verdict: the job that judges every phase job's result.
+
+    The env keys alone are not unique: the post-build commit receipt also reads
+    RELEASE_NEEDS/SKIP_TESTS/RELEASE_PHASE now that it shares the canary skip
+    policy. The verdict is the step that actually computes ``phase_jobs(...)``;
+    keying on that keeps the lookup structural and still fails loudly if the
+    verdict job moves or is renamed.
+    """
     return _only([name for name, job in jobs.items()
                   if any({"RELEASE_NEEDS", "SKIP_TESTS", "RELEASE_PHASE"} <= set(step.get("env") or {})
+                         and "phase_jobs(" in (step.get("run") or "")
                          for step in job.get("steps", []))], "stable phase result")
 
 
