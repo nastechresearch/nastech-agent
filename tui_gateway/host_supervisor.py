@@ -21,6 +21,7 @@ from typing import Any
 
 from nastech_constants import get_nastech_home
 from nastech_cli._startup_fast import project_root_str
+from nastech_platform.resolver.git import inspect_git
 from tools.environments.local import nastech_subprocess_env
 
 logger = logging.getLogger(__name__)
@@ -92,6 +93,8 @@ def _check_output(argv: list[str], **kwargs: Any) -> str:
 
 def _build_sha() -> str:
     """HEAD sha or ``"unknown"``; shared with ``compute_host`` so the hello handshake agrees."""
+    if not inspect_git(cwd=_repo_root()).usable:
+        return "unknown"
     return _check_output(["git", "rev-parse", "HEAD"], cwd=str(_repo_root())) or "unknown"
 
 

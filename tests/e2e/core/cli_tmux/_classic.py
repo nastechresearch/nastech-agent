@@ -43,6 +43,7 @@ from typing import Callable
 import pytest
 
 from tests.fakes.fake_llm_provider import MODEL_ID, OFFER_VERSION
+from tests.fixtures.child_env import nastech_child_env
 
 
 def require_tmux() -> None:
@@ -60,7 +61,7 @@ def require_tmux() -> None:
 REPO_ROOT = Path(__file__).resolve().parents[4]
 COLS, ROWS = 160, 50
 PROMPT = "\u276f"
-STATUS_BAR = f"\U00013103 {MODEL_ID}"
+STATUS_BAR = f"\u2624 {MODEL_ID}"
 _DIGITS = re.compile(r"\d")
 _TRACEBACK = "Traceback (most recent call last)"
 
@@ -172,7 +173,7 @@ class ClassicHome:
     def env(self) -> dict[str, str]:
         """Allowlisted child env: no inherited NASTECH_*, provider keys, display or TMUX variables."""
         keep = ("PATH", "LANG", "USER", "LOGNAME", "SHELL", "TMPDIR")
-        env = {k: os.environ[k] for k in keep if k in os.environ}
+        env = nastech_child_env(keep)
         env.update({
             "LC_ALL": "C.UTF-8", "LANG": "C.UTF-8", "TERM": "xterm-256color", "TZ": "UTC",
             "HOME": str(self.home), "NASTECH_HOME": str(self.nastech_home), "PYTHONPATH": str(REPO_ROOT),

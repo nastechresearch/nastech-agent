@@ -188,16 +188,35 @@ def test_launcher_skips_user_cache_redirect_when_marker_present(tmp_path):
         sys.pycache_prefix = original
 
 
-def test_launcher_keeps_user_cache_redirect_without_marker(tmp_path):
+@pytest.mark.platforms("windows")
+def test_launcher_keeps_user_cache_redirect_without_marker_win32(tmp_path):
     ns = _load_wrapper()
     payload = _make_payload(tmp_path)
     here = payload / "bin"
     here.mkdir()
+    # The user cache root on win32 is %LOCALAPPDATA%\nastech\pycache. Host-native
+    # per tests/AGENTS.md: no sys.platform patching, the windows lane owns this arm.
+    environ = {"LOCALAPPDATA": str(tmp_path / "userhome")}
+    original = sys.pycache_prefix
+    try:
+        ns["configure"](str(here), environ=environ)
+        assert environ["PYTHONPYCACHEPREFIX"] == str(tmp_path / "userhome" / Path("nastech", "pycache"))
+    finally:
+        sys.pycache_prefix = original
+
+
+@pytest.mark.platforms("posix")
+def test_launcher_keeps_user_cache_redirect_without_marker_posix(tmp_path):
+    ns = _load_wrapper()
+    payload = _make_payload(tmp_path)
+    here = payload / "bin"
+    here.mkdir()
+    # Elsewhere the user cache root is $HOME/.cache/nastech-pycache; the posix
+    # lane owns this arm.
     environ = {"HOME": str(tmp_path / "userhome")}
     original = sys.pycache_prefix
     try:
         ns["configure"](str(here), environ=environ)
-        assert environ["PYTHONPYCACHEPREFIX"] == str(
-            tmp_path / "userhome" / ".cache" / "nastech-pycache")
+        assert environ["PYTHONPYCACHEPREFIX"] == str(tmp_path / "userhome" / Path(".cache", "nastech-pycache"))
     finally:
         sys.pycache_prefix = original

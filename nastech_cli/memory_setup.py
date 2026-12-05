@@ -262,7 +262,8 @@ def cmd_setup(args) -> None:
     providers = _get_available_providers()
     if not providers:
         print("\n  No memory provider plugins detected.")
-        print("  Install a plugin to ~/.nastech/plugins/ and try again.\n")
+        print("  Install one from the plugin catalog (e.g. `nastech plugins install honcho`; "
+              "`nastech plugins browse` lists them) and try again.\n")
         return
 
     items = [(name, f"— {desc}") for name, desc, _ in providers]

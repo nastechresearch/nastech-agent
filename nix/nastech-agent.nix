@@ -3,7 +3,7 @@
 # callPackage auto-wires nixpkgs args; flake inputs are passed explicitly.
 # Users override via:
 #   pkgs.nastech-agent.override { extraPythonPackages = [...]; }
-#   pkgs.nastech-agent.override { extraDependencyGroups = [ "google-meet" ]; }
+#   pkgs.nastech-agent.override { extraDependencyGroups = [ "mistral" ]; }
 # Both extras add to what the package ships. The shipped groups live in
 # defaultDependencyGroups (set by packages.nix for `full`/`messaging`), so a
 # plain override of the extras never drops them.

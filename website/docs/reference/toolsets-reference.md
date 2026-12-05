@@ -106,16 +106,11 @@ Platform toolsets define the complete tool configuration for a deployment target
 | `nastech-email` | Same as `nastech-cli`. |
 | `nastech-sms` | Same as `nastech-cli`. |
 | `nastech-bluebubbles` | Same as `nastech-cli`. |
-| `nastech-dingtalk` | Same as `nastech-cli`. |
 | `nastech-feishu` | Adds the five `feishu_doc_*` / `feishu_drive_*` tools (only used by the document-comment handler, not the regular chat adapter). |
-| `nastech-qqbot` | Same as `nastech-cli`. |
-| `nastech-wecom` | Same as `nastech-cli`. |
-| `nastech-wecom-callback` | Same as `nastech-cli`. |
-| `nastech-weixin` | Same as `nastech-cli`. |
 | `nastech-webhook` | Restricted safe subset — only `web_search`, `web_extract`, `vision_analyze`, and `clarify`. Webhook-triggered runs get no terminal, file, or browser access. |
 | `nastech-gateway` | Internal gateway orchestrator toolset — union of every `nastech-<platform>` toolset; used when the gateway needs to accept any message source. |
 
-Platforms provided by plugins get an implicit `nastech-<platform>` bundle that is not part of `nastech-gateway`. For example, `nastech-homeassistant` and `nastech-yuanbao` still resolve once the `homeassistant` / `yuanbao` catalog plugin is installed, but they are no longer built-in toolsets.
+Platforms provided by plugins get an implicit `nastech-<platform>` bundle that is not part of `nastech-gateway`. For example, `nastech-homeassistant`, `nastech-yuanbao`, `nastech-dingtalk`, `nastech-wecom` / `nastech-wecom-callback`, `nastech-weixin` and `nastech-qqbot` still resolve once the `homeassistant` / `yuanbao` / `dingtalk` / `wecom` / `weixin` / `qqbot` catalog plugin is installed (`weixin` is installed by default), but they are no longer built-in toolsets.
 
 ## Dynamic Toolsets
 

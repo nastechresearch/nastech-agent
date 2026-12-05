@@ -10,6 +10,7 @@ import pytest
 
 from nastech_cli.config_defaults import DEFAULT_CONFIG
 from nastech_constants import reset_nastech_home_override, set_nastech_home_override
+from nastech_cli.left_core_migration import migrate as lcm_migrate
 
 _AB_ENV = ("AGENT_BROWSER_EXECUTABLE_PATH", "AGENT_BROWSER_PROFILE", "AGENT_BROWSER_ARGS",
            "AGENT_BROWSER_HEADED", "AGENT_BROWSER_ENGINE")
@@ -72,7 +73,7 @@ def _boot_agents(home, monkeypatch, starts: int) -> list[str]:
     from nastech_cli import post_update
 
     monkeypatch.setenv("NASTECH_HOME", str(home))
-    monkeypatch.setattr(lcm, "_attempted", set())
+    monkeypatch.setattr(lcm_migrate, "_attempted", set())
     post_update.step_migrate_config()
     said = []
     for _ in range(starts):

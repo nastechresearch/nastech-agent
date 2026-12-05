@@ -173,8 +173,7 @@ def admit_transaction(policy: str, env: dict, *, require_published: bool = False
         raise ChannelError("Invalid protected release policy")
     if env.get("GITHUB_WORKFLOW_REF") != expected:
         raise ChannelError("Protected publication requires its existing release workflow")
-    stable.require_canary_success_env(
-        json.loads(env.get("RELEASE_NEEDS", "{}")), env, list(required))
+    stable.require_success(json.loads(env.get("RELEASE_NEEDS", "{}")), list(required))
     commit = require_commit(env.get("RELEASE_COMMIT"))
     expected_object = require_commit(env.get("RELEASE_TAG_OBJECT"))
     try:

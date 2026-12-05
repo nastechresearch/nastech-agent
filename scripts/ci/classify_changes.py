@@ -371,7 +371,7 @@ _UPDATE_DEPENDENCIES = (
     "nastech_cli/desktop_build_reuse.py",  # source_build keeps the packaged app when no input changed
     "nastech_cli/desktop_release_holders.py",  # main_desktop names/closes a holder of release/ on a failed swap
     "nastech_cli/memory_provider_migration.py",
-    "nastech_cli/left_core_migration.py",  # source_build migrates plugins that left core
+    "nastech_cli/left_core_migration/",  # source_build migrates plugins that left core
     "nastech_cli/default_plugins.py",  # the update tail and boot bootstrap install catalog defaults
     "nastech_cli/config_version_stamp.py",  # post_update converts legacy AGENT_BROWSER_* before stamping
     "nastech_cli/web_build_limits.py",  # source_build caps the dashboard Node build
@@ -409,6 +409,7 @@ _UPDATE_DEPENDENCIES = (
     "nastech_platform/resolver/__init__.py",  # update_cmd_commit's interpreter lookup
     "nastech_platform/resolver/base.py",
     "nastech_platform/resolver/core.py",
+    "nastech_platform/resolver/git.py",  # macOS CLT git guard used by _subprocess_compat and source_check
     "agent/curator.py",
     "plugins/memory/__init__.py",
     "agent/checkpoints/maintenance.py",
@@ -452,7 +453,9 @@ _E2E_LANES: dict[str, tuple[str, ...]] = {
         # The state.db torture chamber and the compaction/exactly-once
         # suites are the only tests that run real concurrent writers.
         "persistence/sqlite/",
-        "sqlite_support.py",  # journal mode, WAL fallback and durability barriers
+        # journal mode, WAL fallback and durability barriers; MOVES folds nastech_state_wal into it, so the
+        # guards see it under that oldest name
+        original_path("sqlite_support.py"),
         # Messaging-gated gateway cases: only the e2e job installs the real
         # Discord/Telegram SDKs (tests.yml "Run messaging-gated gateway cases").
         "tests/gateway/test_session_terminal_cwd_restart.py",
@@ -493,6 +496,10 @@ _E2E_LANES: dict[str, tuple[str, ...]] = {
         "nastech_agent/__init__.py",
         "nastech_agent/compat/",
         "nastech_cli/main_install",
+        # The old-backend notice (nastech_cli/update_backend_notice.py) reads the backend-migration marker.
+        "nastech_cli/backend_migration_marker.py",
+        # The same notice asks whether a plugin runs the profile elsewhere, and prints nothing when one does.
+        "nastech_cli/profiles_run_elsewhere.py",
         *_UPDATE_PIPELINE,
         *_UPDATE_ENTRY_POINTS,
         *_UPDATE_DEPENDENCIES,

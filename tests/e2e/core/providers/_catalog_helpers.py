@@ -41,10 +41,7 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 # "vendor CONNECT then silence" kill: healthy rows CONNECT their own vendor host during startup
 # (deepinfra's catalog fetch) and then do seconds of CPU-bound init before the first inference,
 # which a loaded CI runner stretches past any fixed grace (it killed a healthy deepinfra turn).
-# A healthy row's route resolution and model probes took up to 110 s on an unloaded host;
-# 75 s killed turns before they reached the fake. 180 s matches the other provider harnesses
-# (_openai_helpers 150 s, _anthropic_helpers and _native_helpers 180 s).
-TURN_TIMEOUT = 180.0
+TURN_TIMEOUT = 75.0
 SHARDS = 3
 FINAL = "CATALOG-TURN-COMPLETE"
 
@@ -73,11 +70,8 @@ UNREDIRECTABLE_AUTH = {
 KEYLESS_PROVIDERS = {
     "custom": "user-defined endpoint keyed by config api_key; covered by test_chat_custom_endpoint.py",
 }
-# Hosts a hermetic run may reach without carrying any vendor credential:
-# models.dev (catalog metadata) and openrouter.ai (the model-metadata catalog the
-# CLI fetches at startup). Neither carries a key, so neither is a foreign-key
-# egress; `no_foreign_key_on_wire` independently checks credentials on the wire.
-CREDENTIAL_FREE_HOSTS = frozenset({"models.dev:443", "openrouter.ai:443"})
+# Hosts a hermetic run may reach without carrying any vendor credential.
+CREDENTIAL_FREE_HOSTS = frozenset({"models.dev:443"})
 
 _SECRET_SUFFIXES = ("_API_KEY", "_TOKEN", "_SECRET", "_ACCESS_KEY", "_KEY")
 _PASSTHROUGH = frozenset({"PATH", "LANG", "LANGUAGE", "USER", "LOGNAME", "SHELL", "TMPDIR", "TZ"})
@@ -118,6 +112,9 @@ class Row:
     # The declared transport is mandated by the provider's OWN host (e.g. a Responses-native
     # endpoint); at a foreign base URL the product speaks plain chat completions instead.
     host_mandated: bool = False
+    # Bundled plugin directory under ``plugins/model-providers/`` that registered this profile
+    # (multi-profile plugins such as ``google/`` register multiple profiles from one dir).
+    plugin_dir: str | None = None
 
     @property
     def dialect(self) -> str | None:
@@ -162,15 +159,43 @@ class Row:
 _CATALOG: list[Row] | None = None
 
 _DISCOVER = """
-import json, providers
+import inspect, json, providers
+from pathlib import Path
+from nastech_agent.compat.paths import current_path
 from nastech_cli.providers import host_mandated_api_mode
+
+root = (Path.cwd() / current_path("plugins") / "model-providers").resolve()
+plugin_dir_of = {}
+orig_register = providers.register_provider
+
+def _observe_register(profile):
+    frame = inspect.currentframe()
+    try:
+        frame = frame.f_back if frame is not None else None
+        while frame is not None:
+            filename = frame.f_globals.get("__file__")
+            if filename:
+                try:
+                    rel = Path(filename).resolve().relative_to(root)
+                except ValueError:
+                    rel = None
+                if rel is not None and rel.parts:
+                    plugin_dir_of[profile.name] = rel.parts[0]
+                    break
+            frame = frame.f_back
+    finally:
+        del frame
+    return orig_register(profile)
+
+providers.register_provider = _observe_register
 out = []
 for p in providers.list_providers():
     key = next((e for e in p.env_vars if not e.endswith("_BASE_URL")), None)
     out.append(dict(name=p.name, api_mode=p.api_mode, auth_type=p.auth_type, key_env=key,
                     base_url=p.base_url, aliases=list(p.aliases),
                     supports_model_listing=bool(p.supports_model_listing),
-                    host_mandated=host_mandated_api_mode(p.base_url) is not None))
+                    host_mandated=host_mandated_api_mode(p.base_url) is not None,
+                    plugin_dir=plugin_dir_of.get(p.name)))
 print("CATALOG=" + json.dumps(out))
 """
 
@@ -320,8 +345,7 @@ def evaluate(t: TurnResult, catalog: list[Row]) -> dict[str, bool]:
     main = [r for r in inference if isinstance(r.body, dict) and r.body.get("tools")]
     answered = [r for r in main if r.dialect != "unknown"]
     foreign = t.secrets - {t.own_key}
-    foreign_hosts = ((provider_hosts([r for r in catalog if r.name != t.row.name])
-                      - provider_hosts([t.row])) - CREDENTIAL_FREE_HOSTS)
+    foreign_hosts = provider_hosts([r for r in catalog if r.name != t.row.name]) - provider_hosts([t.row])
     return {
         "turn_completed": t.rc == 0 and FINAL in t.stdout,
         # The fake answers ONLY the exact configured base path + dialect endpoint (else 404,
