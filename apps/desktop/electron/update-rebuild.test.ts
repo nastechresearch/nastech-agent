@@ -25,7 +25,7 @@ test('shouldRetryRebuild retries only on a non-success exit', () => {
 })
 
 test('a clean first rebuild runs once and does not retry', async () => {
-  const codes = []
+  const codes: number[] = []
 
   const result = await runRebuildWithRetry(attempt => {
     codes.push(attempt)
@@ -38,7 +38,7 @@ test('a clean first rebuild runs once and does not retry', async () => {
 })
 
 test('a failed first rebuild retries once and succeeds', async () => {
-  const codes = []
+  const codes: number[] = []
 
   const result = await runRebuildWithRetry(attempt => {
     codes.push(attempt)
@@ -51,7 +51,7 @@ test('a failed first rebuild retries once and succeeds', async () => {
 })
 
 test('a rebuild that keeps failing runs at most twice and reports the failure', async () => {
-  const codes = []
+  const codes: number[] = []
 
   const result = await runRebuildWithRetry(attempt => {
     codes.push(attempt)

@@ -20,6 +20,18 @@ from scripts.releases import lanes as lane_set
 from scripts.releases.stable import read_admitted_candidate, accepted_smoke_results, validate_candidates
 
 
+def release_channel(tag: str) -> str:
+    """The channel an accepted candidate publishes to: ``canary`` for a canary tag, else ``stable``.
+
+    The tag decides, never a caller flag, so a stable candidate can never write a canary feed or
+    the reverse (scripts/termux/deb_version.py and scripts/releases/r2.py key on it the same way)."""
+    from nastech_cli.update_channel import is_canary_tag
+
+    if tag.startswith("commit."):
+        raise ValueError(f"Commit builds publish to no release channel: {tag!r}")
+    return "canary" if is_canary_tag(tag) else "stable"
+
+
 def sha256_file(file: Path) -> str:
     with file.open("rb") as handle:
         return hashlib.file_digest(handle, "sha256").hexdigest()
@@ -179,6 +191,57 @@ def record(platform: str, arch: str, root: Path, tag: str, commit: str, out: Pat
         row["signed"] = False
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(row, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+
+
+def select_windows_bundles(names: Iterable[str]) -> tuple[str, dict[str, str]]:
+    """Select the universal out-of-store ``.msixbundle`` and any per-arch pair.
+
+    Accepts either historical universal-only sets (``*-win.msixbundle``) or a
+    complete 3-bundle set (universal + ``-win-x64.msixbundle`` +
+    ``-win-arm64.msixbundle``). Rejects incomplete per-arch sets and
+    unrecognized non-Store ``.msixbundle`` filenames loudly.
+    """
+    universal: list[str] = []
+    by_arch: dict[str, list[str]] = {"x64": [], "arm64": []}
+    for name in names:
+        if not name.endswith(".msixbundle") or name.startswith("Store-"):
+            continue
+        if name.endswith("-win.msixbundle"):
+            universal.append(name)
+        elif name.endswith("-win-x64.msixbundle"):
+            by_arch["x64"].append(name)
+        elif name.endswith("-win-arm64.msixbundle"):
+            by_arch["arm64"].append(name)
+        else:
+            raise ValueError(f"Unrecognized Windows bundle filename: {name}")
+    if len(universal) != 1:
+        raise ValueError(f"Expected one universal bundle, found {universal}")
+    if not by_arch["x64"] and not by_arch["arm64"]:
+        return universal[0], {}
+    if len(by_arch["x64"]) != 1 or len(by_arch["arm64"]) != 1:
+        raise ValueError(
+            f"Incomplete per-arch Windows bundles (expected both x64 and arm64): {by_arch}"
+        )
+    return universal[0], {"x64": by_arch["x64"][0], "arm64": by_arch["arm64"][0]}
+
+
+def validate_windows_arch_bundle(bundle: Path, row: dict) -> None:
+    """Verify a single-architecture ``.msixbundle`` matches its package row and arch."""
+    with zipfile.ZipFile(bundle) as archive:
+        manifest = ET.fromstring(archive.read("AppxMetadata/AppxBundleManifest.xml"))
+    identity = manifest.find("{*}Identity")
+    if identity is None or any(identity.get(attr) != row[field] for attr, field in
+                               (("Name", "identity"), ("Publisher", "publisher"), ("Version", "version"))):
+        raise ValueError("Per-arch bundle identity does not match its package")
+    arches = sorted(
+        p.get("Architecture", "")
+        for p in manifest.findall("{*}Packages/{*}Package")
+        if p.get("Type") == "application"
+    )
+    if arches != [row["arch"]]:
+        raise ValueError(
+            f"Per-arch bundle architecture mismatch: expected [{row['arch']}], found {arches}"
+        )
 
 
 def validate_windows_bundle(bundle: Path, windows: list[dict]) -> None:
@@ -378,6 +441,22 @@ def publish_canary_appinstaller(root: Path, *, tag: str, variant: str, bundle: P
     # A failed upload or HEAD verification leaves the previous pointer intact.
     put(tag=tag, key=f"{directory}/{bundle.name}", file=bundle, key_is_full=True, immutable=True)
     put(tag=tag, key=f"{directory}/{descriptor.name}", file=descriptor, key_is_full=True)
+
+
+def write_embedded_appinstaller(out: Path, *, tag: str, archive: str, bundle: str, identity: str,
+                                publisher: str, version: str, public_base: str) -> None:
+    """The Update.appinstaller a sideload MSIX embeds for uap13:AutoUpdate: the descriptor this
+    release's promotion publishes, so the installed package binds to the feed it will update from.
+    Stable serves the receipt-bound archive copy of the bundle (promote); canary the copy
+    publish_canary_appinstaller keeps beside its feed."""
+    from scripts.releases.r2 import staging_key_for
+
+    channel = release_channel(tag)
+    base = public_base.rstrip("/")
+    feed = f"releases/win32/{channel}"
+    artifact = staging_key_for(archive, bundle) if channel == "stable" else f"{feed}/{bundle}"
+    write_appinstaller(out, identity=identity, publisher=publisher, version=version,
+                       self_uri=f"{base}/{feed}/{channel}.appinstaller", artifact_uri=f"{base}/{artifact}")
 
 
 def publish_pointer(manifest: dict, public_base: str, key: str, file: Path) -> None:
