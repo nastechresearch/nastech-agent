@@ -562,3 +562,44 @@ def test_the_r2_archive_urls_are_unchanged_by_the_store_seam(staged_candidate):
     attempt = manifest['archive']
     for file in manifest['files']:
         assert file['url'] == f"{base}/releases/tag/{attempt}/{file['path']}"
+
+
+def test_select_windows_bundles_accepts_universal_only_and_complete_three_bundle_sets():
+    universal = 'App-win.msixbundle'
+    names = [universal, 'Store-App-win.msixbundle', 'notes.txt']
+    assert artifacts.select_windows_bundles(names) == (universal, {})
+
+    complete = [universal, 'App-win-x64.msixbundle', 'App-win-arm64.msixbundle']
+    assert artifacts.select_windows_bundles(complete) == (
+        universal, {'x64': 'App-win-x64.msixbundle', 'arm64': 'App-win-arm64.msixbundle'})
+
+
+@pytest.mark.parametrize('names', [
+    ['App-win-x64.msixbundle'],
+    ['App-win.msixbundle', 'App-win-x64.msixbundle'],
+    ['App-win.msixbundle', 'Other-win.msixbundle'],
+    ['App-win.msixbundle', 'App-win-ia32.msixbundle'],
+])
+def test_select_windows_bundles_rejects_incomplete_or_unrecognized_sets(names):
+    with pytest.raises(ValueError):
+        artifacts.select_windows_bundles(names)
+
+
+def test_embedded_appinstaller_binds_the_channel_feed_for_stable_and_canary(tmp_path):
+    ns = {'a': 'http://schemas.microsoft.com/appx/appinstaller/2017/2'}
+    cases = [
+        ('v1.2.3', 'stable', 'releases/tag/attempt1/App-win.msixbundle'),
+        ('v1.2.3+canary.20260818T101010Z', 'canary', 'releases/win32/canary/App-win.msixbundle'),
+    ]
+    for tag, channel, artifact_suffix in cases:
+        out = tmp_path / f'{channel}.appinstaller'
+        artifacts.write_embedded_appinstaller(
+            out, tag=tag, archive='attempt1', bundle='App-win.msixbundle',
+            identity='AppId', publisher='CN=Maker', version='1.2.3.0',
+            public_base='https://feeds.example.com/')
+        descriptor = ET.parse(out).getroot()
+        assert descriptor.get('Uri') == f'https://feeds.example.com/releases/win32/{channel}/{channel}.appinstaller'
+        bundle_uri = descriptor.find('a:MainBundle', ns).get('Uri')
+        assert bundle_uri == f'https://feeds.example.com/{artifact_suffix}'
+    with pytest.raises(ValueError, match='no release channel'):
+        artifacts.release_channel('commit.20260818T101010Z-v1.2.3')
