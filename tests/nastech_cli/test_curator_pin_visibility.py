@@ -57,8 +57,6 @@ def pin_env(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setenv("NASTECH_HOME", str(home))
 
-    import nastech_constants
-    importlib.reload(nastech_constants)
     from tools import skill_usage
     importlib.reload(skill_usage)
     # curator module reads config through its own loader; keep defaults.

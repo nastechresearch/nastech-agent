@@ -41,8 +41,8 @@ def db_agent(tmp_path, monkeypatch):
     (tmp_path / ".nastech").mkdir()
     db = storage_handle(tmp_path / ".nastech")
     with (
-        patch("model_tools.get_tool_definitions", return_value=[]),
-        patch("model_tools.check_toolset_requirements", return_value={}),
+        patch("tools.schemas.get_tool_definitions", return_value=[]),
+        patch("tools.schemas.check_toolset_requirements", return_value={}),
         patch("agent.process_bootstrap.OpenAI"),
     ):
         agent = AIAgent(

@@ -78,8 +78,6 @@ The filesystem is canonical. Load-bearing entry points:
 ```
 nastech-agent/
 ├── run_agent.py          # AIAgent facade; the turn loop lives in agent/turn_*.py
-├── model_tools.py        # Tool orchestration, handle_function_call(); discovery in tools/registry.py
-├── toolsets.py           # TOOLSETS dict, _NASTECH_CORE_TOOLS
 ├── cli.py                # NastechCLI (REPL, slash dispatch) + nastech_cli/cli_*_mixin.py
 ├── persistence/          # storage interface and its sqlite/ backend
 ├── nastech_constants.py   # get_nastech_home(), display_nastech_home() — profile-aware paths
@@ -97,10 +95,10 @@ A topic that outgrows its file becomes a folder: `<stem>/__init__.py` is the **f
 docstring names each module's job, `__all__` is the surface, PEP 562 `__getattr__` only for a
 measured startup cost or import hazard it names; no behaviour; `tools/connectors/` is the model),
 `<stem>/<topic>.py` holds the code. Flat `<stem>_<topic>.py` siblings (`gateway/run.py`,
-`tools/mcp_tool.py`) stay until touched; add none unless an area AGENTS.md still prescribes one
+`cron/scheduler.py`) stay until touched; add none unless an area AGENTS.md still prescribes one
 (`tui_gateway` RPC methods, `tools/` backends). A family folder keeps its ABC/Protocol, one module
-per variant and a name → variant table (`tools/environments/`, its table still in
-`terminal_tool_backends.py`). Tool folders register from `tool.py`; tests mirror folders.
+per variant and a name → variant table (`terminal_backends/`, its table still in
+`backends.py`). Tool folders register from `tool.py`; tests mirror folders.
 
 - **Find code by topic:** `search_files` for `def name` in `<stem>/` and `<stem>_*.py`, not the facade.
 - **Imports go at module top:** topic modules import one another, never the facade; a cycle means
@@ -155,7 +153,7 @@ per variant and a name → variant table (`tools/environments/`, its table still
 | `cli.py`, `nastech_cli/` | `nastech_cli/AGENTS.md` | CLI mixins, slash registry, config system, skins, `nastech update`, profiles / multiplex |
 | `gateway/` | `gateway/AGENTS.md` | adapters, message guards, streaming, notifications, token locks, § Profile scope |
 | `plugins/platforms/` new adapter | `gateway/platforms/ADDING_A_PLATFORM.md` | step-by-step adapter guide |
-| `tools/`, `toolsets.py`, `model_tools.py` | `tools/AGENTS.md` | adding tools, registry, toolsets, delegation, session-scoped surface tools |
+| `tools/` | `tools/AGENTS.md` | adding tools, registry, toolsets, delegation, session-scoped surface tools |
 | `plugins/`, `nastech_cli/plugins*.py` | `plugins/AGENTS.md` | plugin kinds, native compat contract, in-tree policy, boundary lint |
 | `plugin-catalog/` | `plugin-catalog/README.md` | catalog admission rules (mirrored in the developer guide; keep identical) |
 | `tui_gateway/`, `ui-tui/` | `tui_gateway/AGENTS.md` | process model, JSON-RPC transport, slash flow |

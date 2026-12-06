@@ -137,7 +137,7 @@ describe('registerWindowControlIpc', () => {
     const win = new FakeWindow()
 
     registerWindowControlIpc(ipc as Parameters<typeof registerWindowControlIpc>[0], () => win)
-    ipc.handlers.get('nastech:window-control')({ sender: {} }, { action: 'minimize' })
+    ipc.handlers.get('nastech:window-control')?.({ sender: {} }, { action: 'minimize' })
     assert.equal(win.minimized, false)
   })
 })

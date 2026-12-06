@@ -20,7 +20,8 @@ case "$phase" in
     args=(--user "$(id -u):$(id -g)" --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" --workdir "$GITHUB_WORKSPACE"
           --env HOME=/build-home --env GITHUB_WORKSPACE --env NASTECH_PAYLOAD_TAG --env NASTECH_PAYLOAD_VERSION
           --env NASTECH_RELEASE_COMMIT --env RELEASE_CLAIM_TAG --env RELEASE_CLAIM_OBJECT --env NASTECH_DESKTOP_VARIANT
-          --env NASTECH_PYTHON --env NASTECH_NODE --env NASTECH_RUNTIME_DIR --env NASTECH_HOME --env PYTHONUTF8)
+          --env CLOUDFLARE_R2_PUBLIC_URL --env NASTECH_PYTHON --env NASTECH_NODE --env NASTECH_RUNTIME_DIR
+          --env NASTECH_HOME --env PYTHONUTF8)
     for key in GITHUB_ENV GITHUB_PATH; do
       args+=(--volume "${!key}:/commands/$key" --env "$key=/commands/$key")
     done

@@ -7,7 +7,7 @@ import type {
   ToolsetModelsResponse
 } from '@/types/nastech'
 
-import { capabilityScoped, nastechApi, type ProfileScope, profileScoped } from './client'
+import { capabilityScoped, type ProfileScope } from './client'
 
 // The optional trailing `profile` on every capability fetcher below is the
 // Capabilities view's profile-scope override: it lets the Skills/Tools/MCP
@@ -128,16 +128,16 @@ export function selectTerminalBackend(
   })
 }
 
-export function getComputerUseStatus(): Promise<ComputerUseStatus> {
-  return nastechApi<ComputerUseStatus>({
-    ...profileScoped(),
+export function getComputerUseStatus(profile?: ProfileScope): Promise<ComputerUseStatus> {
+  return window.nastechDesktop.api<ComputerUseStatus>({
+    ...capabilityScoped(profile),
     path: '/api/tools/computer-use/status'
   })
 }
 
-export function grantComputerUsePermissions(): Promise<ActionResponse> {
-  return nastechApi<ActionResponse>({
-    ...profileScoped(),
+export function grantComputerUsePermissions(profile?: ProfileScope): Promise<ActionResponse> {
+  return window.nastechDesktop.api<ActionResponse>({
+    ...capabilityScoped(profile),
     path: '/api/tools/computer-use/permissions/grant',
     method: 'POST'
   })

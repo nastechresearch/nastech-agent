@@ -337,7 +337,7 @@ _pf86="$(awk 'BEGIN { for (name in ENVIRON) if (tolower(name) == "programfiles(x
 #     leg red), NASTECH_E2E_GIT_OBJECTS names an extra object store for its
 #     smart-HTTP origin, NASTECH_E2E_KEEP_ROOT keeps its sandbox roots.
 #   * NASTECH_TEST_SSH_HOST / _USER / _PORT / _KEY and NASTECH_TEST_DOCKER_IMAGE
-#     arm the real-backend tests (tests/tools/test_ssh_environment.py,
+#     arm the real-backend tests (tests/terminal_backends/test_ssh_environment.py,
 #     tests/tools/test_docker_backend_real.py); remote-backends.yml points them at
 #     a throwaway sshd container and a small public image. The key is a
 #     per-run throwaway, never a credential.
@@ -353,6 +353,7 @@ _pf86="$(awk 'BEGIN { for (name in ENVIRON) if (tolower(name) == "programfiles(x
 TEST_ENV=()
 for _test_var in NASTECH_TEST_IMAGE NASTECH_TEST_WORKERS NASTECH_TEST_PATHS \
   NASTECH_TEST_FILE_TIMEOUT NASTECH_TEST_FILE_RETRIES NASTECH_TEST_SLICE NASTECH_TEST_FORKSERVER \
+  NASTECH_TEST_POOLED NASTECH_TEST_BATCH_SIZE NASTECH_TEST_SHUFFLE NASTECH_TEST_POOLED_STRICT \
   SSL_CERT_FILE SSL_CERT_DIR NASTECH_GATEWAY_LOCK_DIR NASTECH_E2E_REQUIRE_TUI CI GITHUB_ACTIONS \
   NASTECH_E2E_WINDOWS_INSTALL NASTECH_E2E_MACHINE_ROOT NASTECH_E2E_PROFILES_ROOT NASTECH_E2E_ARTIFACTS \
   NASTECH_E2E_STRICT_ACCEPTANCE NASTECH_E2E_UPGRADE_BASE NASTECH_E2E_N1_REF \
@@ -378,9 +379,12 @@ cd "$REPO_ROOT"
 # Each test file runs in its own subprocess via run_tests_parallel.py.
 # Pre-building the bytecode cache once here (instead of each subprocess
 # compiling on first import) avoids redundant work across ~2000 processes.
-# Uses git to list tracked .py files (skips venv, node_modules, etc).
+# Uses git to list tracked .py files (skips venv, node_modules, etc); which
+# ones and why a pool reading stdin: scripts/run_tests/precompile.py.
+# A failure only costs speed (children compile on import), so it warns.
 echo "▶ pre-compiling bytecode cache"
-"$PYTHON" -m compileall -q -j 0 -- $(git ls-files '*.py') >/dev/null 2>&1 || true
+git ls-files -z '*.py' | "$PYTHON" scripts/run_tests/precompile.py \
+  || echo "⚠ pre-compiling failed (exit $?); each test process compiles on import instead" >&2
 
 echo "▶ launching test runner"
 exec env -i \

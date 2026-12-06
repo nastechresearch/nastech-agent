@@ -13,6 +13,14 @@ export const jaBoot = {
       startingDesktopConnection: 'デスクトップ接続を開始中',
       startingNastechDesktop: 'Nastech Desktop を起動中…'
     },
+    // Webapp の起動時テキスト：ブラウザータブはデスクトップアプリを名乗らない（lib/boot-copy）。
+    webapp: {
+      ready: 'Nastech の準備ができました',
+      steps: {
+        startingConnection: '接続を開始中',
+        startingNastech: 'Nastech を起動中…'
+      }
+    },
     errors: {
       backgroundExited: 'Nastech バックグラウンドプロセスが終了しました。',
       backgroundExitedDuringStartup: '起動中に Nastech バックグラウンドプロセスが終了しました。',

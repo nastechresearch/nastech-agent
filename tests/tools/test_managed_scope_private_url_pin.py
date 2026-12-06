@@ -12,7 +12,7 @@ import pytest
 
 from nastech_cli import managed_scope
 from nastech_constants import reset_nastech_home_override, set_nastech_home_override
-from tools import url_safety
+from utils import url_safety
 
 
 def _reset() -> None:

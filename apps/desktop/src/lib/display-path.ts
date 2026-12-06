@@ -138,6 +138,23 @@ export function displayPath(raw: null | string | undefined, options: DisplayPath
   return `~${path.slice(home.length)}`
 }
 
+/**
+ * The home directory a Nastech profile folder lives under, when its layout says so: the default
+ * profile is `<home>/.nastech`, a named one `<home>/.nastech/profiles/<name>`. The backend may be
+ * another machine, so its home is read from its own paths rather than this machine's. A custom
+ * `NASTECH_HOME` elsewhere gives null and `displayPath` falls back to its heuristic.
+ */
+export function homeOfNastechProfile(raw: null | string | undefined): null | string {
+  const match = normalizeDisplayPath(raw || '').match(/^(.+)\/\.nastech(?:\/profiles\/[^/]+)?$/)
+
+  return match ? match[1]! : null
+}
+
+/** A profile folder for display: `~/.nastech`, `~/.nastech/profiles/ops` on the machine that owns it. */
+export function displayProfilePath(raw: null | string | undefined): string {
+  return displayPath(raw, { home: homeOfNastechProfile(raw) })
+}
+
 /** Last path segment for compact labels (statusbar leaf, settings rows). */
 export function pathLeaf(raw: null | string | undefined): string {
   const path = normalizeDisplayPath(raw || '')

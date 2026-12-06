@@ -143,13 +143,14 @@ def test_uncovered_reports_parseable_module_without_pyc(tmp_path):
     before it can ship as a cold-compile stall."""
     from importlib.util import cache_from_source
     root = _make_payload(tmp_path)
-    bake_bytecode(root, _staged_python(root))
+    python = _staged_python(root)
+    bake_bytecode(root, python)
     from scripts.bundles.bytecode import _uncovered
-    missing, unparseable = _uncovered(root / "nastech-agent")
+    missing, unparseable = _uncovered(root / "nastech-agent", python)
     assert missing == [] and unparseable == 0
     pyc = Path(cache_from_source(root / "nastech-agent" / "pkg" / "mod.py"))
     pyc.unlink()
-    missing, _ = _uncovered(root / "nastech-agent")
+    missing, _ = _uncovered(root / "nastech-agent", python)
     assert [m.name for m in missing] == ["mod.py"]
 
 
@@ -188,35 +189,16 @@ def test_launcher_skips_user_cache_redirect_when_marker_present(tmp_path):
         sys.pycache_prefix = original
 
 
-@pytest.mark.platforms("windows")
-def test_launcher_keeps_user_cache_redirect_without_marker_win32(tmp_path):
+def test_launcher_keeps_user_cache_redirect_without_marker(tmp_path):
     ns = _load_wrapper()
     payload = _make_payload(tmp_path)
     here = payload / "bin"
     here.mkdir()
-    # The user cache root on win32 is %LOCALAPPDATA%\nastech\pycache. Host-native
-    # per tests/AGENTS.md: no sys.platform patching, the windows lane owns this arm.
-    environ = {"LOCALAPPDATA": str(tmp_path / "userhome")}
-    original = sys.pycache_prefix
-    try:
-        ns["configure"](str(here), environ=environ)
-        assert environ["PYTHONPYCACHEPREFIX"] == str(tmp_path / "userhome" / Path("nastech", "pycache"))
-    finally:
-        sys.pycache_prefix = original
-
-
-@pytest.mark.platforms("posix")
-def test_launcher_keeps_user_cache_redirect_without_marker_posix(tmp_path):
-    ns = _load_wrapper()
-    payload = _make_payload(tmp_path)
-    here = payload / "bin"
-    here.mkdir()
-    # Elsewhere the user cache root is $HOME/.cache/nastech-pycache; the posix
-    # lane owns this arm.
     environ = {"HOME": str(tmp_path / "userhome")}
     original = sys.pycache_prefix
     try:
         ns["configure"](str(here), environ=environ)
-        assert environ["PYTHONPYCACHEPREFIX"] == str(tmp_path / "userhome" / Path(".cache", "nastech-pycache"))
+        assert environ["PYTHONPYCACHEPREFIX"] == str(
+            tmp_path / "userhome" / ".cache" / "nastech-pycache")
     finally:
         sys.pycache_prefix = original

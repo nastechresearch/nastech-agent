@@ -27,8 +27,6 @@ def curator_status_env(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
     import importlib
-    import nastech_constants
-    importlib.reload(nastech_constants)
     from tools import skill_usage
     importlib.reload(skill_usage)
     from agent import curator

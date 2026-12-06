@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { refreshSupportedSessionControlAfterTurn } = vi.hoisted(() => ({
@@ -63,6 +64,10 @@ function context(type: GatewayEventName): GatewayEventContext {
 }
 
 describe('handleMessageStreamEvent session-control integration', () => {
+  beforeEach(() => {
+    refreshSupportedSessionControlAfterTurn.mockClear()
+  })
+
   it('refreshes only after message.complete, through the store seam', () => {
     expect(handleMessageStreamEvent(context('message.delta'))).toBe(true)
     expect(refreshSupportedSessionControlAfterTurn).not.toHaveBeenCalled()
@@ -243,5 +248,27 @@ describe('message.complete and open approvals', () => {
     ).toEqual(['folder', 'site'])
 
     clearAllPrompts()
+  })
+})
+
+describe('message.complete auth error surface enrichment', () => {
+  it('enriches a bare older-backend auth surface for a signed-out Nastech turn from its error text', () => {
+    const ctx = context('message.complete')
+    ctx.payload = {
+      error: '⚠️ Nastech is not logged into Nastech Portal.',
+      error_surface: { code: 'auth_permanent', layer: 'auth', retryable: false },
+      status: 'error',
+      text: '⚠️ Nastech is not logged into Nastech Portal.'
+    }
+
+    expect(handleMessageStreamEvent(ctx)).toBe(true)
+    const failureArg = vi.mocked(ctx.deps.completeAssistantMessage).mock.calls[0]?.[3]
+    expect(failureArg?.surface).toMatchObject({
+      authKind: 'oauth',
+      code: 'auth_permanent',
+      layer: 'auth',
+      provider: 'nastech',
+      providerLabel: 'Nastech Portal'
+    })
   })
 })

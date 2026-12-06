@@ -33,7 +33,7 @@ VERDICT_PORTABLE = "portable"
 
 # Top-level packages that are Nastech's own process state when imported by a plugin.
 NASTECH_PACKAGES: frozenset = frozenset({
-    "agent", "tools", "nastech_cli", "gateway", "cron", "providers", "plugins", "tui_gateway",
+    "agent", "tools", "browser", "speech", "approval", "bots", "terminal_backends", "nastech_cli", "gateway", "cron", "providers", "plugins", "tui_gateway",
     "acp_adapter", "run_agent", "cli", "model_tools", "toolsets", "nastech_state", "nastech_constants",
     "nastech_logging", "nastech_time", "utils", "registration_lifecycle", "nastech_platform", "nastech_agent",
 })

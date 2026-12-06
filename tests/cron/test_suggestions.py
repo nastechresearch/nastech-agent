@@ -16,8 +16,6 @@ def store(tmp_path, monkeypatch):
     home = tmp_path / ".nastech"
     home.mkdir()
     monkeypatch.setenv("NASTECH_HOME", str(home))
-    import nastech_constants
-    importlib.reload(nastech_constants)
     import cron.suggestions as s
     importlib.reload(s)
     return s

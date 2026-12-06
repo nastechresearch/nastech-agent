@@ -47,6 +47,7 @@ def shell_step(tmp_path, object_store, job, name, env, *, script=None, store=Non
         f'{redirect}'
         'args=sys.argv[1:]\n'
         'assert args[:2] == ["-m", "scripts.releases.handoff"] or args[:2] == ["-m", "scripts.releases.upload_summary"] or '
+        'args[:2] == ["-m", "scripts.bundles.msix_autoupdate"] or '
         'args[:1] in (["scripts/render-builds-table.py"], ["-"]), args\n'
         'if args[:1] == ["-m"]:\n'
         '    sys.argv=args[1:]\n'

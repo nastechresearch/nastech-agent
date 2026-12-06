@@ -13,6 +13,14 @@ export const frBoot = {
       startingDesktopConnection: 'Démarrage de la connexion desktop',
       startingNastechDesktop: 'Démarrage de Nastech Desktop…'
     },
+    // Les textes de démarrage de la Webapp : un onglet de navigateur ne nomme pas l’app de bureau (lib/boot-copy).
+    webapp: {
+      ready: 'Nastech est prêt',
+      steps: {
+        startingConnection: 'Démarrage de la connexion',
+        startingNastech: 'Démarrage de Nastech…'
+      }
+    },
     errors: {
       backgroundExited: "Le processus en arrière-plan de Nastech s'est arrêté.",
       backgroundExitedDuringStartup: "Le processus en arrière-plan de Nastech s'est arrêté pendant le démarrage.",

@@ -56,7 +56,6 @@ agent:
     from nastech_cli import kanban_db as kb
     from nastech_cli import kanban_db_dispatch as kbd
 
-    monkeypatch.setattr(kbd, "_resolve_nastech_argv", lambda: ["nastech"])
 
     captured = {}
 
@@ -93,7 +92,6 @@ def test_default_spawn_does_not_pass_mutable_launch_overrides(monkeypatch, tmp_p
     from nastech_cli import kanban_db as kb
     from nastech_cli import kanban_db_dispatch as kbd
 
-    monkeypatch.setattr(kbd, "_resolve_nastech_argv", lambda: ["nastech"])
     captured = {}
 
     class FakeProc:
@@ -153,7 +151,6 @@ def test_default_spawn_hands_the_assignee_owner_only_its_own_values(monkeypatch,
     from nastech_cli import kanban_db as kb
     from nastech_cli import kanban_db_dispatch as kbd
 
-    monkeypatch.setattr(kbd, "_resolve_nastech_argv", lambda: ["nastech"])
 
     captured = {}
 
@@ -176,7 +173,7 @@ def test_default_spawn_hands_the_assignee_owner_only_its_own_values(monkeypatch,
         set_multiplex_active(False)
 
     assert pid == 4243
-    from tools.environments.local import served_profile_child_env
+    from terminal_backends.local import served_profile_child_env
     owner_env = served_profile_child_env(base=captured["env"], target_home=str(profile), inherit_credentials=True)
     assert owner_env.get("MY_PASSTHROUGH_VAR") == "elias-value"
     assert owner_env["NASTECH_HOME"] == str(profile)

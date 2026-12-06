@@ -6,6 +6,7 @@ from persistence.core.errors import AuthorityRefusal
 
 _finite_turn = ContextVar('finite_turn', default=None)
 _unattended_turn = ContextVar('unattended_turn', default=False)
+_nastech_launched_turn = ContextVar('nastech_launched_turn', default=False)
 
 
 def finite_turn_required():
@@ -30,13 +31,22 @@ def unattended_turn():
     return _unattended_turn.get()
 
 
+def nastech_launched_turn():
+    """A finite turn a Nastech turn submitted (its ``chat -q`` ran under the terminal tool, or a Kanban
+    worker): no person asked for it, so its remote repository writes are refused like the
+    starting turn's (``approval.gate``). Admission only ever adds this, never clears it."""
+    return _nastech_launched_turn.get()
+
+
 @contextmanager
-def finite_turn_scope(finite, unattended=False):
+def finite_turn_scope(finite, unattended=False, nastech_launched=False):
     token = _finite_turn.set(finite)
     unattended_token = _unattended_turn.set(bool(finite and unattended))
+    launched_token = _nastech_launched_turn.set(bool(finite and nastech_launched))
     try:
         yield
     finally:
+        _nastech_launched_turn.reset(launched_token)
         _unattended_turn.reset(unattended_token)
         _finite_turn.reset(token)
 
@@ -49,11 +59,17 @@ def admit_finite(params, *, submitter=None):
         raise AuthorityRefusal('invalid_params')
     if params.get('unattended') and submitter is not None and not _may_run_unattended(*submitter):
         raise AuthorityRefusal('invalid_params')
+    # Any client may say a Nastech turn launched it: the flag only takes trust away, so it needs no
+    # authority. ``false`` is its absence; ``true`` has a meaning only on a finite turn.
+    if 'nastech_launched' in params and (type(params['nastech_launched']) is not bool
+                                        or (params['nastech_launched'] and params.get('finite') is not True)):
+        raise AuthorityRefusal('invalid_params')
     if 'finite' not in params:
         return {}
     if type(params['finite']) is not bool:
         raise AuthorityRefusal('invalid_params')
-    return {'finite': params['finite'], **({'unattended': True} if params.get('unattended') else {})}
+    return {'finite': params['finite'], **({'unattended': True} if params.get('unattended') else {}),
+            **({'nastech_launched': True} if params.get('nastech_launched') else {})}
 
 
 def _may_run_unattended(connection, ref):
@@ -73,7 +89,8 @@ async def execute_finite_admission(authority, ref, row):
     from gateway.session_display import display_turn_scope, submission_turn_scope
     from gateway.session_surface import surface_turn_scope
     from gateway.session_cli_turn import cli_turn_scope
-    with finite_turn_scope(row['payload'].get('finite', False), row['payload'].get('unattended') is True), \
+    with finite_turn_scope(row['payload'].get('finite', False), row['payload'].get('unattended') is True,
+                           row['payload'].get('nastech_launched') is True), \
             surface_turn_scope(row['payload'].get('surface_v1')), \
             display_turn_scope(row['admission_id'], row['payload'].get('display_v1')), \
             submission_turn_scope(row['admission_id'], row.get('request_id')), \

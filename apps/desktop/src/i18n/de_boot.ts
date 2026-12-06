@@ -13,6 +13,14 @@ export const deBoot = {
       startingDesktopConnection: 'Desktop-Verbindung wird gestartet',
       startingNastechDesktop: 'Nastech Desktop wird gestartet…'
     },
+    // Die Boot-Texte der Webapp: ein Browser-Tab nennt nicht die Desktop-App (lib/boot-copy).
+    webapp: {
+      ready: 'Nastech ist bereit',
+      steps: {
+        startingConnection: 'Verbindung wird gestartet',
+        startingNastech: 'Nastech wird gestartet…'
+      }
+    },
     errors: {
       backgroundExited: 'Der Nastech-Hintergrundprozess wurde beendet.',
       backgroundExitedDuringStartup: 'Der Nastech-Hintergrundprozess wurde während des Starts beendet.',

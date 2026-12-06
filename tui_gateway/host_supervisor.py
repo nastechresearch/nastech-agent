@@ -22,7 +22,7 @@ from typing import Any
 from nastech_constants import get_nastech_home
 from nastech_cli._startup_fast import project_root_str
 from nastech_platform.resolver.git import inspect_git
-from tools.environments.local import nastech_subprocess_env
+from terminal_backends.local import nastech_subprocess_env
 
 logger = logging.getLogger(__name__)
 

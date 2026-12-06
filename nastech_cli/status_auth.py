@@ -10,6 +10,7 @@ from nastech_cli.nastech_account import (
 from nastech_cli.nastech_subscription import get_nastech_subscription_features
 from tools.tool_backend_helpers import managed_nastech_tools_enabled
 from nastech_cli import config
+from nastech_cli.credential_presence import pool_holds_credential_for
 from nastech_time import safe_strftime
 
 
@@ -94,6 +95,10 @@ def _render_api_keys(ctx):
     # Anthropic uses the dedicated lookup (it also resolves OAuth tokens).
     for name, env_ref in (*_API_KEYS.items(), ("Anthropic", get_anthropic_key)):
         value = env_ref() if callable(env_ref) else _status._first_env_value(env_ref)
+        pool_env = "ANTHROPIC_API_KEY" if callable(env_ref) else env_ref
+        if not value and pool_holds_credential_for(pool_env):
+            _status._row(name, True, "(auth pool)")
+            continue
         _status._row(name, bool(value), config.redact_key(value))
 
 
@@ -182,7 +187,7 @@ def _render_nastech_gateway(ctx):
 def _render_apikey_providers(ctx):
     _status._section("API-Key Providers")
     for pname, env_vars in _APIKEY_PROVIDERS.items():
-        configured = bool(_status._first_env_value(env_vars))
+        configured = bool(_status._first_env_value(env_vars)) or pool_holds_credential_for(env_vars)
         _status._row(pname, configured, "configured" if configured else "not configured (run: nastech model)", 16, " ")
 
     # LM Studio reachability: probe only when it is the active provider so users with foreign

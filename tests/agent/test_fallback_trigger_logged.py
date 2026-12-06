@@ -6,6 +6,7 @@ answers, so without a log line nothing records why the session left its primary 
 from __future__ import annotations
 
 import logging
+import time
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -70,7 +71,7 @@ def test_nastech_rate_guard_fallback_logs(monkeypatch, caplog):
     from agent import nastech_rate_guard
     from agent.turn_api_call import nastech_rate_limit_guard
 
-    monkeypatch.setattr(nastech_rate_guard, "nastech_rate_limit_remaining", lambda **kw: 600)
+    monkeypatch.setattr(nastech_rate_guard, "active_nastech_cooldown", lambda **kw: nastech_rate_guard.NastechCooldown(time.time() + 600))
     monkeypatch.setattr("nastech_cli.anon_auth.is_anonymous_agent", lambda agent: False)
     monkeypatch.setattr("nastech_cli.anon_auth.apply_model_switch", lambda agent: None)
     monkeypatch.setattr("agent.conversation_loop._arm_fallback_restart", lambda *a: "sys")

@@ -27,6 +27,7 @@ export interface DesktopCommandNotices {
   historyYou: string
   historyNastech: string
   saveUsage: string
+  backupUsage: string
   saveLegacyRefused: string
   savedOnHost: (path: string) => string
   unknownPath: string

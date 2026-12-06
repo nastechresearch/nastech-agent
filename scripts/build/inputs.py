@@ -13,7 +13,6 @@ RESOURCE_ENV = {
     "optional-skills": "NASTECH_OPTIONAL_SKILLS",
     "plugins": "NASTECH_BUNDLED_PLUGINS",
     "locales": "NASTECH_BUNDLED_LOCALES",
-    "optional-mcps": "NASTECH_OPTIONAL_MCPS",
 }
 
 

@@ -13,7 +13,8 @@ home=tempfile.TemporaryDirectory(prefix='goals-probe-')
 os.environ['NASTECH_HOME']=home.name
 os.environ['NASTECH_TEST_MODE']='1'
 from nastech_cli import goals
-from tools import process_registry as pr,async_delegation as ad
+from agent.subagents import background as ad
+from terminal_backends import process_registry as pr
 from nastech_cli.cli_loops_mixin import CLILoopsMixin
 from gateway.run_goals import GatewayGoalsMixin
 from tui_gateway import server as pt

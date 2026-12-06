@@ -25,6 +25,7 @@ import {
 } from "./BackendMigrationCard.engine.fixture";
 import {
   UNREACHABLE_AFTER_SECONDS,
+  accessAfterMove,
   applyOutcome,
   blockerAdvice,
   isFileNote,
@@ -32,6 +33,7 @@ import {
   readPoll,
   replacesConfigFile,
   rolledBackReason,
+  webappCommand,
   type BackendMigrationPlanResponse,
   type BackendMigrationStatus,
   type PollRef,
@@ -871,5 +873,128 @@ describe("BackendMigrationCard review round", () => {
     expect(manual).toContain("cp /b/config.yaml.bak /h/.nastech/config.yaml");
     expect(manual).toContain("nastech -p work gateway start");
     expect(manual).not.toMatch(/nastech gateway/);
+  });
+});
+
+describe("BackendMigrationCard says what the browser gets before the move is confirmed", () => {
+  const loopback = {
+    old_address: "127.0.0.1:9119", new_address: "127.0.0.1:9119", auth_before: { auth_required: false, providers: [] },
+  };
+  const restore = "To undo a finished move, run nastech -p work gateway migrate --backends --restore on this computer.";
+
+  it("names nastech webapp, the web app and the undo command for a loopback address with no sign-in", async () => {
+    server(() => json(200, { ok: true, confirmed: true, requested_at: 100, ...loopback }),
+      [{ ...none, state: "done", started_at: 100, new_address: "127.0.0.1:9119" }]);
+    await render(planWith(loopback));
+    expect(container.textContent).toContain(
+      "127.0.0.1:9119 then serves the Nastech web app (the browser version of Nastech Desktop), not this dashboard: "
+      + "this dashboard's pages (Sessions, Analytics, Logs, Cron, Skills, Plugins, MCP, Channels, Pairing, Config, Keys, "
+      + "System and its other pages) are not served there.",
+    );
+    expect(container.textContent).toContain("run nastech -p work webapp on this computer, which opens it through a one-use link.");
+    expect(container.textContent).not.toContain("signs in once more");
+
+    await act(async () => moveButton()!.click());
+    const dialog = document.body.textContent ?? "";
+    expect(dialog).toContain(
+      "Afterwards 127.0.0.1:9119 serves the Nastech web app instead of this dashboard, and this dashboard's pages are "
+      + "not part of it. No sign-in is set up on this loopback address: open the web app by running nastech -p work "
+      + "webapp on this computer.",
+    );
+    expect(dialog).toContain(restore);
+    expect(dialog).not.toContain("Sign in again at this same address");
+
+    await act(async () => button("Move now")!.click());
+    await wait(2000);
+    const done = container.querySelector('[data-slot="backend-migration-done"]')?.textContent ?? "";
+    expect(done).toContain("open the web app by running nastech -p work webapp on this computer.");
+    expect(done).not.toContain("Sign in again");
+  });
+
+  it("shows the server's own nastech webapp command whatever the restore command says", async () => {
+    const pinned = "NASTECH_HOME=/srv/team nastech -p work";
+    const migrate = { status: `${pinned} gateway migrate --backends --status`, restore: `${pinned} gateway migrate --backends --restore` };
+    expect(webappCommand("work", { ...migrate, webapp: `${pinned} webapp` })).toBe(`${pinned} webapp`);
+    const powershell = "$env:NASTECH_HOME = 'C:\\team'; nastech -p work webapp";
+    expect(webappCommand("work", { ...migrate, webapp: powershell })).toBe(powershell);
+    // No `webapp` key (an older server that was not restarted since the update): its root pin is kept.
+    expect(webappCommand("work", migrate)).toBe(`${pinned} webapp`);
+    expect(webappCommand("work", { ...migrate, webapp: "" })).toBe(`${pinned} webapp`);
+    expect(webappCommand("work", null)).toBe("nastech -p work webapp");
+    // A restore command spelled another way changes nothing.
+    const respelled = { ...migrate, restore: `${pinned} gateway migrate --restore --backends`, webapp: `${pinned} webapp` };
+    expect(webappCommand("work", respelled)).toBe(`${pinned} webapp`);
+
+    await render({ ...planWith(loopback), commands: respelled });
+    expect(container.textContent).toContain(`run ${pinned} webapp on this computer, which opens it through a one-use link.`);
+    await act(async () => moveButton()!.click());
+    expect(document.body.textContent).toContain(`open the web app by running ${pinned} webapp on this computer.`);
+  });
+
+  it("keeps the sign-in sentence, without nastech webapp, for an address that asks for sign-in", async () => {
+    await render(planWith({}));
+    expect(container.textContent).toContain("0.0.0.0:9119 then serves the Nastech web app");
+    expect(container.textContent).toContain(
+      "To keep this dashboard at this address, do not move it. After a finished move, "
+      + "nastech -p work gateway migrate --backends --restore on this computer puts it back.",
+    );
+    await act(async () => moveButton()!.click());
+    const dialog = document.body.textContent ?? "";
+    expect(dialog).toContain(
+      "Afterwards 0.0.0.0:9119 serves the Nastech web app instead of this dashboard, and this dashboard's pages are "
+      + "not part of it. Sign in again at this same address.",
+    );
+    expect(dialog).toContain(restore);
+    expect(dialog).not.toContain("webapp");
+  });
+
+  // The same rows and expected values as the dry run's table test (test_browser_disclosure.py).
+  it.each([
+    ["loopback, old sign-in not required", loopback, "launch"],
+    ["loopback, old sign-in unknown", { ...loopback, auth_before: null }, "launch"],
+    ["loopback, old backend stopped", {
+      ...loopback, auth_before: null,
+      old_backend: { supervisor: "systemd", unit: "nastech-dashboard.service", scope: "user", pid: null, was_active: false },
+    }, "launch"],
+    ["keep-webapp on loopback", { ...loopback, new_address: "127.0.0.1:9120", keep_webapp_address: true }, "stays"],
+    ["wildcard", {}, "signIn"],
+    ["one LAN address", { old_address: "192.168.7.20:9119", new_address: "192.168.7.20:9119" }, "signIn"],
+    ["copied public URL with a public host", { ...loopback, public_url: "https://public.example/" }, "signIn"],
+  ] as const)("decides the way in from the address the web app will serve: %s", async (_name, overrides, expected) => {
+    const { plan } = planWith(overrides as Partial<BackendMigrationPlanResponse["plan"]>);
+    expect(accessAfterMove(plan)).toBe(expected);
+    await render({ exit_code: 0, run: none, profile: "work", plan });
+    const text = container.textContent ?? "";
+    const said = text.includes("one-use link") ? "launch" : text.includes("signs in once more") ? "signIn" : "stays";
+    expect(said).toBe(expected);
+    if (expected === "stays") {
+      expect(text).toContain("The web app opens at its address the way it does today.");
+      expect(text).not.toMatch(/sign in again|signs in once more|No sign-in is set up/i);
+    }
+  });
+
+  it("never says a kept web app's own address stops answering", async () => {
+    await render(planWith({ ...loopback, keep_webapp_address: true }));
+    expect(container.textContent).toContain("The web app stays on 127.0.0.1:9119 and this dashboard's pages (");
+    expect(container.textContent).not.toContain("stops answering");
+    await act(async () => moveButton()!.click());
+    const dialog = document.body.textContent ?? "";
+    expect(dialog).toContain(
+      "Afterwards the web app stays on 127.0.0.1:9119 and this dashboard's pages are not served there. "
+      + "The web app opens at its address the way it does today.",
+    );
+    expect(dialog).not.toContain("stops answering");
+  });
+
+  it("never promises the undo command beside steps to follow by hand", async () => {
+    await render(planWith({
+      old_address: null, new_address: null, auth_before: null,
+      unsupported: [{ supervisor: "schtasks", unit: null, instructions: "Run the steps below.", steps: ["nastech -p work webapp --build-only"] }],
+    }));
+    expect(container.querySelectorAll("ol li code")).toHaveLength(1);
+    expect(container.textContent).toContain("To keep this dashboard at this address, do not carry out the move.");
+    expect(container.textContent).not.toContain("--restore");
+    expect(container.textContent).not.toContain("everything is put back");
+    expect(moveButton()!.disabled).toBe(true); // no confirmation and no "done" state for a by-hand plan
   });
 });

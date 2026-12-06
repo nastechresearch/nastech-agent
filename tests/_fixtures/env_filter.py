@@ -199,6 +199,7 @@ _NASTECH_BEHAVIORAL_VARS = frozenset({
     # lineage marker must not make parent-state tests run as delegated
     # children; tests that exercise child behavior set it explicitly.
     "NASTECH_DELEGATED_CHILD_CONTEXT",
+    "NASTECH_TURN_LINEAGE",
     "NASTECH_TENANT",
     # Honcho host selection changes which nested config block wins. A local
     # shell override leaked "myhost" into the full suite and flipped 20
@@ -212,6 +213,12 @@ _NASTECH_BEHAVIORAL_VARS = frozenset({
     # these, so production tests must not see them either.
     "NASTECH_DASHBOARD_OAUTH_CLIENT_ID",
     "NASTECH_DASHBOARD_PORTAL_URL",
+    "NASTECH_CONFIG_BACKEND",
+    "NASTECH_CONFIG_REMOTE_URL",
+    "NASTECH_CONFIG_INSTANCE_ID",
+    "NASTECH_SERVE_HEADLESS",
+    "NASTECH_LANGUAGE",
+    "NASTECH_SINGLE_QUERY_SESSION",
     "TERMINAL_CWD",
     "TERMINAL_ENV",
     "TERMINAL_VERCEL_RUNTIME",
@@ -224,6 +231,11 @@ _NASTECH_BEHAVIORAL_VARS = frozenset({
     "TERMINAL_DOCKER_RUN_AS_HOST_USER",
     "BROWSER_CDP_URL",
     "CAMOFOX_URL",
+    # Proxy routing. A test that loads a .env writes the proxy it names straight into
+    # os.environ (env_loader overrides), so a later test's loopback daemon/websocket
+    # would dial the proxy host and hit the network fence instead of 127.0.0.1.
+    "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy",
+    "ALL_PROXY", "all_proxy", "NO_PROXY", "no_proxy",
     # Platform allowlists — not credentials, but if set from any source
     # (user shell, earlier leaky test, CI env), they change gateway auth
     # behavior and flake button-authorization tests.

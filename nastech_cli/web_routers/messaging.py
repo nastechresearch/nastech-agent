@@ -90,10 +90,6 @@ _MESSAGING_ENV_FALLBACKS: dict[str, dict[str, Any]] = {
         ("EMAIL_SMTP_HOST", "SMTP server host (e.g. smtp.gmail.com)", "SMTP host", {}),
         ("TWILIO_ACCOUNT_SID", "Twilio Account SID", "Twilio Account SID", {"url": "https://www.twilio.com/console"}),
         ("TWILIO_AUTH_TOKEN", "Twilio Auth Token", "Twilio Auth Token", {"password": True}),
-        ("FEISHU_APP_ID", "Feishu / Lark app ID", "App ID", {}),
-        ("FEISHU_APP_SECRET", "Feishu / Lark app secret", "App secret", {"password": True}),
-        ("FEISHU_ENCRYPT_KEY", "Feishu / Lark encrypt key", "Encrypt key", {"password": True}),
-        ("FEISHU_VERIFICATION_TOKEN", "Feishu / Lark verification token", "Verification token", {"password": True}),
         ("DINGTALK_CLIENT_ID", "DingTalk client ID (App key)", "Client ID", {}),
         ("DINGTALK_CLIENT_SECRET", "DingTalk client secret (App secret)", "Client secret", {"password": True}),
         ("QQ_APP_ID", "QQ Bot App ID from QQ Open Platform (q.qq.com)", "QQ App ID", {"url": "https://q.qq.com"}),
@@ -448,8 +444,9 @@ def _ensure_whatsapp_bridge_dependencies(bridge_dir: Path) -> None:
         raise HTTPException(status_code=500, detail=f"npm install failed for WhatsApp bridge: {detail or 'no output'}")
 
 
-def _spawn_whatsapp_pairing_process(session_path: Path, mode: str) -> subprocess.Popen:
-    from gateway.platforms.whatsapp_common import resolve_whatsapp_bridge_dir
+def _spawn_whatsapp_pairing_process(session_path: Path, mode: str, web_version: str = "") -> subprocess.Popen:
+    """*web_version* is the pin the start route validated before it touched the session ("" = automatic)."""
+    from gateway.platforms.whatsapp_common import apply_web_version_env, resolve_whatsapp_bridge_dir
     from nastech_constants import ensure_private_store, find_node_executable, with_nastech_node_path
 
     bridge_dir = resolve_whatsapp_bridge_dir()
@@ -471,11 +468,12 @@ def _spawn_whatsapp_pairing_process(session_path: Path, mode: str) -> subprocess
             raise HTTPException(status_code=500, detail=f"Node.js preparation failed: {exc}") from exc
     store_umask = ensure_private_store(session_path)  # pairing writes creds.json + signal keys (#80090)
 
-    from tools.environments.local import nastech_subprocess_env
-    # bridge.js and its npm deps never see Nastech' credentials; it needs only the mode and policy below.
+    from terminal_backends.local import nastech_subprocess_env
+    # bridge.js and its npm deps never see Nastech' credentials; it needs only the mode, policy and version pin below.
     env = with_nastech_node_path(nastech_subprocess_env())
     env["WHATSAPP_MODE"] = mode
     env["WHATSAPP_DM_POLICY"] = "pairing"
+    apply_web_version_env(env, web_version)
     # Owned: a SIGKILLed dashboard must not leave a pairing bridge holding the session dir.
     return spawn_owned(
         [node, str(bridge_script), "--pair-only", "--pair-json", "--session", str(session_path)],
@@ -572,7 +570,7 @@ def _watch_whatsapp_pairing(pairing_id: str, proc: subprocess.Popen) -> None:
         proc=proc)
 
 
-def _run_whatsapp_pairing(pairing_id: str, session_path: Path, mode: str) -> None:
+def _run_whatsapp_pairing(pairing_id: str, session_path: Path, mode: str, web_version: str = "") -> None:
     with _whatsapp_onboarding_lock:
         record = _whatsapp_onboarding_sessions.get(pairing_id)
         if not record or record.status in _WHATSAPP_ONBOARDING_TERMINAL_STATUSES:
@@ -584,7 +582,7 @@ def _run_whatsapp_pairing(pairing_id: str, session_path: Path, mode: str) -> Non
 
     try:
         try:
-            proc = _spawn_whatsapp_pairing_process(session_path, mode)
+            proc = _spawn_whatsapp_pairing_process(session_path, mode, web_version)
         except Exception as exc:
             _fail_whatsapp_pairing(pairing_id, str(exc))
             return
@@ -690,12 +688,24 @@ def _launch_whatsapp_pairing(pairing_id: str, record: _WhatsAppOnboardingSession
     try:
         record.expiry_timer.start()
         spawn_context_thread(_run_whatsapp_pairing, name="whatsapp-pairing",
-                             args=(pairing_id, session_path, record.mode)).start()
+                             args=(pairing_id, session_path, record.mode, record.web_version)).start()
         launched = True
     finally:
         if not launched:
             record.status = "error"
             _release_whatsapp_reservation(record)
+
+
+def _validated_web_version() -> str:
+    """This profile's whatsapp.web_version, read once before a reset moves the session aside and handed
+    to the pairing worker, so a config edit in between cannot launch with a pin nobody validated; 400
+    when malformed (the pairing meant to replace the session would fail on it)."""
+    from gateway.platforms.whatsapp_common import web_version_from_config, whatsapp_web_version
+
+    try:
+        return whatsapp_web_version(web_version_from_config(get_nastech_home()))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/api/messaging/whatsapp/onboarding/start")
@@ -724,6 +734,7 @@ async def start_whatsapp_onboarding(body: WhatsAppOnboardingStart, profile: Opti
         if already_linked:
             pairing_id = _register_whatsapp_session(session_path, record)
         else:
+            record.web_version = _validated_web_version()
             _reserve_whatsapp_session(record)
             launched = False
             try:

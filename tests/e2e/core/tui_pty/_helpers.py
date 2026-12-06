@@ -39,7 +39,7 @@ from tests.e2e.core._pending_fixes import known_failure
 from tests.e2e.core.terminal._pty import cmdline, poll, session_members
 from tests.e2e.core.terminal._vt import Screen
 from tests.fakes.fake_llm_provider import write_nastech_home
-from tests.fixtures.child_env import nastech_child_env
+from tests.fixtures.child_env import nastech_child_env, prebuilt_tui_env
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 TITLE = "Scripted session title"
@@ -251,7 +251,7 @@ class TmuxTui:
         env.update(HOME=str(self.home), NASTECH_HOME=str(self.nastech_home), PYTHONPATH=str(REPO_ROOT),
                    TMPDIR=str(root / "tmp"), LANG="C.UTF-8", LC_ALL="C.UTF-8", PYTHONUNBUFFERED="1",
                    NASTECH_STATE_DB_GUARD_BYPASS="1", NASTECH_TUI_INLINE="1" if inline else "0",
-                   NASTECH_TUI_DIR=str(tui_dir or private_tui_dir(root)))
+                   **prebuilt_tui_env(tui_dir or private_tui_dir(root)))
         env.update(env_extra or {})
         self._gateway_home = env["NASTECH_HOME"]  # env_extra may point several TUIs at one home
         argv = [sys.executable, "-m", "nastech_cli.main", "--tui", *args]

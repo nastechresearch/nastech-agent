@@ -26,7 +26,7 @@ narrower routes (`nastech_cli/gateway_chat_commands.py`).
 setting to this local session (its next turn and `config.get`), saving config.yaml only where the
 handler does; `client-local (cli_only)` commands are terminal/UI features of a client.
 
-106 registry commands: 29 control, 19 read, 58 refused.
+91 registry commands: 26 control, 18 read, 47 refused.
 
 | Command | Gateway (`slash.exec`) | Classic CLI | Ink | Desktop | ACP | Notes |
 |---|---|---|---|---|---|---|
@@ -34,8 +34,9 @@ handler does; `client-local (cli_only)` commands are terminal/UI features of a c
 | `/approvals` | control | NastechCLI._handle_approvals_command | slash.exec | slash.exec | slash.exec | per-session setting (gateway handler) |
 | `/approve` | control | messaging-only: unknown command | slash.exec | slash.exec | slash.exec | messaging-only |
 | `/autoprune` | control | NastechCLI._handle_autoprune_command | slash.exec | slash.exec | slash.exec |  |
-| `/battery` | refused | NastechCLI._handle_battery_command | sidecar: system.battery (preference not saved) | slash.exec: refused | slash.exec: refused | client-local (cli_only) |
+| `/backup` | refused | NastechCLI._cmd_backup | slash.exec: refused | action: backup | slash.exec: refused | client-local (cli_only) |
 | `/bg` | refused | NastechCLI._handle_background_command | prompt.background | action: background | slash.exec: refused |  |
+| `/billing` | read | NastechCLI._handle_billing_command | local | slash.exec | slash.exec |  |
 | `/blueprint` (/bp) | control | NastechCLI._handle_blueprint_command | slash.exec | slash.exec | slash.exec |  |
 | `/branch` (/fork) | refused | NastechCLI._handle_branch_command | canonical route | action: branch | ACP fork_session |  |
 | `/browser` | refused | NastechCLI._handle_browser_command | sidecar: browser.manage | action: browser | slash.exec: refused | client-local (cli_only) |
@@ -43,8 +44,6 @@ handler does; `client-local (cli_only)` commands are terminal/UI features of a c
 | `/bundles` | read | NastechCLI._handle_bundles_command | slash.exec | slash.exec | slash.exec |  |
 | `/busy` | control | NastechCLI._handle_busy_command | canonical route | unavailable: terminal | slash.exec | per-session setting (gateway handler) |
 | `/clear` | refused | NastechCLI._cmd_clear | local | action: new | session.mutate reset | client-local (cli_only) |
-| `/codex-runtime` (/codex_runtime) | control | NastechCLI._handle_codex_runtime | slash.exec | slash.exec | slash.exec | per-session setting (gateway handler) |
-| `/commands` | read | messaging-only: unknown command | slash.exec | action: help | slash.exec | messaging-only |
 | `/compress` (/compact) | refused | NastechCLI._manual_compress | canonical route | action: compress | session.mutate compress |  |
 | `/config` | refused | NastechCLI.show_config | canonical route | action: config | slash.exec: refused | client-local (cli_only) |
 | `/context` (/ctx) | read | NastechCLI._show_context_breakdown | slash.exec | slash.exec | slash.exec | TUI session: main's live /context with the category table |
@@ -54,82 +53,68 @@ handler does; `client-local (cli_only)` commands are terminal/UI features of a c
 | `/debug` | control | NastechCLI._handle_debug_command | slash.exec | slash.exec | slash.exec | `/debug upload` uploads a summary to a public paste (bare `/debug` is the privacy notice) |
 | `/deny` | control | messaging-only: unknown command | slash.exec | slash.exec | slash.exec | messaging-only |
 | `/diff` | read | NastechCLI._handle_diff_command | slash.exec | slash.exec | slash.exec |  |
-| `/discard` | refused | NastechCLI._handle_discard_command | slash.exec: refused | slash.exec: refused | prompt.resolve_unknown |  |
-| `/egress` | control | NastechCLI._cmd_egress | slash.exec | slash.exec | slash.exec |  |
-| `/export` | refused | NastechCLI._handle_export_command | slash.exec: refused | action: export | slash.exec: refused | client-local (cli_only) |
+| `/discard` | refused | NastechCLI._handle_discard_command | slash.exec: refused | unavailable: terminal | prompt.resolve_unknown |  |
 | `/fast` | control | NastechCLI._handle_fast_command | config.get, config.set | unavailable: advanced | slash.exec | per-session setting (gateway handler) |
-| `/focus` | refused | NastechCLI._handle_focus_command | local (preference not saved) | slash.exec: refused | slash.exec: refused | client-local (cli_only) |
 | `/footer` | control | NastechCLI._handle_footer_command | slash.exec | unavailable: terminal | slash.exec | per-session setting (gateway handler) |
 | `/goal` | control | NastechCLI._handle_goal_command | slash.exec | slash.exec | slash.exec |  |
 | `/handoff` | refused | NastechCLI._handle_handoff_command | slash.exec: refused | action: handoff | slash.exec: refused | client-local (cli_only) |
-| `/hatch` (/generate-pet) | refused | NastechCLI._handle_hatch_command | slash.exec: refused | action: hatch | slash.exec: refused | client-local (cli_only) |
-| `/heartbeat` (/hb) | control | NastechCLI._handle_heartbeat_command | slash.exec | slash.exec | slash.exec |  |
 | `/help` | read | NastechCLI._cmd_help | local | action: help | local |  |
 | `/history` | refused | NastechCLI.show_history | local | action: history | slash.exec: refused | client-local (cli_only) |
 | `/image` | refused | NastechCLI._handle_image_command | local | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
-| `/import` | refused | NastechCLI._handle_import_command | slash.exec: refused | action: import | slash.exec: refused | client-local (cli_only) |
-| `/indicator` | refused | NastechCLI._handle_indicator_command | config.get, config.set | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
 | `/init` | control | NastechCLI._handle_init_command | slash.exec | slash.exec | slash.exec |  |
 | `/insights` | read | NastechCLI._show_insights | slash.exec | unavailable: advanced | slash.exec |  |
 | `/journey` (/learning, /memory-graph) | refused | NastechCLI._handle_journey_command | local | action: journey | slash.exec: refused | client-local (cli_only) |
 | `/kanban` | read (list/show/stats/assignees/context/runs/log/diagnostics) | NastechCLI._handle_kanban_command | slash.exec | unavailable: advanced | slash.exec |  |
 | `/learn` | control | NastechCLI._handle_learn_command | slash.exec | slash.exec | slash.exec |  |
 | `/login` | control | NastechCLI._handle_login_command | slash.exec | unavailable: settings | slash.exec |  |
-| `/loop` (/proactive) | control | NastechCLI._handle_loop_command | slash.exec | slash.exec | slash.exec |  |
+| `/loop` | control | NastechCLI._handle_loop_command | slash.exec | slash.exec | slash.exec |  |
+| `/mcp` | refused | NastechCLI._cmd_mcp | slash.exec: refused | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
 | `/memory` | read (bare / `pending`) | NastechCLI._handle_memory_command | slash.exec | slash.exec | slash.exec |  |
 | `/moa` | control | NastechCLI._cmd_moa | slash.exec | slash.exec | slash.exec |  |
 | `/model` | refused | NastechCLI._handle_model_switch | canonical route | picker: model | session.mutate model |  |
-| `/mute` | refused | messaging-only: unknown command | slash.exec: refused | slash.exec: refused | slash.exec: refused | messaging-only |
+| `/mute` | refused | messaging-only: unknown command | slash.exec: refused | unavailable: messaging | slash.exec: refused | messaging-only |
 | `/new` (/reset) | refused | NastechCLI._cmd_new | local | action: new | session.mutate reset |  |
 | `/palette` | refused | NastechCLI._open_command_palette | slash.exec: refused | action: palette | slash.exec: refused | client-local (cli_only) |
 | `/paste` | refused | NastechCLI._handle_paste_command | local | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
-| `/pause` | refused | messaging-only: unknown command | slash.exec: refused | slash.exec: refused | slash.exec: refused | messaging-only |
+| `/pause` | control | NastechCLI._handle_pause_command | slash.exec | slash.exec | slash.exec |  |
 | `/personality` | control | NastechCLI._handle_personality_command | canonical route | slash.exec | slash.exec | per-session setting (gateway handler) |
 | `/pet` | refused | NastechCLI._handle_pet_command | slash.exec | action: pet | slash.exec: refused | client-local (cli_only) |
 | `/plan` | control | NastechCLI._handle_plan_command | slash.exec | slash.exec | slash.exec |  |
-| `/platform` | refused | messaging-only: unknown command | slash.exec: refused | slash.exec: refused | slash.exec: refused | messaging adapters; `pause`/`resume` mutate them |
-| `/platforms` (/gateway) | read | NastechCLI._show_gateway_status | slash.exec | unavailable: terminal | slash.exec | client-local (cli_only) |
+| `/platforms` | read | NastechCLI._cmd_platforms | slash.exec | unavailable: terminal | slash.exec |  |
 | `/plugins` | refused | NastechCLI._cmd_plugins | slash.exec | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
 | `/profile` | read | NastechCLI._handle_profile_command | slash.exec | action: profile | slash.exec |  |
-| `/prompt` (/compose) | refused | NastechCLI._handle_prompt_compose_command | local | slash.exec: refused | slash.exec: refused | client-local (cli_only) |
+| `/prompt` (/compose) | refused | NastechCLI._handle_prompt_compose_command | local | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
 | `/queue` (/q) | refused | NastechCLI._cmd_queue | local | action: queue | prompt.submit |  |
 | `/quit` (/exit) | refused | NastechCLI._cmd_exit | local | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
 | `/reasoning` | control | NastechCLI._handle_reasoning_command | canonical route | action: reasoning | slash.exec | per-session setting (gateway handler) |
 | `/redraw` | refused | NastechCLI._cmd_redraw | local | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
 | `/refine` | control | NastechCLI._handle_refine_command | slash.exec | slash.exec | slash.exec |  |
-| `/reload` | refused | NastechCLI._cmd_reload | canonical route | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
-| `/reload-mcp` (/reload_mcp) | refused | NastechCLI._confirm_and_reload_mcp | canonical route | unavailable: advanced | slash.exec: refused |  |
-| `/reload-skills` (/reload_skills) | refused | NastechCLI._cmd_reload_skills | commands.catalog, skills.reload | unavailable: advanced | slash.exec: refused |  |
-| `/restart` | refused | messaging-only: unknown command | slash.exec: refused | unavailable: terminal | slash.exec: refused | messaging-only |
-| `/resume` | refused | NastechCLI._handle_resume_command | local | picker: session | slash.exec: refused | switches the messaging chat's session; local clients resume by id |
+| `/reload` | refused | NastechCLI._cmd_reload | canonical route | unavailable: advanced | slash.exec: refused |  |
+| `/restart` | refused | messaging-only: unknown command | slash.exec: refused | unavailable: messaging | slash.exec: refused | messaging-only |
+| `/resume` | refused | NastechCLI._handle_resume_command | local | picker: session | slash.exec: refused | switches the messaging chat's session; local clients resume by id; bare lists origin-scoped (`/resume all` needs a messaging admin) |
 | `/retry` | refused | NastechCLI._cmd_retry | canonical route | action: retry | session.mutate rewind + resubmit |  |
 | `/review` | control | NastechCLI._handle_review_command | slash.exec | slash.exec | slash.exec |  |
 | `/rewind` | refused | NastechCLI._handle_rewind_command | local | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
 | `/rollback` | refused | NastechCLI._handle_rollback_command | rollback.diff, rollback.list, rollback.restore | action: rollback | slash.exec: refused | restores filesystem checkpoints |
 | `/save` | refused | NastechCLI.save_conversation | canonical route | action: save | slash.exec: refused | the gateway handler writes its file on the gateway host; Desktop saves `session.export` text through its own dialog |
-| `/sessions` | refused | NastechCLI._handle_sessions_command | local | picker: session | slash.exec: refused | messaging origin-scoped listing (`/sessions all` needs a messaging admin) |
-| `/sethome` (/set-home) | refused | messaging-only: unknown command | slash.exec: refused | unavailable: terminal | slash.exec: refused | messaging-only |
+| `/sethome` | refused | messaging-only: unknown command | slash.exec: refused | unavailable: messaging | slash.exec: refused | messaging-only |
 | `/skills` | read (bare/`pending`/`diff`; `approve`/`reject`/`approval` control; hub refused) | NastechCLI._cmd_skills | slash.exec; sidecar: skills.manage | slash.exec | slash.exec | client-local (cli_only) |
 | `/skin` | refused | NastechCLI._handle_skin_command | config.get, config.set | action: skin | slash.exec: refused | client-local (cli_only) |
-| `/snapshot` (/snap) | refused | NastechCLI._handle_snapshot_command | slash.exec: refused | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
-| `/start` | refused | messaging-only: unknown command | slash.exec: refused | slash.exec: refused | slash.exec: refused | messaging-only |
+| `/start` | refused | messaging-only: unknown command | slash.exec: refused | unavailable: messaging | slash.exec: refused | messaging-only |
 | `/status` | read | NastechCLI._show_session_status | canonical route | slash.exec (rpc fallback) | slash.exec | TUI session: main's `Nastech TUI Status` |
 | `/statusbar` (/sb) | refused | NastechCLI._cmd_statusbar | local (preference not saved) | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
 | `/steer` (/s) | refused | NastechCLI._cmd_steer | canonical route | action: steer | session.steer |  |
 | `/stop` | refused | NastechCLI._handle_stop_command | canonical route | action: stop | slash.exec: refused |  |
-| `/subgoal` | control | NastechCLI._handle_subgoal_command | slash.exec | slash.exec | slash.exec |  |
-| `/subscription` (/upgrade) | refused | NastechCLI._show_subscription | sidecar: subscription.state | slash.exec: refused | slash.exec: refused | client-local (cli_only) |
 | `/suggestions` (/suggest) | read (bare only) | NastechCLI._handle_suggestions_command | slash.exec | slash.exec | slash.exec |  |
 | `/timestamps` (/ts) | refused | NastechCLI._handle_timestamps_command | config.set | action: timestamps | slash.exec: refused | client-local (cli_only) |
 | `/title` | control | NastechCLI._cmd_title | canonical route | action: title | session.mutate rename (bare: slash.exec) |  |
-| `/tools` | refused | NastechCLI._handle_tools_command | refused: not available yet | slash.exec: refused | session.info | client-local (cli_only) |
+| `/tools` | refused | NastechCLI._handle_tools_command | refused: not available yet | unavailable: terminal | session.info | client-local (cli_only) |
 | `/toolsets` | read | NastechCLI.show_toolsets | slash.exec | unavailable: terminal | slash.exec | client-local (cli_only) |
-| `/topic` | refused | messaging-only: unknown command | slash.exec: refused | slash.exec: refused | slash.exec: refused | messaging-only |
-| `/topup` | read | NastechCLI._show_billing | sidecar: billing.state | slash.exec | slash.exec |  |
+| `/topic` | refused | messaging-only: unknown command | slash.exec: refused | unavailable: messaging | slash.exec: refused | messaging-only |
 | `/undo` | refused | NastechCLI._cmd_undo | canonical route | action: undo | session.mutate rewind |  |
 | `/update` | refused | NastechCLI._cmd_update | local | unavailable: terminal | slash.exec: refused |  |
 | `/usage` | read (bare only (`reset` refused)) | NastechCLI._handle_usage_command | canonical route | slash.exec | slash.exec |  |
-| `/verbose` | control | NastechCLI._toggle_verbose | config.set | unavailable: terminal | slash.exec | per-session setting (gateway handler) |
+| `/verbose` | control | NastechCLI._handle_verbose_command | config.set | unavailable: terminal | slash.exec | per-session setting (gateway handler) |
 | `/version` (/v) | read | NastechCLI._cmd_version | slash.exec | slash.exec | slash.exec |  |
 | `/voice` | control | NastechCLI._handle_voice_command | config.get, slash.exec; sidecar: voice.toggle; `tts` refused | unavailable: composer-voice | slash.exec | per-session setting (gateway handler) |
 | `/wake` | refused | NastechCLI._handle_wake_command | local | action: wake | slash.exec: refused | client-local (cli_only) |

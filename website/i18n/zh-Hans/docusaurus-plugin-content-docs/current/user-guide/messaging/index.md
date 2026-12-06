@@ -26,7 +26,7 @@ description: "通过 Telegram、Discord、Slack、WhatsApp、Signal、SMS、Emai
 | Mattermost | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ |
 | Matrix | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | DingTalk（Labs 插件） | — | ✅ | ✅ | — | ✅ | — | ✅ |
-| Feishu/Lark | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Feishu/Lark（插件） | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | WeCom（官方插件） | ✅ | ✅ | ✅ | — | — | — | — |
 | WeCom Callback（官方插件） | — | — | — | — | — | — | — |
 | Weixin（插件） | ✅ | ✅ | ✅ | — | — | ✅ | ✅ |
@@ -57,7 +57,7 @@ flowchart TB
             mm[Mattermost]
             mx[Matrix]
             dt["DingTalk (plugin)"]
-    fs[Feishu/Lark]
+    fs["Feishu/Lark（插件）"]
     wc[WeCom]
     wcb[WeCom Callback]
     wx["Weixin (plugin)"]
@@ -166,7 +166,7 @@ nastech gateway status --system         # 仅 Linux：显式检查系统服务
 | `/rollback [number]` | 列出或恢复文件系统检查点 |
 | `/bg <prompt>` | 在独立后台会话中运行 prompt（提示词） |
 | `/btw <question>` | 在不打断当前对话的情况下，就当前对话提出顺带问题 |
-| `/reload-mcp` | 从配置重新加载 MCP 服务器 |
+| `/reload mcp` | 从配置重新加载 MCP 服务器 |
 | `/update` | 将 Nastech Agent 更新至最新版本 |
 | `/help` | 显示可用命令 |
 | `/<skill-name>` | 调用任意已安装的技能 |
@@ -438,7 +438,7 @@ launchd plist 是静态的——如果你在配置网关后安装了新工具（
 | Mattermost | `nastech-mattermost` | 完整工具，包括终端 |
 | Matrix | `nastech-matrix` | 完整工具，包括终端 |
 | DingTalk（Labs 插件） | `nastech-dingtalk` | 完整工具，包括终端，由 `dingtalk` Nastech Labs 插件提供 |
-| Feishu/Lark | `nastech-feishu` | 完整工具，包括终端 |
+| Feishu/Lark（插件） | `nastech-feishu` | 完整工具 + 官方 `feishu` 插件提供的 `feishu_doc` / `feishu_drive` 文档评论工具 |
 | WeCom（官方插件） | `nastech-wecom` | 完整工具，包括终端，由 `wecom` 插件提供 |
 | WeCom Callback（官方插件） | `nastech-wecom-callback` | 完整工具，包括终端，由 `wecom` 插件提供 |
 | Weixin（插件） | `nastech-weixin` | 完整工具，包括终端，由官方 `weixin` 插件提供（默认安装） |
@@ -562,7 +562,7 @@ display:
 - [Mattermost 配置](mattermost.md)
 - [Matrix 配置](matrix.md)
 - [DingTalk](dingtalk.md)（Nastech Labs 插件）
-- [Feishu/Lark 配置](feishu.md)
+- [Feishu/Lark](feishu.md)（官方插件）
 - [WeCom](wecom.md)（官方插件）
 - [WeCom Callback](wecom-callback.md)（官方插件）
 - [Weixin（微信）](weixin.md)（官方插件，默认安装）

@@ -17,9 +17,9 @@ import { capabilityScoped, nastechApi, type ProfileScope, profileScoped, STARTUP
 // side of that budget).
 const MODEL_INFO_REQUEST_TIMEOUT_MS = 5_000
 
-export function getGlobalModelInfo(profile?: null | string): Promise<ModelInfoResponse> {
+export function getGlobalModelInfo(profile?: ProfileScope): Promise<ModelInfoResponse> {
   return nastechApi<ModelInfoResponse>({
-    ...profileScoped(profile),
+    ...capabilityScoped(profile),
     path: '/api/model/info',
     timeoutMs: MODEL_INFO_REQUEST_TIMEOUT_MS
   })
@@ -94,26 +94,26 @@ export function setGlobalModel(
   })
 }
 
-export function getAuxiliaryModels(profile?: null | string): Promise<AuxiliaryModelsResponse> {
+export function getAuxiliaryModels(profile?: ProfileScope): Promise<AuxiliaryModelsResponse> {
   return nastechApi<AuxiliaryModelsResponse>({
-    ...profileScoped(profile),
+    ...capabilityScoped(profile),
     path: '/api/model/auxiliary'
   })
 }
 
-export function getMoaModels(profile?: null | string): Promise<MoaConfigResponse> {
+export function getMoaModels(profile?: ProfileScope): Promise<MoaConfigResponse> {
   return nastechApi<MoaConfigResponse>({
-    ...profileScoped(profile),
+    ...capabilityScoped(profile),
     path: '/api/model/moa'
   })
 }
 
 export function saveMoaModels(
   body: MoaConfigResponse,
-  profile?: null | string
+  profile?: ProfileScope
 ): Promise<MoaConfigResponse & { ok: boolean }> {
   return nastechApi<MoaConfigResponse & { ok: boolean }>({
-    ...profileScoped(profile),
+    ...capabilityScoped(profile),
     path: '/api/model/moa',
     method: 'PUT',
     body

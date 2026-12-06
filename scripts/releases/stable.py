@@ -17,7 +17,7 @@ from typing import Iterable
 from urllib.parse import urlsplit
 
 from nastech_cli.update_channel import STABLE_TAG_RE
-from scripts.releases import lanes as lane_set
+from scripts.releases import lanes as lane_set, waiver
 from scripts.releases.desktop_targets import MANIFEST_TARGETS
 from scripts.releases.draft_warning import strip_draft_warning
 from scripts.releases.versioning import tag_record
@@ -87,6 +87,41 @@ def require_success(needs: dict, required: list[str]) -> None:
                 for name in required if needs.get(name, {}).get("result") != "success"]
     if failures:
         raise ValueError("Release blocked: " + ", ".join(failures))
+
+
+def require_canary_success(needs: dict, required: list[str], *, skip_tests: bool = False,
+                           skip_signed: bool = False) -> None:
+    """The canary gate with the dispatch's declared skip lanes applied.
+
+    An unsigned canary dispatches no native smokes (``skip-tests``) and gates its
+    updater publishers off (``skip-signed``). Those jobs may report ``skipped``
+    or ``success``; every other job must still succeed. A failure is never
+    admitted as a skip. The workflow builds table and the protected-head
+    controller share this policy so they cannot drift apart again.
+    """
+    if not required or len(set(required)) != len(required):
+        raise ValueError("Invalid required-job list")
+    failures = []
+    for name in required:
+        allowed = {"success"}
+        if skip_tests and name.startswith("smoke-"):
+            allowed.add("skipped")
+        if skip_signed and name.endswith("-updater"):
+            allowed.add("skipped")
+        result = needs.get(name, {}).get("result", "missing")
+        if result not in allowed:
+            failures.append(f"{name}={result} (expected {' or '.join(sorted(allowed))})")
+    if failures:
+        raise ValueError("Release blocked: " + ", ".join(failures))
+
+
+def require_canary_success_env(needs: dict, env: dict[str, str], required: list[str]) -> None:
+    """Apply the canary gate using the dispatch's declared skip lanes from env."""
+    require_canary_success(
+        needs, required,
+        skip_tests=env.get("SKIP_TESTS") == "true",
+        skip_signed=env.get("SKIP_SIGNED") == "true",
+    )
 
 
 # Each signed-package upgrade arm and the transitions job that plans it.
@@ -360,10 +395,9 @@ def _receipt_manifest(root: Path, receipt: str, tag: str, commit: str, archive: 
             for file in sorted(root.glob("metadata-*.json"))]
     universal = None
     if receipt == "win32-bundle":
-        bundles = [name for name in digests if name.endswith(".msixbundle") and not name.startswith("Store-")]
-        if len(bundles) != 1:
-            raise ValueError(f"Expected one universal bundle, found {len(bundles)}")
-        universal = bundles[0]
+        from scripts.bundles.release_artifacts import select_windows_bundles
+
+        universal, _ = select_windows_bundles(digests)
     packages = []
     chosen = handoff.store(public_base)
     for row in rows:
@@ -822,6 +856,7 @@ CANDIDATE_INCLUDES = ("metadata-*.json",)
 
 def candidate_manifest(env: dict) -> None:
     """Merge the staged handoffs into the accepted candidate manifest."""
+    from scripts.bundles.msix_autoupdate import VERDICT_NAME
     from scripts.bundles.release_artifacts import assemble
     from scripts.releases import handoff
     from scripts.releases.handoff import fetch
@@ -855,7 +890,8 @@ def candidate_manifest(env: dict) -> None:
         root = Path(directory)
         # A Store-only claim stages no metadata: its receipts alone bind the bytes.
         fetch(tag=archive, commit=commit, names=list(handoffs), root=root,
-              includes=list(CANDIDATE_INCLUDES), require_files=False)
+              # The bundle job's uap13:AutoUpdate verdict stands in for the per-arch bundles it inspected.
+              includes=[*CANDIDATE_INCLUDES, VERDICT_NAME], require_files=False)
         out = root / "release-candidates.json"
         assemble(root, tag, commit, base, out, smoke_results=smoke,
                  release_epoch=claim["claim_epoch"], archive=archive, lanes=lanes)
@@ -948,13 +984,14 @@ def ensure_final_tag(tag: str, commit: str, claim: dict, *, candidate_manifest_s
 
 
 def edit_draft_release(repository: str, release_id: int, tag: str, commit: str, *,
-                       run=output) -> None:
+                       waivers: Iterable[dict] = (), run=output) -> None:
     """Retarget the draft onto the receipt tag and strip the warning blocks.
 
     Immutable releases take no edits after publication, so every edit happens
     here while the release is still a draft, and the tag name, draft flag, and
     body are read back before anything else touches the release. A release that
-    is already public is left alone: nothing can repair it.
+    is already public is left alone: nothing can repair it. An attempt published
+    past a waived test opens its notes with one line per waived job.
     """
     endpoint = f"repos/{repository}/releases/{release_id}"
     current = json.loads(run(["gh", "api", endpoint]))
@@ -966,6 +1003,9 @@ def edit_draft_release(repository: str, release_id: int, tag: str, commit: str, 
     if current.get("draft") is not True:
         raise ValueError("Stable release is no longer a draft and cannot be repaired")
     body = strip_draft_warning(current.get("body") or "")
+    note = waiver.release_note(list(waivers))
+    if note and note not in body:
+        body = f"{note}\n\n{body}"
     run([
         "gh", "api", "--method", "PATCH", endpoint,
         "--raw-field", f"tag_name={tag}", "--raw-field", f"target_commitish={commit}",
@@ -1023,7 +1063,8 @@ def publish_attempt(record: dict, *, repository: str, run=output, read_archive) 
                      candidate_manifest_sha256=manifest_sha256,
                      docker_manifest_digest=docker_digest,
                      release_id=record["release_id"], run=run)
-    edit_draft_release(repository, record["release_id"], record["tag"], record["commit"], run=run)
+    edit_draft_release(repository, record["release_id"], record["tag"], record["commit"],
+                       waivers=record.get("waivers", ()), run=run)
     publish_release_draft(repository, record["release_id"], record["tag"], run=run)
     return {"candidate_manifest_sha256": manifest_sha256, "docker_manifest_digest": docker_digest}
 
@@ -1041,6 +1082,33 @@ def complete(env: dict) -> None:
     validate_candidates(candidate, tag, commit, base, claim["claim_epoch"], archive=claim["claim_tag"])
     require_smokes_match_claim(candidate, claim["lanes"])
     require_targets_match_claim(candidate, claim["lanes"])
+
+
+def gate(required: list[str], env: dict, run=output) -> None:
+    """The gate job: every required job's result as the claim's lanes expect.
+
+    When a waivable test job is red, a stable release's gate reads the waivers recorded on
+    its claim for this run (scripts/releases/waiver.py) if the workflow names the claim: a
+    red caller then reads as passed only when the run's job listing shows every red under it
+    is a waived leg (or its gate, red because of them); an empty listing excuses nothing, and
+    a failed listing fails the gate. A run with no such red reads nothing, so a green release
+    never depends on that lookup; without a waiver the verdict is unchanged.
+    """
+    observed = json.loads(env["RELEASE_NEEDS"])
+    policy = env.get("POLICY") or "stable"
+    needs, notes = observed, []
+    waivable_red = any(name in waiver.WAIVABLE and observed.get(name, {}).get("result") in waiver.FAILED
+                       for name in required)
+    if policy == "stable" and env.get("RELEASE_CLAIM_TAG") and waivable_red:
+        recorded = waiver.read(env["GITHUB_REPOSITORY"], env["RELEASE_CLAIM_TAG"], env["RELEASE_COMMIT"], run)
+        if recorded:
+            jobs = waiver.latest_jobs(env["GITHUB_REPOSITORY"], env["GITHUB_RUN_ID"], run)
+            needs, notes = waiver.apply(observed, recorded, int(env["GITHUB_RUN_ID"]), jobs)
+    summary("\n".join([*(f"- {name}: {observed.get(name, {}).get('result', 'missing')}" for name in required),
+                       *(f"- WAIVED {note}" for note in notes)]), env)
+    for note in notes:
+        print(f"::warning title=Waived test::{note}", flush=True)
+    require_gate(needs, required, lanes=lane_set.from_flags(json.loads(env.get("LANES") or "null")), policy=policy)
 
 
 def main(argv: list[str] | None = None, env: dict | None = None) -> None:

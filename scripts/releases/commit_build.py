@@ -253,10 +253,10 @@ def main() -> None:
         return
 
     from scripts.releases.bundle_env import decode
-    from scripts.releases.stable import require_success
+    from scripts.releases.stable import require_canary_success_env
 
     needs = json.loads(env.get("RELEASE_NEEDS", "{}"))
-    require_success(needs, list(needs))
+    require_canary_success_env(needs, env, list(needs))
     result = publish_receipt(
         "commit", env, version=values["payload-version"], commit=values["sha"],
         details={"bundleEnv": decode(env.get("BUNDLE_ENV_JSON", ""))},

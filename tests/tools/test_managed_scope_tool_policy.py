@@ -14,7 +14,8 @@ import pytest
 
 from nastech_cli import managed_scope
 from nastech_constants import reset_nastech_home_override, set_nastech_home_override
-from tools import credential_files, env_passthrough, url_safety
+from terminal_backends import credential_files, env_passthrough
+from utils import url_safety
 
 _MANAGED_CONFIG = """\
 security:

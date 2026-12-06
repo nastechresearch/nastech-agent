@@ -38,7 +38,7 @@ What makes Nastech different:
 - **Self-improving through skills** — Nastech learns from experience by saving reusable procedures as skills that load into future sessions.
 - **Persistent memory across sessions** — remembers who you are, your preferences, environment details, and lessons learned. Pluggable memory backends.
 - **Multi-platform gateway** — the same agent runs on Telegram, Discord, Slack, WhatsApp, iMessage, Signal, Matrix, Teams, Email, and a dozen more platforms with full tool access, not just chat.
-- **Many surfaces** — the same agent core drives the CLI, the Ink TUI, a native Electron desktop app, a web dashboard, and an ACP server for IDEs (VS Code / Zed / JetBrains).
+- **Many surfaces** — the same agent core drives the CLI, the Ink TUI, a native Electron desktop app, a browser Webapp, a web dashboard, and an ACP server for IDEs (VS Code / Zed / JetBrains).
 - **Provider-agnostic** — swap models and providers mid-workflow; credential pools rotate across multiple API keys automatically.
 - **Profiles** — run multiple independent Nastech instances with isolated configs, sessions, skills, and memory.
 - **Extensible & themeable** — plugins, MCP servers, custom tools, webhook triggers, cron scheduling, skins that theme every surface, desktop UI plugins, TUI widgets, and pet mascots.
@@ -78,6 +78,7 @@ nastech doctor
 
 # Other surfaces
 nastech desktop                 # launch the native desktop app (alias: nastech gui)
+nastech webapp                  # serve the Desktop/Webapp workspace in a browser
 nastech dashboard               # web admin panel + embedded chat
 nastech proxy                   # OpenAI-compatible local proxy backed by your OAuth provider
 ```
@@ -106,7 +107,7 @@ Profiles use `~/.nastech/profiles/<name>/` with the same layout. When a profile 
 | User wants... | Load |
 |---|---|
 | **Anything not listed below — "can Nastech do X?", "how do I set up X?"** | **https://nastechresearch.github.io/nastech-agent/docs/llms.txt** |
-| Bots that chat, run routines, or message each other; the Bots tab | docs: `/user-guide/bot-mode` |
+| Bot Mode: agents that chat, run routines, share group chats, or message each other (Agents sidebar in Desktop & Webapp; classic Bots tab) | docs: `/user-guide/bot-mode` |
 | CLI commands, subcommands, flags, "how do I run X" | `references/cli-reference.md` |
 | In-session slash commands | `references/slash-commands.md` |
 | Provider setup, API keys, OAuth | `references/providers-and-models.md` |
@@ -114,7 +115,7 @@ Profiles use `~/.nastech/profiles/<name>/` with the same layout. When a profile 
 | AGENTS.md / .nastech.md / CLAUDE.md project rules | `references/project-context-files.md` |
 | Secret redaction, PII, approval modes, "reset permissions" | `references/security-privacy.md` |
 | Delegation, cron, curator, kanban | `references/background-systems.md` |
-| MCP servers (add, catalog, `nastech mcp`) | `references/native-mcp.md` |
+| MCP servers (add, configure, `nastech mcp`) | `references/native-mcp.md` |
 | Webhook routes and event-driven runs | `references/webhooks.md` |
 | A custom theme/skin ("synthwave theme", "change the gold ●") | `references/themes.md` + `templates/skin.yaml` |
 | A desktop app UI element (pane, widget, ⌘K command, page) | `references/desktop-plugins.md` + `templates/plugin.js` |
@@ -217,7 +218,8 @@ terminal(command="tmux new-session -d -s resumed 'nastech --resume 20260225_1430
 ## Surfaces (quick orientation)
 
 - **Desktop app** (`nastech desktop` / `nastech gui`) — native Electron app for macOS/Linux/Windows: streaming chat, session list, Cmd+K palette, drag-and-drop files, native notifications, per-profile remote-gateway login. Extend it with UI plugins — `references/desktop-plugins.md`.
-- **Web dashboard** (`nastech dashboard`) — full admin panel: messaging channels, MCP catalog, webhooks, memory, profile builder, plus an embedded `nastech --tui` chat. Secured behind an OAuth/token gate.
+- **Webapp** (`nastech webapp`) — the same redesigned Desktop workspace served in a browser by the gateway (including Bot Mode: **Agents** and **Group chats** in the sidebar, **Routines**, **Library**, **Nastech Market**, file tree, Git review, previews, and host terminal — not the standalone Web Dashboard). Native-only features (global shortcuts, HUD/always-on-top overlays, OS-window inspection, external-terminal launch, updater) stay in Electron; Agent Screen and microphone/clipboard features need HTTPS or `127.0.0.1` (`localhost`).
+- **Web dashboard** (`nastech dashboard`) — full admin panel: messaging channels, MCP servers, webhooks, memory, profile builder, plus an embedded `nastech --tui` chat. Secured behind an OAuth/token gate.
 - **Ink TUI** (`nastech --tui` or `display.interface: tui`) — terminal UI with docked widget apps — `references/tui-widgets.md`.
 - **OpenAI-compatible proxy** (`nastech proxy`) — a local OpenAI API backed by whichever OAuth provider you're signed into. Point Codex CLI, Aider, Cline, or any script at it — no API key.
 

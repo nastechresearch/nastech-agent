@@ -509,7 +509,7 @@ class SessionUsageParams(SessionParams):
 class SessionUsageResult(Usage):
     credits_lines: list[str] | None = None
     credits_usage_window: bool | None = None
-    # The route is Nastech inference: the /topup CTA applies (the balance shows whenever Nastech is signed in).
+    # The route is Nastech inference: the /billing topup CTA applies (the balance shows whenever Nastech is signed in).
     nastech_route: bool | None = None
 
 

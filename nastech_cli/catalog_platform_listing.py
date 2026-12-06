@@ -55,34 +55,18 @@ def badge_for(entry: Any) -> Optional[Badge]:
     return _TIER_BADGES.get(entry.tier)
 
 
-# Nastech home key -> the plugin-tree signature the loaded registry was refreshed against.
-_refreshed_at: dict[str, tuple] = {}
 _refresh_lock = threading.Lock()
-
-
-def _plugin_tree_signature() -> tuple:
-    """What decides which platform plugins the bound home loads: every user platform manifest
-    (added, removed, replaced, edited) and the ``plugins.enabled`` / ``plugins.disabled`` lists."""
-    from nastech_cli.config import platform_manifest_stamp
-    from nastech_cli.plugins_cmd import _get_disabled_set, _get_enabled_set
-    return platform_manifest_stamp(), tuple(sorted(_get_enabled_set())), tuple(sorted(_get_disabled_set()))
 
 
 def refresh_platform_plugins() -> None:
     """Load the bound home's plugins so the platform registry matches its plugin tree now. Discovery
-    is cached for the process; a tree that moved since this process last looked (or a registry some
-    other caller loaded before this module first looked) is rediscovered once, then reads are a
-    stat-cheap signature compare."""
+    is cached for the process; a tree that moved since the registry was loaded is rediscovered once,
+    and every other read is a stat-cheap signature compare. A registry loaded against the tree as it
+    is stays as loaded: a second load would replace the modules of a plugin that runs in this process."""
     from nastech_cli.plugins import discover_plugins, get_plugin_manager
-    from nastech_constants import nastech_home_key
-    key = nastech_home_key()
     with _refresh_lock:
-        signature = _plugin_tree_signature()
-        if _refreshed_at.get(key) == signature:
-            discover_plugins()
-            return
-        discover_plugins(force=bool(get_plugin_manager()._discovered))
-        _refreshed_at[key] = signature
+        manager = get_plugin_manager()
+        discover_plugins(force=manager._discovered and manager.tree_changed())
 
 
 def _mtime_ns(path: Path) -> Optional[int]:

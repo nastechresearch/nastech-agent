@@ -73,7 +73,7 @@ def _server_presence(decl: Any, liveness_raw: Any, title: str) -> Presence:
     from nastech_platform.resolver.app import AppResolver
     from nastech_platform.resolver.availability import availability
     from nastech_platform.resolver.base import Effort
-    from tools.mcp_liveness import parse_liveness
+    from tools.mcp.errors import parse_liveness
 
     available = availability(decl)
     if available.state == "no_requirements":

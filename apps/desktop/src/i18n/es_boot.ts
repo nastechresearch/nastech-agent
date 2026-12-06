@@ -13,6 +13,14 @@ export const esBoot = {
       startingDesktopConnection: 'Iniciando la conexión de escritorio',
       startingNastechDesktop: 'Iniciando Nastech Desktop…'
     },
+    // Los textos de arranque de la Webapp: una pestaña del navegador no nombra la app de escritorio (lib/boot-copy).
+    webapp: {
+      ready: 'Nastech está listo',
+      steps: {
+        startingConnection: 'Iniciando la conexión',
+        startingNastech: 'Iniciando Nastech…'
+      }
+    },
     errors: {
       backgroundExited:
         'El servicio que ejecuta tus chats se cerró de forma inesperada. Reinícialo para continuar; tus chats y ajustes están a salvo.',

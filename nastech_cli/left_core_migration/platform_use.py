@@ -240,3 +240,37 @@ def _qqbot_notice(home: Path, *, process_env: bool = False) -> str:
         return ("This profile sets plugins.isolation: host, where platform adapters cannot load: QQ Bot "
                 "stays off until the profile loads plugins in-process.")
     return ""
+
+
+# Feishu: core ran the adapter on FEISHU_APP_ID + FEISHU_APP_SECRET in env (its EnvCred row), or on a
+# ``platforms.feishu`` block whose extra carried ``app_id`` (its ``is_connected``). The feishu_doc /
+# feishu_drive tools are use wherever they were selected outside Feishu's own row.
+# The non-secret FEISHU_* names core's blocklist held (its manifest's optional_env + the enable pair).
+FEISHU_PRIVATE_ENV = ("FEISHU_APP_ID", "FEISHU_DOMAIN", "FEISHU_ALLOWED_USERS", "FEISHU_ALLOW_ALL_USERS",
+                      "FEISHU_HOME_CHANNEL", "FEISHU_HOME_CHANNEL_NAME")
+
+feishu_in_use = platform_in_use(
+    "feishu", plugin_keys=("platforms/feishu", "feishu-platform"),
+    cred_sets=((("", "FEISHU_APP_ID"), ("", "FEISHU_APP_SECRET")), (("app_id",),)),
+    toolsets=("feishu_doc", "feishu_drive", "nastech-feishu"))
+
+
+def _feishu_notice(home: Path, *, process_env: bool = False) -> str:
+    """An official plugin like the other official rows: no placement sentence, only what changed for *home*.
+    A bare ``feishu`` in plugins.disabled (core's adapter ignored it) is said by the kept-off sentence."""
+    from nastech_cli.plugin_isolation import ISOLATION_HOST, isolation_mode
+    # The bundled adapter was exempt from host isolation; a catalog platform adapter cannot run in the host.
+    if isolation_mode(_layered_config(home)) == ISOLATION_HOST:  # an administrator's pin counts
+        return ("This profile sets plugins.isolation: host, where platform adapters cannot load: Feishu "
+                "stays off until the profile loads plugins in-process.")
+    return ""
+
+
+def _feishu_override_notice(home: Path, *, process_env: bool = False) -> str:
+    """The community ``nastech-tag`` plugin overrides Feishu by importing core's bundled adapter, gone here."""
+    if not plugin_present("nastech-tag", home):
+        return ""
+    return ("The community 'nastech-tag' plugin in this profile extends the Feishu adapter Nastech core no longer "
+            "ships, so its Feishu override cannot load. The replacement is the official 'feishu' plugin, which uses the "
+            "same FEISHU_* settings. Update nastech-tag once it supports the feishu plugin, or remove it "
+            "(`nastech plugins remove nastech-tag`).")

@@ -13,6 +13,14 @@ export const ruBoot = {
       startingDesktopConnection: 'Запуск подключения приложения',
       startingNastechDesktop: 'Запуск Nastech Desktop…'
     },
+    // Тексты запуска Webapp: вкладка браузера не называет десктопное приложение (lib/boot-copy).
+    webapp: {
+      ready: 'Nastech готов',
+      steps: {
+        startingConnection: 'Запуск подключения',
+        startingNastech: 'Запускаем Nastech…'
+      }
+    },
     errors: {
       backgroundExited: 'Фоновый процесс Nastech завершён.',
       backgroundExitedDuringStartup: 'Фоновый процесс Nastech завершился при запуске.',

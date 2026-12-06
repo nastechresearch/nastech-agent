@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { LOCAL_CONNECTION_ID } from '@nastech/shared'
 import { afterEach, expect, it, vi } from 'vitest'
 

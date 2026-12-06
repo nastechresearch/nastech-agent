@@ -876,15 +876,18 @@ def get_object(
     return response.text() if response.status < 400 else None
 
 
+_CANARY_KEY_RES = (
+    re.compile(r"canary\.(20\d{6})T\d{6}Z-v\d+\.\d+\.\d+"),
+    re.compile(r"v\d+\.\d+\.\d+\+canary\.(20\d{6})T\d{6}Z"),
+)
+
+
 def canary_doomed_keys(keys: list[str], cutoff: str) -> list[str]:
     """Keys whose own canary date (YYYYMMDD in the name) is before `cutoff`."""
-    from nastech_cli.update_channel import _CANARY_TAG_RE
-
-    tag_re = re.compile(_CANARY_TAG_RE.pattern.strip("^$"))
     doomed = []
     for key in keys:
-        match = tag_re.search(key)
-        if match and match.group(0).split("+canary.", 1)[1][:8] < cutoff:
+        dates = [match[1] for pattern in _CANARY_KEY_RES if (match := pattern.search(key))]
+        if dates and dates[0] < cutoff:
             doomed.append(key)
     return doomed
 

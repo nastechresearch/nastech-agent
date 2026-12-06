@@ -26,8 +26,6 @@ CORRUPT_PNG = base64.b64decode(
 
 def _reload(monkeypatch, nastech_home: Path):
     monkeypatch.setenv("NASTECH_HOME", str(nastech_home))
-    import nastech_constants
-    importlib.reload(nastech_constants)
     import tools.image_source as isrc
     importlib.reload(isrc)
     return isrc

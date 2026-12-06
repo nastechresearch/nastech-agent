@@ -15,7 +15,7 @@ const translucencySupport = ipcRenderer.sendSync('nastech:translucency:support')
 const hudWindowing = ipcRenderer.sendSync('nastech:hud:windowing')
 const hudNativeDrag = hudWindowing?.nativeDrag === true
 
-const launchFlags: { localModels?: boolean; assumeFreshInstall?: boolean } | undefined =
+const launchFlags: { localModels?: boolean; assumeFreshInstall?: boolean; launchId?: string } | undefined =
   ipcRenderer.sendSync('nastech:feature-flags')
 
 // Local, sanitized skin payload for the first renderer theme paint. This does
@@ -38,6 +38,8 @@ contextBridge.exposeInMainWorld('nastechDesktop', {
   // Dev-only launch fact: an unpackaged app started with --fresh-install, so
   // onboarding treats this launch as a fresh install. Always false when packaged.
   assumeFreshInstall: launchFlags?.assumeFreshInstall === true,
+  // This app launch's id: the same in every window until the app quits.
+  launchId: typeof launchFlags?.launchId === 'string' ? launchFlags.launchId : undefined,
   localSkin: localSkin && typeof localSkin === 'object' ? localSkin : null,
   uiPreferences: {
     snapshot: uiPreferencesSnapshot && typeof uiPreferencesSnapshot === 'object' ? uiPreferencesSnapshot : null,
@@ -734,6 +736,14 @@ contextBridge.exposeInMainWorld('nastechDesktop', {
     check: opts => ipcRenderer.invoke('nastech:updates:check', opts),
     apply: opts => ipcRenderer.invoke('nastech:updates:apply', opts),
     setChannel: name => ipcRenderer.invoke('nastech:updates:channel:set', name),
+    getPrestage: () => ipcRenderer.invoke('nastech:updates:prestage:get'),
+    setPrestage: enabled => ipcRenderer.invoke('nastech:updates:prestage:set', enabled),
+    onStatus: callback => {
+      const listener = (_event, payload) => callback(payload)
+      ipcRenderer.on('nastech:updates:status', listener)
+
+      return () => ipcRenderer.removeListener('nastech:updates:status', listener)
+    },
     onProgress: callback => {
       const listener = (_event, payload) => callback(payload)
       ipcRenderer.on('nastech:updates:progress', listener)

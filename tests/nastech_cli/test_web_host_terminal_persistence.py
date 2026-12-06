@@ -72,7 +72,7 @@ def test_shell_scopes_passthrough_after_eager_activation(
 ):
     from agent import secret_scope
     from nastech_constants import get_nastech_home_override
-    from tools.terminal_scope import get_terminal_scope
+    from terminal_backends.terminal_scope import get_terminal_scope
     from tui_gateway import launch_profile_policy
 
     root = tmp_path / ".nastech"

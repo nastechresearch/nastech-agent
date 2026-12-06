@@ -44,7 +44,7 @@ def hosted(tmp_path, monkeypatch):
 def _enabled_under_own_scope(home: Path) -> set:
     """What `nastech -p <profile> tools list` resolves: that profile's config under its own secrets."""
     from nastech_cli.config import load_config
-    from nastech_cli.tools_config import _get_platform_tools
+    from tools.toolsets import _get_platform_tools
 
     home_token = set_nastech_home_override(str(home))
     secret_token = set_secret_scope(build_profile_secret_scope(home), profile_home=str(home))

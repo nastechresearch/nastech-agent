@@ -18,7 +18,7 @@ import shutil
 import tarfile
 from datetime import datetime, timezone, UTC
 from itertools import chain, count
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from nastech_constants import get_nastech_home
@@ -479,9 +479,10 @@ def rollback(backup_id: Optional[str] = None) -> tuple[bool, str, Optional[Path]
 
     try:
         with tarfile.open(archive, "r:gz") as tf:
-            # Reject absolute paths and ".." defensively; interpreters with tar filters also get filter='data'.
+            # Reject absolute paths (POSIX or Windows: drive, UNC, root) and ".." defensively; interpreters with tar
+            # filters also get filter='data'.
             for member in tf.getmembers():
-                if member.name.startswith("/") or ".." in Path(member.name).parts:
+                if member.name.startswith("/") or PureWindowsPath(member.name).anchor or ".." in Path(member.name).parts:
                     raise tarfile.TarError(f"refusing to extract unsafe path: {member.name!r}")
             try:
                 tf.extractall(str(skills), filter="data")  # type: ignore[call-arg]

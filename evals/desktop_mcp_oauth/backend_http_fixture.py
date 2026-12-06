@@ -186,7 +186,7 @@ def run_probe(repo, receipt):
     import httpx
     from nastech_constants import set_nastech_home_override, reset_nastech_home_override
     from tui_gateway import mcp_oauth_sessions as sessions
-    from tools.mcp_oauth import NastechTokenStorage
+    from tools.mcp.auth import NastechTokenStorage
 
     owner = Path(os.environ["NASTECH_HOME"])
     other = owner.parent / "other-profile"
@@ -308,7 +308,7 @@ def main():
         sys.path.insert(0, str(repo))
         logging.disable(logging.CRITICAL)
         from nastech_cli.mcp_config import _get_mcp_servers, _probe_single_server
-        from tools.mcp_oauth import suppress_interactive_oauth
+        from tools.mcp.auth import suppress_interactive_oauth
         with suppress_interactive_oauth():
             tools = _probe_single_server("positive", _get_mcp_servers()["positive"])
         return 0 if any(name == "fixture_ping" for name, _ in tools) else 1

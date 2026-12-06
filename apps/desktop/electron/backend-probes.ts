@@ -104,7 +104,7 @@ async function execProbe(
 
 /** Probe the checkout at cwd with the same dependency activation as launch. */
 async function canImportNastechCli(
-  pythonPath: string,
+  pythonPath: string | null | undefined,
   opts: { env?: NodeJS.ProcessEnv; cwd?: string } = {}
 ): Promise<boolean> {
   if (!pythonPath) {
@@ -163,7 +163,7 @@ function shouldTrustNastechOverride(nastechOverride?: string) {
   return typeof nastechOverride === 'string' && nastechOverride.trim().length > 0
 }
 
-async function verifyNastechCli(nastechCommand: string, opts?: { shell?: boolean }) {
+async function verifyNastechCli(nastechCommand: string | null | undefined, opts?: { shell?: boolean }) {
   if (!nastechCommand) {
     return false
   }

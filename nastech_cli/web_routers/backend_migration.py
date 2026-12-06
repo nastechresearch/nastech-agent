@@ -120,15 +120,20 @@ class Target:
         with _config_profile_scope(self.requested):
             return fn()
 
-    def command(self, flags: str) -> str:
-        """The engine's own spelling for this home (``nastech -p NAME``, with ``NASTECH_HOME=ROOT`` pinned for
-        a profile outside the standard root; PowerShell quoting on Windows, as the engine prints it)."""
+    def _nastech(self) -> str:
+        """The engine's own spelling of ``nastech`` for this home (``nastech -p NAME``, with ``NASTECH_HOME=ROOT``
+        pinned for a profile outside the standard root; PowerShell quoting on Windows, as the engine prints it)."""
         from nastech_cli.gateway_migrate_backends_plan import nastech_command
-        return f"{nastech_command(str(self.home), powershell=os.name == 'nt')} gateway migrate --backends {flags}"
+        return nastech_command(str(self.home), powershell=os.name == 'nt')
+
+    def command(self, flags: str) -> str:
+        """``nastech … gateway migrate --backends FLAGS``, spelled for this home."""
+        return f"{self._nastech()} gateway migrate --backends {flags}"
 
     def commands(self) -> dict:
         """The commands the card shows (it never spells them itself: only the engine knows the root pin)."""
-        return {"status": self.command("--status"), "restore": self.command("--restore")}
+        return {"status": self.command("--status"), "restore": self.command("--restore"),
+                "webapp": f"{self._nastech()} webapp"}
 
 
 def _resolve(profile: Optional[str]) -> Target:

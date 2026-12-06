@@ -312,11 +312,13 @@ Windows package removal instead of deleting that root to repair an app.
 
 ## Browser tool
 
-The browser tool (`browser_exec`) is part of Nastech's Python environment.
-For local browsing, Nastech launches the pinned Chromium that PM installs
-(`nastech pm install chromium` if it is missing); set `browser.executable_path`
-to use another Chromium-family binary. Cloud browsers are selected in
-`nastech tools`. A self-contained MSIX includes the browser tools in its payload.
+The browser tool (`browser_exec`) is part of Nastech's Python environment, and
+the self-contained MSIX ships its driver (`browser-harness`) in its payload.
+For local browsing, Nastech launches the pinned Chromium that PM installs on
+first browser use into `%LOCALAPPDATA%\nastech\tools` (gated by
+`security.allow_lazy_installs`, or pre-install with `nastech pm install chromium`);
+set `browser.executable_path` to use another Chromium-family binary. Cloud
+browsers are selected in `nastech tools`.
 
 On Windows ARM64, the pinned Chromium is the x64 build and runs under
 Windows' x64 emulation. This differs from the native ARM64 Python runtime.

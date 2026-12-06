@@ -13,6 +13,14 @@ export const enBoot = {
       startingDesktopConnection: 'Starting desktop connection',
       startingNastechDesktop: 'Starting Nastech Desktop…'
     },
+    // The Webapp's boot copy: a browser tab does not name the Desktop app (lib/boot-copy).
+    webapp: {
+      ready: 'Nastech is ready',
+      steps: {
+        startingConnection: 'Starting connection',
+        startingNastech: 'Starting Nastech…'
+      }
+    },
     errors: {
       backgroundExited:
         'The service that runs your chats closed unexpectedly. Restart it to keep going — your chats and settings are safe.',

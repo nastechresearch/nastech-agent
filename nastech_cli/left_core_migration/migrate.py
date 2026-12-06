@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 import sys
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 from nastech_cli.memory_provider_migration import (
     _failed_recently, _home_consent, _home_label, _install_command, _interactive, _note_failure, _unattended_consent,
@@ -74,16 +74,22 @@ _attempted: set[str] = set()
 _attempted_with: dict[str, str] = {}
 
 
-def _core_carried(feature: LeftCoreFeature, selection: list) -> bool:
-    """Whether core resolved *feature*'s toolsets on for a platform selecting *selection*: named
-    directly, or through a ``nastech`` / ``nastech-<platform>`` composite that included them."""
-    def carries(name: str) -> bool:
-        if name in feature.toolsets or name in feature.replaces_toolsets:
-            return True
+def _core_carried(feature: LeftCoreFeature, selection: list) -> set[str]:
+    """Which of *feature*'s toolsets core resolved on for a platform selecting *selection*: one named
+    directly (a ``replaces_toolsets`` name stood for all of them), or all of them through a ``nastech`` /
+    ``nastech-<platform>`` composite that included them."""
+    every = set(feature.toolsets)
+
+    def carries(name: str) -> set[str]:
+        if name in feature.toolsets:
+            return {name}
+        if name in feature.replaces_toolsets:
+            return every
         if name == "nastech":  # the legacy composite: tools_config resolves it as nastech-cli + nastech-api-server
-            return carries("nastech-cli") or carries("nastech-api-server")
-        return name.startswith("nastech-") and name[len("nastech-"):].replace("-", "_") not in feature.off_platforms
-    return any(carries(str(name)) for name in selection)
+            return carries("nastech-cli") | carries("nastech-api-server")
+        on = name.startswith("nastech-") and name[len("nastech-"):].replace("-", "_") not in feature.off_platforms
+        return every if on else set()
+    return set().union(*(carries(str(name)) for name in selection))
 
 
 _SCOPED_KEY = "_left_core_scoped"  # config.yaml: rows whose toolset scope this home already converted
@@ -153,12 +159,14 @@ def _turn_off_replaced(config: dict, feature: LeftCoreFeature) -> None:
     from nastech_cli.toolset_validation import parse_platform_toolsets_value
     replaced = set(feature.replaces_toolsets)
     saved = config.get("platform_toolsets")
-    for platform, value in (saved.items() if isinstance(saved, dict) else ()):
-        selection = parse_platform_toolsets_value(value)
-        if selection is not None and replaced & set(map(str, selection)):
-            kept = [item for item in selection if str(item) not in replaced]
-            saved[platform] = kept + [ts for ts in feature.toolsets if ts not in map(str, kept)]
-    agent = config.get("agent") if isinstance(config.get("agent"), dict) else {}
+    if isinstance(saved, dict):
+        for platform, value in saved.items():
+            selection = parse_platform_toolsets_value(value)
+            if selection is not None and replaced & set(map(str, selection)):
+                kept = [item for item in selection if str(item) not in replaced]
+                saved[platform] = kept + [ts for ts in feature.toolsets if ts not in map(str, kept)]
+    raw_agent = config.get("agent")
+    agent: dict[str, Any] = raw_agent if isinstance(raw_agent, dict) else {}
     disabled = parse_config_string_list(agent.get("disabled_toolsets")) if agent.get("disabled_toolsets") else []
     turned_off = replaced if replaced.isdisjoint(disabled) else replaced | set(feature.toolsets)
     agent["disabled_toolsets"] = [*disabled, *sorted(turned_off - set(disabled))]
@@ -168,7 +176,8 @@ def _turn_off_replaced(config: dict, feature: LeftCoreFeature) -> None:
 def _keep_legacy_disable(config: dict, feature: LeftCoreFeature) -> None:
     """``agent.disabled_toolsets`` naming one of *feature*'s ``legacy_toolsets`` also names its toolsets."""
     from agent.skill_utils import parse_config_string_list
-    agent = config.get("agent") if isinstance(config.get("agent"), dict) else {}
+    raw_agent = config.get("agent")
+    agent: dict[str, Any] = raw_agent if isinstance(raw_agent, dict) else {}
     disabled = parse_config_string_list(agent.get("disabled_toolsets")) if agent.get("disabled_toolsets") else []
     if set(feature.legacy_toolsets).isdisjoint(disabled):
         return
@@ -210,10 +219,12 @@ def _record_migration(home: Path, feature: LeftCoreFeature) -> None:
         for platform, selection in selections.items():
             if selection is None and platform not in feature.off_platforms:
                 continue  # no (valid) saved list: core's default composite carried the toolsets
-            if selection is not None and _core_carried(feature, selection):
+            if feature.native_on_own_platform and platform == feature.platform:
                 continue
-            current = known.get(platform) if isinstance(known.get(platform), list) else []
-            if missing := [ts for ts in feature.toolsets if ts not in current]:
+            carried = _core_carried(feature, selection) if selection is not None else set()
+            raw_current = known.get(platform)
+            current = raw_current if isinstance(raw_current, list) else []
+            if missing := [ts for ts in feature.toolsets if ts not in current and ts not in carried]:
                 known[platform] = sorted({*map(str, current), *missing})
         if known:
             config["known_plugin_toolsets"] = known
@@ -276,6 +287,7 @@ def _pending(home: Path, *, say: Callable[[str], None], process_env: bool = Fals
         # Core ran the feature despite that entry; the plugin the home has honours it, so the upgrade turns
         # it off. The disable stays.
         kept_off = present and _tree_lists(home, feature.plugin)[1]
+        converting = not _scope_kept(config, feature)
         try:
             _record_migration(home, feature)
         except Exception as exc:  # health: allow BLE001 -- inherited verbatim from upstream
@@ -286,6 +298,8 @@ def _pending(home: Path, *, say: Callable[[str], None], process_env: bool = Fals
                                                 "." if present else
                                                 f" and run `{_install_command(feature.plugin, home)}`."))
             continue
+        if converting and (once := feature.converted_notice(home, process_env=process_env)):
+            say(f"  ⚠ {once}")
         if kept_off:  # the row is marked installed now, so the home is told once
             say(_noticed(
                 f"  ⚠ {feature.label} moved out of core into the '{feature.plugin}' plugin, which this profile has, "
@@ -422,6 +436,13 @@ def _install_one(home: Path, feature: LeftCoreFeature, *, install: Callable[[str
                 return False
             return _install_locked(home, feature, install=install, say=say, process_env=process_env)
     except TimeoutError:  # never stamped a failure: nothing was tried
+        from nastech_cli.default_plugins import installing_in_background
+        if installing_in_background(home, feature.plugin):
+            then = ("a running gateway connects it once it is ready (no restart needed)" if feature.platform
+                    else "new sessions pick it up once it lands")
+            say(_noticed(f"  ℹ {feature.label}: the '{feature.plugin}' plugin is being installed in the background "
+                         f"now; {then}.", home, feature, process_env))
+            return False
         say(_noticed(f"  ⚠ {feature.label}: another Nastech process is still installing plugins, so the "
                      f"'{feature.plugin}' plugin was not installed now. Nastech retries at the next start; "
                      f"`{_install_command(feature.plugin, home)}` installs it now.", home, feature, process_env))

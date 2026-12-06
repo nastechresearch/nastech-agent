@@ -266,7 +266,7 @@ class TestWelcomeRouteCopy:
         from agent import nastech_rate_guard
         from agent.turn_api_call import nastech_rate_limit_guard
 
-        monkeypatch.setattr(nastech_rate_guard, "nastech_rate_limit_remaining", lambda **kw: 600)
+        monkeypatch.setattr(nastech_rate_guard, "active_nastech_cooldown", lambda **kw: nastech_rate_guard.NastechCooldown(time.time() + 600))
         buffered = []
         statuses = []
         agent = SimpleNamespace(

@@ -1,4 +1,4 @@
-import type { CronJob, CronJobUpdates } from '@/types/nastech'
+import type { CronJob, CronJobUpdates } from '@/types/cron'
 
 import { truncateText } from './job-state'
 

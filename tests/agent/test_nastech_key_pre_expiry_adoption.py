@@ -85,8 +85,8 @@ def test_keepalive_thread_starts_when_an_agent_routes_to_nastech(monkeypatch, tm
     started = []
     monkeypatch.setattr("nastech_cli.nastech_auth_keepalive.start_nastech_auth_keepalive", lambda: started.append(1))
     # Tool discovery and the SDK client are irrelevant to the keepalive wiring and dominate runtime.
-    monkeypatch.setattr("model_tools.get_tool_definitions", lambda *a, **k: [])
-    monkeypatch.setattr("model_tools.check_toolset_requirements", lambda *a, **k: {})
+    monkeypatch.setattr("tools.schemas.get_tool_definitions", lambda *a, **k: [])
+    monkeypatch.setattr("tools.schemas.check_toolset_requirements", lambda *a, **k: {})
     monkeypatch.setattr("agent.process_bootstrap.OpenAI", MagicMock())
     AIAgent(api_key="k", base_url="https://inference-api.nastechresearch.github.io/v1", provider="nastech",
             model="anthropic/claude-fable-5.1", quiet_mode=True, skip_context_files=True, skip_memory=True)

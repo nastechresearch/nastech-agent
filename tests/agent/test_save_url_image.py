@@ -84,7 +84,7 @@ def http_server(tmp_path, monkeypatch):
     """
     monkeypatch.setenv("NASTECH_HOME", str(tmp_path / ".nastech"))
     monkeypatch.setenv("NASTECH_ALLOW_PRIVATE_URLS", "1")
-    from tools import url_safety
+    from utils import url_safety
     url_safety._reset_allow_private_cache()
     (tmp_path / ".nastech").mkdir()
 

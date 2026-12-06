@@ -6,7 +6,7 @@ import type { NastechApiRequest } from '@/global'
 export function installRestBridge(answer: (request: NastechApiRequest) => object) {
   const api = vi.fn(async (request: NastechApiRequest) => answer(request))
 
-  Object.defineProperty(window, 'nastechDesktop', { configurable: true, value: { api } })
+  Object.defineProperty(window, 'nastechDesktop', { configurable: true, value: { api }, writable: true })
 
   return api
 }

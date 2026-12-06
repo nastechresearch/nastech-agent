@@ -27,7 +27,7 @@ Full reference: https://nastechresearch.github.io/nastech-agent/docs/user-guide/
 ### Toolsets
 
 Enable/disable via `nastech tools` (interactive) or `nastech tools enable/disable NAME`.
-Full enumeration: `TOOLSETS` dict in `toolsets.py` (`_NASTECH_CORE_TOOLS` is the default bundle most platforms inherit).
+Full enumeration: `TOOLSETS` dict in `tools/toolsets.py` (`_NASTECH_CORE_TOOLS` is the default bundle most platforms inherit).
 
 | Toolset | What it provides |
 |---------|-----------------|
@@ -55,7 +55,7 @@ Full enumeration: `TOOLSETS` dict in `toolsets.py` (`_NASTECH_CORE_TOOLS` is the
 | `kanban` | Multi-agent work-queue tools (gated to workers) |
 | `debugging` | Extra introspection tools (off by default) |
 | `safe` | Minimal low-risk toolset for locked-down sessions |
-| `discord`, `discord_admin`, `feishu_doc`, `feishu_drive` | Service integrations (gated on their credentials). `homeassistant` (`ha_*` tools), `spotify` (`spotify_*` tools) and `yuanbao` (`yb_*` tools) are not built in: they come from the `homeassistant` / `spotify` / `yuanbao` catalog plugins (`nastech plugins install <name>`) |
+| `discord`, `discord_admin` | Service integrations (gated on their credentials). `homeassistant` (`ha_*` tools), `spotify` (`spotify_*` tools), `yuanbao` (`yb_*` tools) and `feishu_doc` / `feishu_drive` (`feishu_*` tools) are not built in: they come from the `homeassistant` / `spotify` / `yuanbao` / `feishu` catalog plugins (`nastech plugins install <name>`) |
 
 Camofox is no longer built in: `nastech plugins install camofox` adds it as the `camofox` toolset with its own browser tools. Existing Camofox setups are migrated automatically on `nastech update`.
 

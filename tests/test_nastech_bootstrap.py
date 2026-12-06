@@ -44,7 +44,7 @@ def _fresh_import():
     runs again and the platform check re-evaluates.
     """
     sys.modules.pop("nastech_bootstrap", None)
-    import nastech_bootstrap  # noqa: WPS433
+    import nastech_bootstrap
     return nastech_bootstrap
 
 
