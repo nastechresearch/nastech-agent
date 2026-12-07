@@ -52,8 +52,11 @@ def stamp_matches(stamp: dict, tag: str, commit: str, *, channel_request: dict |
                 or stamp.get("commit") != channel_request["commit"] or stamp.get("tag")):
             raise ValueError("Built package provenance does not match the channel request")
         return
+    from nastech_cli.update_channel import release_version
+
+    expected_base = release_version(tag) or tag.removeprefix("v")
     if (stamp.get("commit") != commit or stamp.get("tag") != tag
-            or stamp.get("baseVersion") != tag.removeprefix("v")):
+            or stamp.get("baseVersion") != expected_base):
         raise ValueError("Built package provenance does not match the release")
 
 
@@ -109,9 +112,12 @@ def record(platform: str, arch: str, root: Path, tag: str, commit: str, out: Pat
     ``signed: false`` and stays bound to the release by its own install-stamp.
     """
     row: dict = {"platform": platform, "arch": arch, "tag": tag, "commit": commit}
+    from nastech_cli.update_channel import release_version
+
+    tag_version = release_version(tag) or (tag[1:] if tag.startswith("v") else tag)
     if platform == "windows":
         package = single(p for p in root.glob(f"*-win-{arch}.msix") if not p.name.startswith("Store-"))
-        if channel_request is None and not package.name.endswith(f"-{tag[1:]}-win-{arch}.msix"):
+        if channel_request is None and not package.name.endswith(f"-{tag_version}-win-{arch}.msix"):
             raise ValueError("Windows artifact filename differs from release tag")
         with zipfile.ZipFile(package) as archive:
             manifest = ET.fromstring(archive.read("AppxManifest.xml"))
@@ -142,7 +148,7 @@ def record(platform: str, arch: str, root: Path, tag: str, commit: str, out: Pat
         if stamp.get("receiverProtocol") == 1:
             row["receiverProtocol"] = 1
     elif platform == "macos":
-        version = channel_request["version"] if channel_request is not None else tag[1:]
+        version = channel_request["version"] if channel_request is not None else tag_version
         package = single(root.glob(f"*-mac-{arch}.zip"))
         if not package.name.endswith(f"-{version}-mac-{arch}.zip"):
             raise ValueError("macOS artifact filename differs from requested version")
@@ -172,7 +178,9 @@ def record(platform: str, arch: str, root: Path, tag: str, commit: str, out: Pat
         fields = subprocess.check_output(["dpkg-deb", "--field", str(package), "Package", "Version", "Architecture"], text=True, encoding="utf-8")
         parsed = dict(line.split(": ", 1) for line in fields.splitlines())
         row.update(identity=parsed["Package"], version=parsed["Version"], filename=package.relative_to(root).as_posix())
-        if parsed["Version"] != f"{tag[1:]}-1":
+        from scripts.termux.deb_version import deb_version_for_tag
+
+        if parsed["Version"] != deb_version_for_tag(tag):
             raise ValueError("Termux artifact version differs from release tag")
         if parsed["Architecture"] != "aarch64":
             raise ValueError("Wrong Termux package architecture")
