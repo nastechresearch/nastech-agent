@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import sys
+import time
 from functools import cmp_to_key
 from typing import Any
 
@@ -18,6 +20,33 @@ from scripts.releases.semver import compare
 # The legacy CalVer line published up to 0.21.5 (v2026.9.24); the pipeline continues it.
 SEED = "0.21.5"
 BUMPS = ("major", "minor", "patch")
+
+
+_RATE_LIMITED = re.compile(r"rate limit", re.IGNORECASE)
+
+
+def _gh(argv: list[str], *, run=subprocess.run, sleep=time.sleep, tries: int = 5,
+        timeout: float = 60) -> str:
+    """One ``gh api`` call, retried only while the response is a rate limit.
+
+    Every check on this repository spends one Actions installation's request
+    budget, so a 403 during the canary is a queue position rather than an answer,
+    and the reads here are the ones that name the version the tag gets. Any other
+    non-zero exit is a real result: it fails on the first attempt, with gh's own
+    message kept on the job log. A child that never answers is not a queue
+    position either: its ``TimeoutExpired`` propagates on the first attempt.
+    """
+    done = None
+    for attempt in range(1, tries + 1):
+        done = run(argv, text=True, encoding="utf-8", capture_output=True, timeout=timeout)
+        if done.returncode == 0:
+            return done.stdout
+        if not _RATE_LIMITED.search(done.stderr or ""):
+            break
+        if attempt < tries:
+            sleep(float(attempt))
+    sys.stderr.write(done.stderr or "")
+    raise subprocess.CalledProcessError(done.returncode, argv, done.stdout, done.stderr)
 
 
 def published_channel_identity(repository: str, channel: str, *, base_url: str | None = None,
@@ -91,10 +120,6 @@ def published_stable_version(repository: str, *, base_url: str | None = None, re
                              run=None) -> str:
     return published_stable_identity(repository, base_url=base_url, reader_type=reader_type,
                                      run=run)[0]
-
-
-def _gh(argv: list[str]) -> str:
-    return subprocess.check_output(argv, text=True, encoding="utf-8")
 
 
 def version_from_tag(ref: str) -> str | None:

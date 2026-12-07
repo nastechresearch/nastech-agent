@@ -1250,43 +1250,6 @@ def _clone_all_into(source_dir: Path, profile_dir: Path, canon: str) -> Optional
         raise ValueError(f"Cannot copy the vault from {source_dir}: {exc}") from exc
 
 
-def _strip_multiplex_flag(config_path: Path) -> None:
-    """Multiplexing belongs to the default profile; a clone that keeps the flag would start its
-    own multiplexer (or be refused at boot) the first time it runs a gateway."""
-    if not config_exists(config_path):
-        return
-    with contextlib.suppress(Exception):  # creation must not fail over an unreadable copy
-        from nastech_cli.config import atomic_config_replace, read_user_config_raw
-        cfg = read_user_config_raw(config_path)
-        gateway = cfg.get("gateway") if isinstance(cfg.get("gateway"), dict) else {}
-        if "multiplex_profiles" not in cfg and "multiplex_profiles" not in gateway:
-            return
-        cfg.pop("multiplex_profiles", None)
-        gateway.pop("multiplex_profiles", None)
-        if not gateway and "gateway" in cfg:
-            cfg.pop("gateway")
-        # Deleting the flag is deliberate, so use the replace writer (the plain writer refuses
-        # omissions); the clone's comments still survive the round-trip.
-        atomic_config_replace(config_path, cfg)
-
-
-def _strip_cloned_update_installs(config_path: Path) -> None:
-    """Per-install update-channel records belong to the root config only; a clone that
-    keeps them asserts channels for checkouts it does not own (and doctor warns on them)."""
-    if not config_exists(config_path):
-        return
-    with contextlib.suppress(Exception):  # creation must not fail over an unreadable copy
-        from nastech_cli.config import atomic_config_replace, read_user_config_raw
-        cfg = read_user_config_raw(config_path)
-        update = cfg.get("update")
-        if not isinstance(update, dict) or "installs" not in update:
-            return
-        update.pop("installs", None)
-        if not update:
-            cfg.pop("update", None)
-        atomic_config_replace(config_path, cfg)
-
-
 def _clone_plugins_ignore(plugins_root: Path):
     """copytree ignore for a cloned ``plugins/``: :func:`_non_exportable_entries` everywhere, plus
     the installer's in-flight ``.install-*`` / ``.update-*`` staging dirs at the root."""
@@ -1343,7 +1306,8 @@ def _bootstrap_profile_dir(profile_dir: Path, source_dir: Optional[Path],
         return _seed_model_config(profile_dir) if seed_model else None  # seed may hold inline api_keys
     for relpath in _CLONE_CONFIG_FILES:
         _clone_file(source_dir, profile_dir, relpath)
-    _strip_multiplex_flag(profile_dir / "config.yaml")
+    from nastech_cli.profile_channels import strip_clone_only_config
+    strip_clone_only_config(profile_dir / "config.yaml")
     source_skills = source_dir / "skills"
     if source_skills.is_dir():
         _copytree_keep_junctions(source_skills, profile_dir / "skills", _non_exportable_entries, dirs_exist_ok=True)
@@ -1430,7 +1394,8 @@ def create_profile(
             if stripped:
                 logger.info("profile %s: cloned without messaging channels %s", canon, stripped)
         if source_dir is not None:
-            _strip_cloned_update_installs(staging / "config.yaml")
+            from nastech_cli.profile_channels import strip_clone_only_config
+            strip_clone_only_config(staging / "config.yaml")
         finish_profile_layout(staging, no_skills=no_skills, clone_all=clone_all, description=description, soul=soul)
         os.rename(staging, profile_dir)
     except BaseException:

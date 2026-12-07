@@ -467,6 +467,38 @@ def non_exclusive_platforms(home: Optional[Path], names: Iterable[str]) -> froze
                          if not getattr(platform_registry.get(name), "credential_exclusive", True))
 
 
+def strip_clone_only_config(config_path: Path) -> None:
+    """Strip clone-only keys from a freshly copied config: the multiplex flag (belongs to the
+    default profile; a clone keeping it would start its own multiplexer) and per-install
+    update-channel records (root-owned; a clone keeping them asserts channels for checkouts
+    it does not own, and doctor warns on them)."""
+    from nastech_cli.config_backend import config_exists
+
+    if not config_exists(config_path):
+        return
+    with contextlib.suppress(Exception):  # creation must not fail over an unreadable copy
+        from nastech_cli.config import atomic_config_replace, read_user_config_raw
+        cfg = read_user_config_raw(config_path)
+        gateway = cfg.get("gateway") if isinstance(cfg.get("gateway"), dict) else {}
+        changed = False
+        if "multiplex_profiles" in cfg or "multiplex_profiles" in gateway:
+            cfg.pop("multiplex_profiles", None)
+            gateway.pop("multiplex_profiles", None)
+            if not gateway and "gateway" in cfg:
+                cfg.pop("gateway")
+            changed = True
+        update = cfg.get("update")
+        if isinstance(update, dict) and "installs" in update:
+            update.pop("installs", None)
+            if not update:
+                cfg.pop("update", None)
+            changed = True
+        if changed:
+            # Deleting keys is deliberate, so use the replace writer (the plain writer refuses
+            # omissions); the clone's comments still survive the round-trip.
+            atomic_config_replace(config_path, cfg)
+
+
 def channel_platforms_configured(profile_dir: Path) -> list[str]:
     """Platform ids with any channel setting in ``profile_dir`` (.env keys or config.yaml sections) —
     what a channel-less clone of it leaves behind. Pure read, in ``profile_dir``'s plugin scope."""

@@ -56,7 +56,7 @@ def transport_env(tmp_path, server, *, commit=False):
     ('darwin', 'dmg', 'arm64'), ('darwin', 'zip', 'arm64'),
     ('win32', 'msix', 'arm64'), ('win32', 'msix', 'x64'),
     ('win32', 'msixbundle', 'arm64'), ('win32', 'msixbundle', 'x64')])
-def test_public_smoke_fetches_the_receipt_bound_native_format(tmp_path, r2_server, commit, platform, fmt, arch):
+def test_public_smoke_fetches_the_receipt_bound_native_format(tmp_path, r2_server, commit, platform, fmt, arch):  # health: allow F811 -- pytest injects the imported r2_server fixture by parameter name
     env = transport_env(tmp_path, r2_server, commit=commit)
     release = tmp_path / 'apps/desktop/release'
     release.mkdir(parents=True)
