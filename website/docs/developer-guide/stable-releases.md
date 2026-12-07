@@ -523,9 +523,6 @@ See [the bundled update contract](https://github.com/NastechResearch/nastech-age
 
 ## Explicit exclusions and policy
 
-- Desktop Playwright E2E (`e2e-desktop.yml`) is deferred at the owner's request
-  because it is flaky. It is reported as deferred, not passed. Stabilize it
-  and prove repeatable CI runs before adding it to this gate.
 - Install/update E2E and native signed-package acceptance are **not** deferred.
   Only a claim without the `install-e2e`, `smoke` or `upgrade` lane removes
   them, and the gate then requires them to be skipped.
