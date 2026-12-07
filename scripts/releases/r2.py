@@ -448,7 +448,7 @@ def read_public_receipt(base: str, key: str) -> dict:
     conn = _connection(url, timeout=_effective_timeout(60.0))
     try:
         # A '+' in a canary tag is raw in the key path: %2B would name a different object.
-        conn.request('GET', '/' + quote(relative_artifact_path(key), safe='/+'))
+        conn.request('GET', parsed.path.replace('%2B', '+').replace('%2b', '+'))
         response = conn.getresponse()
         if response.status != 200:
             raise R2RequestError('GET', parsed.path, response.status)
@@ -1625,7 +1625,7 @@ def read_public_text(base: str, key: str) -> str:
     conn = _connection(url, timeout=60.0)
     try:
         # A '+' in a canary tag is raw in the key path: %2B would name a different object.
-        conn.request('GET', '/' + quote(relative_artifact_path(key), safe='/+'))
+        conn.request('GET', parsed.path.replace('%2B', '+').replace('%2b', '+'))
         response = conn.getresponse()
         if response.status != 200:
             raise R2RequestError('GET', parsed.path, response.status)

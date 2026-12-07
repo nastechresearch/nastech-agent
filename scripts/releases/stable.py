@@ -134,9 +134,9 @@ def canary_epoch(tag: str) -> int:
 
 def stamped_epoch(tag: str) -> int:
     """A canary's or commit build's immutable build time: the UTC stamp its tag name carries."""
-    from nastech_cli.update_channel import canary_timestamp, commit_timestamp
+    from nastech_cli.update_channel import commit_timestamp, published_canary_timestamp
 
-    stamp = canary_timestamp(tag) or commit_timestamp(tag)
+    stamp = published_canary_timestamp(tag) or commit_timestamp(tag)
     if stamp is None:
         raise ValueError("Invalid canary release identity")
     try:

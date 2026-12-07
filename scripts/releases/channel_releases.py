@@ -116,9 +116,10 @@ def match_accepted_packages(manifest: dict, accepted: dict) -> None:
 
 
 def canary_windows_version(tag: str) -> str:
-    from nastech_cli.update_channel import canary_timestamp
+    from nastech_cli.update_channel import published_canary_timestamp
 
-    stamp = canary_timestamp(tag)
+    # Published legacy canary tags keep their channel readability.
+    stamp = published_canary_timestamp(tag)
     if stamp is None:
         raise ChannelError("Invalid canary release identity")
     instant = datetime.strptime(stamp, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
