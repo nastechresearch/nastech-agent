@@ -16,6 +16,7 @@ vi.mock('./client', () => ({
   getApiRequestProfile: vi.fn(() => 'default'),
   nastechApi: vi.fn(),
   profileScoped: vi.fn(() => ({})),
+  sessionMutationOwnerPin: vi.fn(() => ({})),
   sessionReadOwnerPin: vi.fn(() => ({}))
 }))
 

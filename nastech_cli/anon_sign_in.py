@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, ClassVar, ContextManager, Iterator, Optional
 
 from nastech_cli.auth_constants import httpx
+from nastech_constants import profile_cli_selector
 
 
 UPGRADE_START = "Sign in with a Nastech account to unlock more models and tools."
@@ -33,11 +34,22 @@ LOGIN_STARTING = "Starting sign-in..."
 LOGIN_DM_ONLY = "Sign in from a direct message with Nastech."
 LOGIN_BUSY_ELSEWHERE = "Another sign-in is already running on this Nastech. Try again in a few minutes."
 LOGIN_NOT_ALLOWED = "Only an operator of this Nastech can sign it in."
-# The card form (a surface with its own sign-in button) and the chat form (names /login).
+# The card form (a surface with its own buttons) and the chat form (names `nastech model` and /login).
+# No refresh time: the allowance is several limits at once, so the soonest reset does not mean
+# the next message gets through.
 FREE_TIER_RATE_LIMIT_CARD = (
-    "You've used up the allowance for chatting without signing in. It refreshes in {reset}. "
-    "Sign in for a bigger allowance, it's free.")
-FREE_TIER_RATE_LIMIT_CHAT = FREE_TIER_RATE_LIMIT_CARD + " To sign in: /login."
+    "You've used up the free allowance for chatting without an account. "
+    "Sign in or sign up for Nastech Portal to keep going, or connect a different provider.")
+
+
+def free_tier_provider_door() -> str:
+    """`/model` only switches between providers already connected; `nastech model` connects a new
+    one, pinned to the failing profile so setup in another terminal unblocks THIS chat."""
+    return f"To use a different provider: run `nastech {profile_cli_selector()}model`."
+
+
+def free_tier_rate_limit_chat() -> str:
+    return f"{FREE_TIER_RATE_LIMIT_CARD} {free_tier_provider_door()} To sign in: /login."
 
 
 def format_wait_line(expires_in: int) -> str:
