@@ -74,8 +74,18 @@ def canary(tmp_path, r2_server, monkeypatch):
         f"sys.path.insert(0, {str(ROOT)!r})\n"
         "from scripts.releases import r2\n"
         f"r2.s3_endpoint=lambda _: 'http://127.0.0.1:{r2_server.server_port}'\n"
-        "args=sys.argv[1:]\nsys.argv=args[1:]\n"
-        "assert args[0]=='-m', args\nrunpy.run_module(args[1],run_name='__main__')\n"
+        "args=sys.argv[1:]\n"
+        "assert args[0]=='-m', args\n"
+        "if args[1]=='scripts.ci.python_packages':\n"
+        " sep=args.index('--')\n"
+        " assert any(a.startswith('ruamel.yaml==') for a in args[2:sep]), args\n"
+        " rest=args[sep+1:]\n"
+        " assert rest[:1]==['-m'], rest\n"
+        " sys.argv=[rest[1]]+rest[2:]\n"
+        " runpy.run_module(rest[1],run_name='__main__')\n"
+        "else:\n"
+        " sys.argv=args[1:]\n"
+        " runpy.run_module(args[1],run_name='__main__')\n"
     )
     python = tools / "python"
     python.write_text(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(driver))} \"$@\"\n")
@@ -112,6 +122,7 @@ def canary(tmp_path, r2_server, monkeypatch):
     codesign.chmod(0o755)
     base = f"http://127.0.0.1:{r2_server.server_port}/nastech-releases"
     env = {**os.environ, "PATH": str(tools) + os.pathsep + os.environ["PATH"],
+           "GITHUB_WORKSPACE": str(clone),
            "FIXTURE_RELEASE": str(release_state), "FIXTURE_ASSETS": str(assets),
            "FIXTURE_WINDOWS_VERSION": windows_version, "GITHUB_ACTIONS": "true",
            "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REPOSITORY": "NastechResearch/nastech-agent",
@@ -124,8 +135,13 @@ def canary(tmp_path, r2_server, monkeypatch):
            "RELEASE_NEEDS": json.dumps({name: {"result": "success"} for name in canary_job()["needs"]})}
 
     def run(script, **overrides):
+        merged = {**env, **overrides}
+        # Steps that inline RELEASE_NEEDS='${{ toJSON(needs) }}' read the needs the
+        # runner would have rendered; this harness supplies them from the env. The
+        # workflow already single-quotes the expression, so the JSON goes in raw.
+        script = script.replace("${{ toJSON(needs) }}", merged.get("RELEASE_NEEDS", "{}"))
         return subprocess.run(["bash", "-e", "-o", "pipefail", "-c", script], cwd=clone,
-                              env={**env, **overrides}, capture_output=True, text=True, timeout=60, check=False)
+                              env=merged, capture_output=True, text=True, timeout=60, check=False)
 
     return clone, identity, env, run
 
@@ -167,6 +183,10 @@ def test_canary_metadata_is_recorded_and_receipt_bound(canary, r2_server, platfo
     if phase == "candidate":
         env["RELEASE_TAG"] = env["NASTECH_PAYLOAD_TAG"] = "v0.1.2"
         env["FIXTURE_WINDOWS_VERSION"] = "0.1.2.0"
+    elif variant == "bundled" and not commit_build:
+        # A canary claim records its row under the candidate phase; the legacy
+        # direct canary dispatch no longer records.
+        env["RELEASE_PHASE"] = "candidate"
     if commit_build:
         env["RELEASE_TAG"] = env["NASTECH_PAYLOAD_TAG"] = ""
         env["NASTECH_BUILD_COMMIT"] = env["RELEASE_COMMIT"]
@@ -192,6 +212,9 @@ def test_canary_metadata_is_recorded_and_receipt_bound(canary, r2_server, platfo
 
 def stage_canary(clone, identity, env, run):
     root = clone / "apps/desktop/release"
+    # Canary claims record their rows under the candidate phase, as the
+    # published workflow dispatches them.
+    env = {**env, "RELEASE_PHASE": "candidate"}
     # Stage independent per-architecture job workspaces through the actual shell.
     import shutil
     for platform, arch in desktop_targets.TARGETS:

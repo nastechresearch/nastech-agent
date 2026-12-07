@@ -25,7 +25,8 @@ def test_admitted_failure_publishes_tag_info_without_promoting_channel(tmp_path,
     termux = termux_builder(jobs)
     # This signing-context observer must survive failed needs without admitting
     # rejected tags, commit builds, dry runs, or stable release phases.
-    tag = DOWNLOADABLE_DISPATCHES["tag"]
+    tag = {**DOWNLOADABLE_DISPATCHES["candidate"], "tag": CANARY_TAG, "upload_release": True,
+           "release-phase": ""}
 
     def observes(inputs, **validate):
         needs = admitted(needs_of(job))

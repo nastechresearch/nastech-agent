@@ -20,9 +20,13 @@ from scripts.releases import channel_publish, desktop_targets, handoff, r2
 from scripts.releases.channels import preview_identity
 from scripts.releases.versioning import tag_record
 from tests.ci.desktop_release_roles import (
-    DOWNLOADABLE_DISPATCHES, admitted, channel_publisher, commit_summary, gate, native_builds, needs_of, stage_step,
-    universal_assembler,
+    CANARY_TAG, DOWNLOADABLE_DISPATCHES, admitted, channel_publisher, commit_summary, gate, native_builds,
+    needs_of, stage_step, universal_assembler,
 )
+
+# The legacy direct tag dispatch, expressed in the current dispatch set.
+TAG_DISPATCH = {**DOWNLOADABLE_DISPATCHES["candidate"], "tag": CANARY_TAG, "upload_release": True,
+                "release-phase": ""}
 from tests.ci.test_desktop_release_tag_admission import _seed_repo, _git, _workflow
 from tests.scripts.test_release_r2 import r2_server
 
@@ -507,8 +511,9 @@ def test_tag_and_commit_staging_never_runs_for_a_pinned_channel_build():
         # it must stand down for a pinned channel build and run otherwise.
         assert not gate(step.get("if", "true"), DOWNLOADABLE_DISPATCHES["channel"], channel, job_if=False), (
             f"{name}: {step['name']!r} stages tag/commit receipts for a channel build")
+        dispatches = {**DOWNLOADABLE_DISPATCHES, "tag": TAG_DISPATCH}
         for dispatch in ("tag", "candidate", "commit"):
-            assert gate(step.get("if", "true"), DOWNLOADABLE_DISPATCHES[dispatch], admitted(["validate"]),
+            assert gate(step.get("if", "true"), dispatches[dispatch], admitted(["validate"]),
                         job_if=False), (name, dispatch)
         # The pinned-request stage is the one that runs instead.
         pinned = stage_step(jobs[name], channel=True)
