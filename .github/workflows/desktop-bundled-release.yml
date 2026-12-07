@@ -2783,10 +2783,10 @@ jobs:
       # then retain the original all-needs-success release gate.
       - name: Preserve release success gate
         env:
-          RELEASE_NEEDS: ${{ toJSON(needs) }}
+          SKIP_TESTS: ${{ inputs.skip-tests }}
           SKIP_SIGNED: ${{ inputs.skip-signed }}
         run: |
-          SKIP_TESTS='${{ inputs.skip-tests }}' python3 - <<'PY'
+          RELEASE_NEEDS='${{ toJSON(needs) }}' python3 - <<'PY'
           import json, os
           from scripts.releases.stable import require_canary_success_env
           needs = json.loads(os.environ['RELEASE_NEEDS'])
@@ -2860,6 +2860,7 @@ jobs:
           filter: blob:none
       - name: Publish the post-build commit receipt
         env:
+          SKIP_TESTS: ${{ inputs.skip-tests }}
           BUILD_COMMIT: ${{ needs.validate.outputs.sha }}
           TAG: ''
           RELEASE_PHASE: ''
@@ -2867,10 +2868,9 @@ jobs:
           TERMUX_UPGRADE_FROM_TAG: ''
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           BUNDLE_ENV_JSON: ${{ inputs.bundle_env }}
-          RELEASE_NEEDS: ${{ toJSON(needs) }}
           SKIP_SIGNED: ${{ inputs.skip-signed }}
           GH_TOKEN: ${{ github.token }}
-        run: SKIP_TESTS='${{ inputs.skip-tests }}' python -m scripts.releases.commit_build receipt
+        run: RELEASE_NEEDS='${{ toJSON(needs) }}' python -m scripts.releases.commit_build receipt
 
   stable-publish:
     name: Verify published candidate files
@@ -3057,15 +3057,15 @@ jobs:
       # publishes and reads back the prerelease, then advances R2.
       - name: Publish the admitted canary and advance its protected head
         env:
+          SKIP_TESTS: ${{ inputs.skip-tests }}
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}
           RELEASE_TAG_OBJECT: ${{ needs.validate.outputs.tag-object }}
           RELEASE_COMMIT: ${{ needs.validate.outputs.sha }}
-          RELEASE_NEEDS: ${{ toJSON(needs) }}
           SKIP_SIGNED: ${{ inputs.skip-signed }}
           CLOUDFLARE_R2_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
           CLOUDFLARE_R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
           CLOUDFLARE_R2_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
           CLOUDFLARE_R2_BUCKET: ${{ vars.CLOUDFLARE_R2_BUCKET }}
           CLOUDFLARE_R2_PUBLIC_URL: ${{ vars.CLOUDFLARE_R2_PUBLIC_URL }}
-        run: SKIP_TESTS='${{ inputs.skip-tests }}' python -m scripts.releases.channel_releases canary
+        run: RELEASE_NEEDS='${{ toJSON(needs) }}' python -m scripts.releases.channel_releases canary
