@@ -343,7 +343,11 @@ def _validate_package_platform_row(item: dict, tag: str, expected_windows_versio
             raise ValueError("Windows candidate needs publisher, applicationId and MSIX bundle")
     elif item["platform"] == "macos":
         expected_mac = core if legacy else payload_version(tag)
-        if item.get("version") != expected_mac or not re.fullmatch(r"[A-Z0-9]{10}", item.get("teamId", "")) or not url.path.endswith(".zip"):
+        # An unsigned row (signed=False) carries no Developer ID team to read; a row
+        # that does not say so is a signed claim and still owes one.
+        if (item.get("version") != expected_mac
+                or (item.get("signed") is not False and not re.fullmatch(r"[A-Z0-9]{10}", item.get("teamId", "")))
+                or not url.path.endswith(".zip")):
             raise ValueError("macOS candidate needs matching version, signing team and app ZIP")
     else:
         expected_deb = f"{core}+commit{item['commit'][:12]}" if legacy else _deb_version(tag)

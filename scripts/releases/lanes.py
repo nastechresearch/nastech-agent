@@ -318,7 +318,9 @@ def claim_lanes(metadata: Mapping) -> frozenset[str]:
     if metadata.get("includeMacosIntel"):
         raise ValueError("Stable claim metadata is invalid: it opts into macOS Intel (includeMacosIntel), "
                          "which is no longer built")
-    lanes = set(DEFAULT)
+    # Historical translation, independent of today's DEFAULT: a pre-lanes claim gated
+    # only on its skip flags, with Termux the sole opt-in. (Fork DEFAULT is narrower.)
+    lanes = set(NAMES) - {"termux", "linux"}
     if metadata.get("includeTermux"):
         lanes.add("termux")
     if metadata["skipBundles"]:
