@@ -442,10 +442,16 @@ def public_artifact_url(base: str, key: str) -> str:
     return public_url_for(base, relative_artifact_path(key))
 
 
-def read_public_receipt(base: str, key: str) -> dict:
+def read_public_text(base: str, key: str) -> str:
+    """One metadata object, read from the archive that holds it and nowhere else.
+
+    The connection is pinned to this store's own origin and a redirect is a failure
+    rather than a hop, so a caller that verifies the bytes it gets back can trust the
+    address it asked for.
+    """
     url = public_artifact_url(base, key)
     parsed = urlparse(url)
-    conn = _connection(url, timeout=_effective_timeout(60.0))
+    conn = _connection(url, timeout=60.0)
     try:
         # A '+' in a canary tag is raw in the key path: %2B would name a different object.
         conn.request('GET', parsed.path.replace('%2B', '+').replace('%2b', '+'))
@@ -456,9 +462,14 @@ def read_public_receipt(base: str, key: str) -> dict:
         body = response.read(4 * 1024 * 1024 + 1)
         if len(body) > 4 * 1024 * 1024:
             raise ValueError('Public handoff receipt exceeds metadata limit')
-        return json.loads(body)
+        return body.decode("utf-8-sig")
     finally:
         conn.close()
+
+
+def read_public_receipt(base: str, key: str) -> dict:
+    return json.loads(read_public_text(base, key))
+
 
 
 class _TransferMismatch(ValueError):
@@ -1611,28 +1622,3 @@ def _peeled_artifact_path(value: str) -> str:
         return relative_artifact_path(value)
     except ValueError:
         raise ValueError("Invalid artifact path encoding") from None
-
-
-def read_public_text(base: str, key: str) -> str:
-    """One metadata object, read from the archive that holds it and nowhere else.
-
-    The connection is pinned to this store's own origin and a redirect is a failure
-    rather than a hop, so a caller that verifies the bytes it gets back can trust the
-    address it asked for.
-    """
-    url = public_artifact_url(base, key)
-    parsed = urlparse(url)
-    conn = _connection(url, timeout=60.0)
-    try:
-        # A '+' in a canary tag is raw in the key path: %2B would name a different object.
-        conn.request('GET', parsed.path.replace('%2B', '+').replace('%2b', '+'))
-        response = conn.getresponse()
-        if response.status != 200:
-            raise R2RequestError('GET', parsed.path, response.status)
-        # Receipts are metadata, never an unbounded binary download.
-        body = response.read(4 * 1024 * 1024 + 1)
-        if len(body) > 4 * 1024 * 1024:
-            raise ValueError('Public handoff receipt exceeds metadata limit')
-        return body.decode("utf-8-sig")
-    finally:
-        conn.close()
