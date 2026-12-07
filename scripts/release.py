@@ -173,9 +173,11 @@ def remote_github_repo(remote: str) -> str | None:
 
 def get_last_canary_tag():
     """The newest canonical canary receipt, by embedded build time."""
-    raw = git("tag", "--list", "v*+canary.*")
-    tags = [tag for tag in (raw.split("\n") if raw else []) if is_canary_tag(tag)]
-    return max(tags, key=lambda tag: canary_timestamp(tag) or "", default=None)
+    from nastech_cli.update_channel import published_canary_timestamp
+
+    raw = git("tag", "--list", "canary.*") + "\n" + git("tag", "--list", "v*+canary.*")
+    tags = [tag for tag in (raw.split("\n") if raw else []) if tag and published_canary_timestamp(tag)]
+    return max(tags, key=lambda tag: published_canary_timestamp(tag) or "", default=None)
 
 
 def categorize_commit(subject: str) -> str:
