@@ -1,17 +1,21 @@
 """Stream and verify release objects through the signed R2 transport."""
 from __future__ import annotations
 
+import contextlib
+from contextvars import ContextVar
 import hashlib
 import json
 from pathlib import Path
 import hmac
 import http.client
+import io
 import os
 import re
 import sys
 import time
+from dataclasses import dataclass
 from datetime import datetime, timezone, UTC
-from typing import Callable, Iterable, cast
+from typing import Callable, Iterable, Iterator, cast
 from urllib.parse import quote, urlparse
 
 from scripts.releases.r2_scope import R2Scope
@@ -159,10 +163,6 @@ class R2RequestError(Exception):
         super().__init__(f"R2 {method} {path} -> {status}" + (f": {body[:300]}" if body else ""))
 
 
-class OutsideArchive(ValueError):
-    """A URL that does not live in the archive it claims to, so it binds nothing."""
-
-
 class Response:
     def __init__(self, status: int, headers: list[tuple[str, str]], body: bytes):
         self.status = status
@@ -214,13 +214,103 @@ def _connection(url: str, timeout: float) -> http.client.HTTPConnection:
     port = parsed.port or (443 if parsed.scheme == "https" else 80)
     if parsed.scheme == "https":
         import ssl
-        return http.client.HTTPSConnection(
+        conn = http.client.HTTPSConnection(
             parsed.hostname, port, context=ssl.create_default_context(), timeout=timeout
         )
-    return http.client.HTTPConnection(parsed.hostname, port, timeout=timeout)
+    else:
+        conn = http.client.HTTPConnection(parsed.hostname, port, timeout=timeout)
+    if _ACTIVE_BUDGET.get() is not None:
+        conn.response_class = _BudgetedResponse
+    return conn
 
 
 _RETRYABLE_STATUSES = {500, 502, 503, 504}
+
+
+@dataclass(frozen=True)
+class _TimeBudget:
+    deadline: float
+    per_request_timeout: float
+
+
+_ACTIVE_BUDGET: ContextVar[_TimeBudget | None] = ContextVar("_r2_time_budget", default=None)
+
+
+@contextlib.contextmanager
+def time_budget(total_seconds: float, *, per_request_timeout: float | None = None) -> Iterator[None]:
+    """Bound wall time across R2 calls and retries in this scope.
+
+    Every socket wait while reading a response ends by the deadline, and the retries in
+    ``signed_request``, the downloads and ``put_object`` skip a sleep the time left cannot cover
+    (``copy_object``'s do not). Connecting (per address tried), the TLS handshake and each send
+    keep the timeout the connection opened with, at most ``per_request_timeout`` and the time left
+    then, so each of those steps can still run up to that long past the deadline."""
+    if total_seconds <= 0:
+        raise ValueError(f"total_seconds must be positive, got {total_seconds!r}")
+    per_req = total_seconds if per_request_timeout is None else per_request_timeout
+    if per_req <= 0:
+        raise ValueError(f"per_request_timeout must be positive, got {per_req!r}")
+    deadline = time.monotonic() + total_seconds
+    existing = _ACTIVE_BUDGET.get()
+    if existing is not None:
+        deadline = min(existing.deadline, deadline)
+        per_req = min(existing.per_request_timeout, per_req)
+    token = _ACTIVE_BUDGET.set(_TimeBudget(deadline=deadline, per_request_timeout=per_req))
+    try:
+        yield
+    finally:
+        _ACTIVE_BUDGET.reset(token)
+
+
+def _effective_timeout(default: float) -> float:
+    budget = _ACTIVE_BUDGET.get()
+    if budget is None:
+        return default
+    remaining = budget.deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError("R2 request time budget exhausted")
+    return min(default, budget.per_request_timeout, remaining)
+
+
+class _BudgetedSocketReader(io.RawIOBase):
+    """Give every socket wait only the time the active budget has left.
+
+    A socket timeout bounds one wait, not one read: a peer that trickles header or body bytes keeps
+    each wait short while a single ``readline()`` or ``read(n)`` runs past the deadline."""
+
+    def __init__(self, sock, raw: io.RawIOBase) -> None:
+        super().__init__()
+        self._sock, self._raw, self._timeout = sock, raw, sock.gettimeout()
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer) -> int | None:
+        self._sock.settimeout(_effective_timeout(self._timeout))
+        return self._raw.readinto(buffer)
+
+    def close(self) -> None:
+        self._raw.close()
+        super().close()
+
+
+class _BudgetedResponse(http.client.HTTPResponse):
+    """Read the status line, headers and body under the active time budget."""
+
+    def __init__(self, sock, *args, **kwargs) -> None:
+        super().__init__(sock, *args, **kwargs)
+        self.fp = io.BufferedReader(_BudgetedSocketReader(sock, self.fp.detach()))
+
+
+def _retry_sleep(delay: float) -> bool:
+    """Sleep before a retry unless an active time budget would expire first."""
+    budget = _ACTIVE_BUDGET.get()
+    if budget is not None:
+        remaining = budget.deadline - time.monotonic()
+        if remaining <= delay:
+            return False
+    time.sleep(delay)
+    return True
 
 
 def signed_request(
@@ -244,13 +334,14 @@ def signed_request(
     query = parsed.query
     last: Response | None = None
     for attempt in range(1, tries + 1):
+        timeout = _effective_timeout(600.0)
         body_iter = body_iter_factory() if body_iter_factory is not None else None
         headers = r2_headers(
             method, parsed.netloc, parsed.path, query, body_hash, now, creds,
             content_type=content_type, content_length=content_length,
             extra_headers=extra_headers,
         )
-        conn = _connection(url, timeout=600.0)
+        conn = _connection(url, timeout=timeout)
         try:
             conn.request(
                 method,
@@ -261,9 +352,8 @@ def signed_request(
             res = conn.getresponse()
             data = res.read()
         except (OSError, http.client.HTTPException):
-            if attempt == tries:
+            if attempt == tries or not _retry_sleep(float(attempt)):
                 raise
-            time.sleep(float(attempt))
             continue
         finally:
             conn.close()
@@ -273,8 +363,7 @@ def signed_request(
         if 200 <= response.status < 300:
             return response
         last = response
-        if response.status in _RETRYABLE_STATUSES and attempt < tries:
-            time.sleep(1.0 * attempt)
+        if response.status in _RETRYABLE_STATUSES and attempt < tries and _retry_sleep(1.0 * attempt):
             continue
         raise R2RequestError(method, parsed.path, response.status, response.text())
     raise R2RequestError(method, parsed.path, last.status if last else 0)
@@ -326,14 +415,18 @@ def verify_remote_artifact(
 
 def download_object(
     creds: dict[str, str], base: str, bucket: str, key: str, file: Path, now: str,
-    *, expected_size: int, expected_sha256: str,
+    *, expected_size: int, expected_sha256: str, part_size: int | None = None, ranged: bool = False,
 ) -> None:
     url = R2Scope.configured().object_url(base, bucket, key)
     parsed = urlparse(url)
-    def headers(attempt: int) -> dict[str, str]:
-        return r2_headers("GET", parsed.netloc, parsed.path, "", EMPTY_SHA,
-                          now if attempt == 1 else amz_timestamp(), creds)
-    _download_url(url, file, headers, expected_size=expected_size, expected_sha256=expected_sha256)
+
+    def headers(attempt: int, range_header: str | None = None, *, fresh_timestamp: bool = False) -> dict[str, str]:
+        stamp = amz_timestamp() if (fresh_timestamp or attempt > 1) else now
+        extra = {"Range": range_header} if range_header is not None else None
+        return r2_headers("GET", parsed.netloc, parsed.path, "", EMPTY_SHA, stamp, creds, extra_headers=extra)
+
+    _download_url(url, file, headers, expected_size=expected_size, expected_sha256=expected_sha256,
+                  part_size=part_size, ranged=ranged)
 
 
 def public_artifact_url(base: str, key: str) -> str:
@@ -346,56 +439,16 @@ def public_artifact_url(base: str, key: str) -> str:
             or not (parsed.scheme == 'https' or (parsed.scheme == 'http'
                     and parsed.hostname in ('127.0.0.1', 'localhost', '::1')))):
         raise ValueError('Invalid public artifact base URL')
-    # The public archive origin serves the raw request path and does not decode
-    # %2B. A canary tag's plus must stay literal or its receipt and artifacts
-    # cannot be fetched. Links use public_url_for's default encoding instead.
-    return public_url_for(base, relative_artifact_path(key), safe='/+')
+    return public_url_for(base, relative_artifact_path(key))
 
 
-def public_artifact_path(base: str, archive: str, url: str) -> str:
-    """The artifact path one download URL names inside one staged archive.
-
-    A candidate manifest binds every package to bytes by URL, so that binding is only
-    a provenance claim while the archive it names can be re-derived from it -- and
-    re-derived by the store that staged the bytes, because a bucket serves the key
-    path itself while a release serves an encoded asset name. A URL from another
-    archive, another origin or another encoding layer is refused here, before anything
-    is downloaded from it.
-    """
-    from urllib.parse import unquote
-
-    leaf = "placeholder"
-    head = public_artifact_url(base, staging_key_for(archive, leaf))[:-len(leaf)]
-    if not url.startswith(head) or url == head:
-        raise OutsideArchive("Artifact URL is outside its immutable tag archive")
-    return _peeled_artifact_path(unquote(url[len(head):]))
-
-
-def _peeled_artifact_path(value: str) -> str:
-    """One encoding layer peeled off a staged key's tail, then validated as a path.
-
-    Kept separate from `relative_artifact_path` so a URL that arrives with the wrong
-    number of encoding layers stays the distinct diagnosis release validators have
-    always reported, rather than a generic path rejection.
-    """
-    try:
-        return relative_artifact_path(value)
-    except ValueError:
-        raise ValueError("Invalid artifact path encoding") from None
-
-
-def read_public_text(base: str, key: str) -> str:
-    """One metadata object, read from the archive that holds it and nowhere else.
-
-    The connection is pinned to this store's own origin and a redirect is a failure
-    rather than a hop, so a caller that verifies the bytes it gets back can trust the
-    address it asked for.
-    """
+def read_public_receipt(base: str, key: str) -> dict:
     url = public_artifact_url(base, key)
     parsed = urlparse(url)
-    conn = _connection(url, timeout=60.0)
+    conn = _connection(url, timeout=_effective_timeout(60.0))
     try:
-        conn.request('GET', parsed.path)
+        # A '+' in a canary tag is raw in the key path: %2B would name a different object.
+        conn.request('GET', '/' + quote(relative_artifact_path(key), safe='/+'))
         response = conn.getresponse()
         if response.status != 200:
             raise R2RequestError('GET', parsed.path, response.status)
@@ -403,36 +456,61 @@ def read_public_text(base: str, key: str) -> str:
         body = response.read(4 * 1024 * 1024 + 1)
         if len(body) > 4 * 1024 * 1024:
             raise ValueError('Public handoff receipt exceeds metadata limit')
-        return body.decode("utf-8-sig")
+        return json.loads(body)
     finally:
         conn.close()
-
-
-def read_public_receipt(base: str, key: str) -> dict:
-    return json.loads(read_public_text(base, key))
 
 
 class _TransferMismatch(ValueError):
     """A completed download whose size or SHA256 disagrees with its receipt."""
 
 
-def download_public_object(base: str, key: str, file: Path, *, expected_size: int, expected_sha256: str) -> None:
-    _download_url(public_artifact_url(base, key), file, lambda _attempt: {},
-                  expected_size=expected_size, expected_sha256=expected_sha256)
+def download_public_object(
+    base: str, key: str, file: Path, *, expected_size: int, expected_sha256: str,
+    part_size: int | None = None, ranged: bool = False,
+) -> None:
+    def headers(_attempt: int, range_header: str | None = None, *, fresh_timestamp: bool = False) -> dict[str, str]:
+        return {"Range": range_header} if range_header is not None else {}
+
+    public_artifact_url(base, key)  # validate the base and key once
+    # A '+' in a canary tag is raw in the key path: %2B would name a different object.
+    _download_url(public_url_for(base, relative_artifact_path(key), safe='/+'), file, headers,
+                  expected_size=expected_size, expected_sha256=expected_sha256,
+                  part_size=part_size, ranged=ranged)
 
 
-def _download_url(url: str, file: Path, request_headers: Callable[[int], dict[str, str]],
-                  *, expected_size: int, expected_sha256: str) -> None:
+def _download_url(
+    url: str, file: Path, request_headers: Callable[..., dict[str, str]],
+    *, expected_size: int, expected_sha256: str, part_size: int | None = None, ranged: bool = False,
+) -> None:
     """Publish a download locally only after its exact receipt matches."""
-    import tempfile
+    from . import r2_multipart
 
     if type(expected_size) is not int or expected_size < 0 or not re.fullmatch(r"[a-f0-9]{64}", expected_sha256):
         raise ValueError("Invalid artifact size or SHA256")
+    effective_part_size = r2_multipart.DOWNLOAD_PART_SIZE if part_size is None else part_size
+    if effective_part_size <= 0:
+        raise ValueError("Download part_size must be positive")
     file = Path(file)
     file.parent.mkdir(parents=True, exist_ok=True)
+    if ranged and expected_size > effective_part_size:
+        if r2_multipart.download_file(
+            url, file, request_headers,
+            expected_size=expected_size, expected_sha256=expected_sha256, part_size=effective_part_size,
+        ):
+            return
+    _download_single(url, file, request_headers, expected_size=expected_size, expected_sha256=expected_sha256)
+
+
+def _download_single(
+    url: str, file: Path, request_headers: Callable[..., dict[str, str]],
+    *, expected_size: int, expected_sha256: str,
+) -> None:
+    import tempfile
+
     parsed = urlparse(url)
     for attempt in range(1, 4):
-        conn = _connection(url, timeout=600.0)
+        conn = _connection(url, timeout=_effective_timeout(600.0))
         temporary = None
         try:
             conn.request("GET", parsed.path, headers=request_headers(attempt))
@@ -455,19 +533,18 @@ def _download_url(url: str, file: Path, request_headers: Callable[[int], dict[st
         except _TransferMismatch:
             # The receipt is the authority: a body that disagrees with it is a bad transfer, so
             # fetch again; a stored object that really differs fails the same way three times.
-            if attempt == 3:
+            if attempt == 3 or not _retry_sleep(float(attempt)):
                 raise
         except R2RequestError as error:
-            if error.status not in _RETRYABLE_STATUSES or attempt == 3:
+            if error.status not in _RETRYABLE_STATUSES or attempt == 3 or not _retry_sleep(float(attempt)):
                 raise
         except (OSError, http.client.HTTPException):
-            if attempt == 3:
+            if attempt == 3 or not _retry_sleep(float(attempt)):
                 raise
         finally:
             conn.close()
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
-        time.sleep(float(attempt))
 
 
 def _stream_and_hash(url: str, creds: dict[str, str], now: str, algorithm: str):
@@ -477,7 +554,7 @@ def _stream_and_hash(url: str, creds: dict[str, str], now: str, algorithm: str):
     headers = r2_headers(
         "GET", parsed.netloc, parsed.path, parsed.query, EMPTY_SHA, now, creds
     )
-    conn = _connection(url, timeout=600.0)
+    conn = _connection(url, timeout=_effective_timeout(600.0))
     hash_obj = hashlib.new(algorithm)
     size = 0
     try:
@@ -498,9 +575,13 @@ def _stream_and_hash(url: str, creds: dict[str, str], now: str, algorithm: str):
 # ---------------------------------------------------------------------------
 
 def channel_for_tag(tag: str) -> str:
-    """Return the release channel encoded by a canonical tag."""
-    from nastech_cli.update_channel import is_canary_tag
+    """Return the release channel encoded by a canonical tag.
 
+    A commit build publishes to no channel; asking for its channel is a bug, never ``stable``."""
+    from nastech_cli.update_channel import is_canary_tag, is_commit_tag
+
+    if is_commit_tag(tag):
+        raise ValueError(f"Commit builds publish to no release channel: {tag!r}")
     return "canary" if is_canary_tag(tag) else "stable"
 
 
@@ -568,11 +649,6 @@ DEFAULT_PUBLIC_URL = "https://nastech-assets.nastechresearch.workers.dev"
 
 
 def public_base_url(explicit: str | None = None) -> str:
-    if (explicit is None
-            and not os.environ.get("CLOUDFLARE_R2_PUBLIC_URL")
-            and os.environ.get("RELEASE_CHANNEL_STORE", "r2") == "github"):
-        from scripts.releases.ghpages import pages_public_base
-        return R2Scope.configured().public_base(pages_public_base())
     return R2Scope.configured().public_base(
         explicit or os.environ.get("CLOUDFLARE_R2_PUBLIC_URL") or DEFAULT_PUBLIC_URL
     )
@@ -597,13 +673,40 @@ def feed_dir_for(platform: str, channel: str) -> str:
     return f"releases/{platform}/{channel}"
 
 
+def channel_dmg_key_for(channel: str, arch: str = "arm64") -> str:
+    """The mutable unversioned macOS DMG alias for a release channel."""
+    return f"{feed_dir_for('darwin', channel)}/NastechBundled-mac-{arch}.dmg"
+
+
+def channel_msixbundle_key_for(channel: str, arch: str) -> str:
+    """The mutable unversioned single-arch Windows .msixbundle alias for a release channel."""
+    if arch not in ("x64", "arm64"):
+        raise ValueError(f"Unsupported Windows architecture for channel alias: {arch!r}")
+    return f"{feed_dir_for('win32', channel)}/NastechBundled-win-{arch}.msixbundle"
+
+
+_MUTABLE_WIN_ALIAS_KEYS = frozenset({
+    channel_msixbundle_key_for(channel, arch)
+    for channel in ("stable", "canary")
+    for arch in ("x64", "arm64")
+})
+
+
 def cache_control_for(key: str) -> str | None:
     """APT indexes are mutable; by-hash indexes and versioned packages are not."""
+    if key.startswith("ci-cache/"):
+        return "private, no-store"
     if key.startswith("releases/channels/"):
         return "no-store"
     if key.startswith(("releases/channel-builds/", "releases/channel-identities/")):
         return "public, max-age=31536000, immutable"
-    if key.endswith((".appinstaller", ".html")) or key.startswith("releases/stable/") or (key.startswith("releases/darwin/") and key.endswith("-mac.yml")):
+    if (
+        key.endswith((".appinstaller", ".html"))
+        or key.startswith("releases/stable/")
+        or key in _MUTABLE_WIN_ALIAS_KEYS
+        or (key.startswith("releases/darwin/") and key.endswith(("-mac.yml", ".dmg")))
+        or (key.startswith("releases/linux/") and key.endswith(("-linux.yml", "-linux-arm64.yml")))
+    ):
         return "no-store"
     if not key.startswith("releases/termux/"):
         return None
@@ -715,8 +818,7 @@ def put_object(
                 )
                 response = None
                 break
-            if err.status in _RETRYABLE_STATUSES:
-                time.sleep(1.0)
+            if err.status in _RETRYABLE_STATUSES and _retry_sleep(1.0):
                 continue
             raise
     else:
@@ -753,6 +855,171 @@ def put_object(
     from scripts.releases.upload_summary import note
     note(key)
     print(f"OK r2: {key} ({size} bytes)")
+
+
+MAX_SINGLE_COPY_SIZE = 5 * 1024**3
+_RETRYABLE_COPY_CODES = frozenset({"InternalError", "SlowDown", "ServiceUnavailable", "RequestTimeout"})
+
+
+def head_object(
+    creds: dict[str, str],
+    base: str,
+    bucket: str,
+    key: str,
+    now: str,
+    fetcher: Callable[..., Response] | None = None,
+) -> Response | None:
+    """HEAD one object, or None when it does not exist."""
+    url = R2Scope.configured().object_url(base, bucket, key)
+    if fetcher is not None:
+        response = fetcher(method="HEAD", url=url, body_hash=EMPTY_SHA)
+        if response.status == 404:
+            return None
+        if response.status >= 400:
+            raise R2RequestError("HEAD", key, response.status, response.text())
+        return response
+    try:
+        return signed_request("HEAD", url, creds=creds, now=now)
+    except R2RequestError as err:
+        if err.status == 404:
+            return None
+        raise
+
+
+def _parse_copy_result(dest_key: str, response: Response) -> None:
+    from xml.etree import ElementTree as ET
+
+    text = response.text().strip()
+    if not text:
+        raise R2RequestError("PUT", dest_key, 502, "Empty CopyObject response")
+    try:
+        root = ET.fromstring(text)  # noqa: S314 -- release tooling runs on CI's stdlib-only Python; parses our own R2 bucket's API response
+    except ET.ParseError as exc:
+        raise R2RequestError("PUT", dest_key, 502, text) from exc
+    if root.tag.rsplit("}", 1)[-1] == "CopyObjectResult":
+        return
+    code = root.findtext("{*}Code") or ""
+    status = 503 if code in _RETRYABLE_COPY_CODES else 400
+    raise R2RequestError("PUT", dest_key, status, text)
+
+
+def _verify_copied_destination(
+    creds: dict[str, str],
+    base: str,
+    bucket: str,
+    dest_key: str,
+    expected_size: int,
+    meta_headers: dict[str, str],
+    fetcher: Callable[..., Response] | None,
+) -> None:
+    dest_head = head_object(creds, base, bucket, dest_key, amz_timestamp(), fetcher=fetcher)
+    if dest_head is None or dest_head.header("content-length") != str(expected_size):
+        remote = dest_head.header("content-length") if dest_head is not None else None
+        status = 502 if dest_head is None else dest_head.status
+        raise R2RequestError("HEAD", dest_key, status, f"size mismatch (remote {remote}, expected {expected_size})")
+    for header_name, expected_val in meta_headers.items():
+        if dest_head.header(header_name) != expected_val:
+            raise ValueError(f"Copied object metadata mismatch for {header_name}: {dest_key}")
+
+
+@dataclass(frozen=True)
+class CopySource:
+    """A CopyObject source checked against its receipt size and the single-copy limit. The copy
+    is conditional on this ETag, so it fails if the object changed after the check."""
+
+    key: str
+    size: int
+    etag: str
+
+
+def copy_source(
+    creds: dict[str, str],
+    base: str,
+    bucket: str,
+    key: str,
+    now: str,
+    *,
+    expected_size: int,
+    fetcher: Callable[..., Response] | None = None,
+) -> CopySource:
+    """Check a CopyObject source before anything is written: its path, the single-copy limit, and
+    that the object exists at its receipt size with an ETag to bind the copy to."""
+    relative_artifact_path(key)
+    if type(expected_size) is not int or expected_size <= 0 or expected_size > MAX_SINGLE_COPY_SIZE:
+        raise ValueError(f"CopyObject size must be between 1 and {MAX_SINGLE_COPY_SIZE} bytes")
+    head = head_object(creds, base, bucket, key, now, fetcher=fetcher)
+    if head is None:
+        raise R2RequestError("HEAD", key, 404)
+    if head.header("content-length") != str(expected_size):
+        raise ValueError(f"Source artifact size mismatch: {key}")
+    etag = head.header("etag")
+    if not etag:
+        raise R2RequestError("HEAD", key, 502, "missing ETag: the copy could not be bound to this object")
+    return CopySource(key=key, size=expected_size, etag=etag)
+
+
+def copy_object(
+    creds: dict[str, str],
+    base: str,
+    bucket: str,
+    source: CopySource,
+    dest_key: str,
+    now: str,
+    *,
+    content_type: str | None = None,
+    content_disposition: str | None = None,
+    metadata: dict[str, str] | None = None,
+    fetcher: Callable[..., Response] | None = None,
+) -> None:
+    """Server-side S3/R2 CopyObject of a checked source, with explicit metadata replacement and
+    HEAD verification."""
+    relative_artifact_path(dest_key)
+    scope = R2Scope.configured()
+    dest_url = scope.object_url(base, bucket, dest_key)
+    # R2's S3 CopyObject requires a leading slash on x-amz-copy-source.
+    extra: dict[str, str] = {
+        "x-amz-copy-source": f"/{bucket}/{encode_key_path(scope.key(source.key))}",
+        "x-amz-copy-source-if-match": source.etag,
+        "x-amz-metadata-directive": "REPLACE",
+    }
+    cache_control = cache_control_for(dest_key)
+    if cache_control:
+        extra["Cache-Control"] = cache_control
+    if content_disposition:
+        extra["Content-Disposition"] = content_disposition
+    meta_headers = {f"x-amz-meta-{k.lower()}": str(v) for k, v in (metadata or {}).items()}
+    extra.update(meta_headers)
+    resolved_type = content_type if content_type is not None else content_type_for(dest_key)
+    # One budget for HTTP errors, error documents sent with HTTP 200 and dropped connections:
+    # signed_request gets tries=1, as multipart completion does, so 503s cannot multiply.
+    for attempt in range(3):
+        req_now = now if attempt == 0 else amz_timestamp()
+        try:
+            response = (
+                fetcher(
+                    method="PUT", url=dest_url, body_hash=EMPTY_SHA, body=None,
+                    content_length=0, content_type=resolved_type, extra_headers=extra,
+                )
+                if fetcher is not None
+                else signed_request(
+                    "PUT", dest_url, body=None, body_hash=EMPTY_SHA, content_length=0,
+                    creds=creds, now=req_now, content_type=resolved_type, extra_headers=extra, tries=1,
+                )
+            )
+            if response.status >= 400:
+                raise R2RequestError("PUT", dest_key, response.status, response.text())
+            _parse_copy_result(dest_key, response)
+            break
+        except (R2RequestError, OSError, http.client.HTTPException) as err:
+            retryable = not isinstance(err, R2RequestError) or err.status in _RETRYABLE_STATUSES
+            if retryable and attempt < 2:
+                time.sleep(float(attempt + 1))
+                continue
+            raise
+    _verify_copied_destination(creds, base, bucket, dest_key, source.size, meta_headers, fetcher)
+    from scripts.releases.upload_summary import note
+    note(dest_key)
+    print(f"OK r2: copied {source.key} -> {dest_key} ({source.size} bytes)")
 
 
 def finalize(tag: str, dir: str, variant: str | None = None, archive: str | None = None,
@@ -876,15 +1143,42 @@ def get_object(
     return response.text() if response.status < 400 else None
 
 
-def canary_doomed_keys(keys: list[str], cutoff: str) -> list[str]:
-    """Keys whose own canary date (YYYYMMDD in the name) is before `cutoff`."""
-    from nastech_cli.update_channel import _CANARY_TAG_RE
+# Canary archives named by either tag shape: the current ``canary.<stamp>-vX.Y.Z`` and the retired
+# ``vX.Y.Z+canary.<stamp>``, whose archives age out through the same window.
+_CANARY_KEY_RES = (
+    re.compile(r"canary\.(20\d{6})T\d{6}Z-v\d+\.\d+\.\d+"),
+    re.compile(r"v\d+\.\d+\.\d+\+canary\.(20\d{6})T\d{6}Z"),
+)
 
-    tag_re = re.compile(_CANARY_TAG_RE.pattern.strip("^$"))
+
+# A commit build's claim archive (releases/tag/commit.<stamp>-vX.Y.Z/...) is kept this long, dated
+# by the claim stamp in its key; the legacy tagless commit-build prefix (releases/commit/<sha>/)
+# carries no date, so its objects age out by upload time instead.
+COMMIT_KEEP_DAYS = 90
+_COMMIT_KEY_RE = re.compile(r"^releases/tag/commit\.(20\d{6})T\d{6}Z-v\d+\.\d+\.\d+/")
+
+
+def commit_doomed_keys(keys: list[str], cutoff: str, last_modified: dict[str, float],
+                       cutoff_ms: float) -> list[str]:
+    """Commit build objects past their keep window: claim archives whose stamp date is before
+    ``cutoff`` (YYYYMMDD), and legacy releases/commit/<sha>/ objects uploaded before ``cutoff_ms``."""
     doomed = []
     for key in keys:
-        match = tag_re.search(key)
-        if match and match.group(0).split("+canary.", 1)[1][:8] < cutoff:
+        match = _COMMIT_KEY_RE.match(key)
+        if match is not None:
+            if match[1] < cutoff:
+                doomed.append(key)
+        elif key.startswith("releases/commit/") and last_modified.get(key, cutoff_ms) < cutoff_ms:
+            doomed.append(key)
+    return doomed
+
+
+def canary_doomed_keys(keys: list[str], cutoff: str) -> list[str]:
+    """Keys whose own canary date (YYYYMMDD in the name) is before `cutoff`."""
+    doomed = []
+    for key in keys:
+        dates = [match[1] for pattern in _CANARY_KEY_RES if (match := pattern.search(key))]
+        if dates and dates[0] < cutoff:
             doomed.append(key)
     return doomed
 
@@ -964,6 +1258,8 @@ def stale_feed_bundle_keys(
         for key in keys:
             if not key.startswith(prefix):
                 continue
+            if key in _MUTABLE_WIN_ALIAS_KEYS:
+                continue  # primary per-arch channel aliases stay
             if not re.search(r"\.(?:msixbundle|msix)$", key, re.IGNORECASE):
                 continue  # pointers + metadata stay
             if key[len(prefix):] in referenced:
@@ -978,6 +1274,81 @@ def stale_feed_bundle_keys(
 # ---------------------------------------------------------------------------
 # prune-canaries
 # ---------------------------------------------------------------------------
+
+# Live Termux APT references: a desktop-only canary can advance the canary pointer without
+# replacing the live APT index, so the pool the index names stays independent of that head.
+TERMUX_CANARY_ROOT = "releases/termux/canary/"
+_TERMUX_CANARY_INDEX = re.compile(r"releases/termux/canary/dists/[^/]+/[^/]+/binary-[^/]+/Packages(?:\.gz)?")
+
+
+def package_filename(stanza: str) -> str:
+    """Require an unambiguous deb822 record before trusting its pool reference."""
+    fields: dict[str, str] = {}
+    previous = ""
+    for line in stanza.splitlines():
+        if line.startswith((" ", "\t")) and previous not in ("", "package", "filename"):
+            continue  # Description and other multiline fields do not identify the artifact.
+        match = re.fullmatch(r"([A-Za-z][A-Za-z0-9-]*):[ \t]*(.*)", line)
+        if match is None or match[1].lower() in fields:
+            raise ValueError("Malformed or duplicate APT field")
+        previous = match[1].lower()
+        fields[previous] = match[2]
+    filename = relative_artifact_path(fields.get("filename", ""))
+    if not fields.get("package") or not filename.startswith("pool/") or not filename.endswith(".deb"):
+        raise ValueError("APT record must name a package and a pool .deb")
+    return filename
+
+
+def live_pool_keys(keys: list[str], read: Callable[[str], str | None]) -> set[str]:
+    """Read the uncompressed index the APT publisher emits beside Packages.gz."""
+    indices = {key.removesuffix(".gz") for key in keys if _TERMUX_CANARY_INDEX.fullmatch(key)}
+    if not indices:
+        # A staged pool with no readable repository is not evidence that its packages are dead.
+        return {key for key in keys if key.startswith(TERMUX_CANARY_ROOT + "pool/")}
+    protected = set()
+    for key in sorted(indices):
+        text = read(key)
+        try:
+            if text is None or not text.strip():
+                raise ValueError("Missing APT index")
+            stanzas = re.split(r"\n[ \t]*\n", text.replace("\r\n", "\n").strip())
+            protected.update(TERMUX_CANARY_ROOT + package_filename(stanza) for stanza in stanzas)
+        except ValueError as exc:
+            raise RuntimeError(f"Cannot establish APT references from {key}; refusing to prune") from exc
+    return protected
+
+
+def _canary_head_tag(keys: list[str], read: Callable[[str], str | None]) -> str | None:
+    """The release tag the protected canary head serves, or None with no canary head.
+
+    publish_release writes releases/canary/release-candidates.json only after this head moves, so a
+    failed pointer write leaves the pointer naming the previous canary (or, for the first canary
+    after a legacy head, no pointer at all) while the head serves the new one, whose archive the
+    pointer then no longer protects. The channel is the one record whose policy is canary-release,
+    whatever its name, as channel_releases.select_channel picks it for publication.
+    """
+    records = []
+    for key in sorted(key for key in keys if key.startswith("releases/channels/") and key.endswith(".json")):
+        text = read(key)
+        record = json.loads(text) if text is not None else None
+        if not isinstance(record, dict):
+            raise RuntimeError(f"Cannot read the protected channel record {key}; refusing to prune")
+        if record.get("policy") == "canary-release":
+            records.append(record)
+    if len(records) > 1:
+        raise RuntimeError("More than one protected canary-release channel; refusing to prune")
+    head = records[0].get("head") if records else None
+    if head is None:
+        return None
+    manifest = read(head["manifestKey"]) if isinstance(head, dict) and isinstance(head.get("manifestKey"), str) else None
+    if manifest is None or hashlib.sha256(manifest.encode()).hexdigest() != head.get("sha256"):
+        raise RuntimeError("Cannot read the protected canary head's build manifest; refusing to prune")
+    request = json.loads(manifest).get("request")
+    tag = request.get("releaseTag") if isinstance(request, dict) else None
+    if not isinstance(tag, str):
+        raise RuntimeError("The protected canary head names no release tag; refusing to prune")
+    return tag
+
 
 def prune(
     keep_days: int,
@@ -999,7 +1370,12 @@ def prune(
     now = amz_timestamp()
 
     feed_xml_by_dir: dict[str, list[str]] = {}
-    protected: set[str] = set()
+    protected: set[str] = {
+        channel_page_key_for("stable"),
+        channel_page_key_for("canary"),
+        channel_dmg_key_for("stable"),
+        *_MUTABLE_WIN_ALIAS_KEYS,
+    }
     for key in [k for k in keys if k.endswith(".appinstaller")]:
         dir_key = key[: key.rfind("/")]
         xml = get_object(creds, base, bucket, key, now, fetcher=fetcher)
@@ -1021,11 +1397,61 @@ def prune(
         for reference in darwin_module.mac_feed_references(text):
             protected.add(reference)
 
+    # Linux AppImage feeds protect their referenced AppImage objects too (embedded blockmap).
+    from . import linux as linux_module
+
+    for key in [k for k in keys if linux_module.is_linux_feed_key(k)]:
+        text = get_object(creds, base, bucket, key, now, fetcher=fetcher)
+        if text is None:
+            raise RuntimeError(f"Cannot read Linux feed {key}; refusing to prune")
+        protected.add(key)
+        for reference in linux_module.linux_feed_references(text):
+            protected.add(reference)
+
+    # The live canary's own objects (its archive, which its upgrade baseline points into, and its
+    # Termux pool) stay while it is live however old it is: releases/canary/release-candidates.json
+    # names its archive ref, which is in every one of those keys.
+    from nastech_cli.update_channel import is_canary_tag
+
+    pointer_key = "releases/canary/release-candidates.json"
+
+    def read(key: str) -> str | None:
+        return get_object(creds, base, bucket, key, now, fetcher=fetcher)
+
+    if pointer_key in keys:
+        text = get_object(creds, base, bucket, pointer_key, now, fetcher=fetcher)
+        try:
+            payload = json.loads(text) if text is not None else None
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(f"Cannot parse {pointer_key}: {exc}; refusing to prune") from exc
+        live = payload.get("archive") if isinstance(payload, dict) else None
+        if not isinstance(live, str) or not is_canary_tag(live):
+            raise RuntimeError(f"Cannot read a valid live canary archive from {pointer_key}; refusing to prune")
+        archive_prefix = f"releases/tag/{live}/"
+        if not any(key.startswith(archive_prefix) for key in keys):
+            raise RuntimeError(f"Live canary pointer {pointer_key} names missing archive {live}; refusing to prune")
+        head = _canary_head_tag(keys, read)
+        if head != live:
+            raise RuntimeError(f"Live canary pointer {pointer_key} names {live} but the protected canary head "
+                               f"serves {head}; rerun that canary's publish-canary job; refusing to prune")
+        protected.update(key for key in keys if live in key)
+    elif is_canary_tag(head := _canary_head_tag(keys, read)):
+        raise RuntimeError(f"The protected canary head serves {head} but {pointer_key} is missing; "
+                           "rerun that canary's publish-canary job; refusing to prune")
+
+    # A desktop-only canary can advance that pointer without replacing the live APT index.
+    protected.update(live_pool_keys(
+        keys, lambda key: get_object(creds, base, bucket, key, now, fetcher=fetcher)))
+
+    # Commit builds keep 90 days whatever the canary window (keep_days) is.
+    commit_window = max(keep_days, COMMIT_KEEP_DAYS) * 86400
+    commit_cutoff_date = time.strftime("%Y%m%d", time.gmtime(current - commit_window))
     doomed = [
         key
         for key in [
             *canary_doomed_keys(keys, cutoff_date),
             *stale_feed_bundle_keys(keys, feed_xml_by_dir, last_modified, cutoff_ms),
+            *commit_doomed_keys(keys, commit_cutoff_date, last_modified, current - commit_window),
         ]
         if key not in protected
     ]
@@ -1149,3 +1575,64 @@ if __name__ == "__main__":
     except Exception as err:  # pragma: no cover — CLI error surface
         print(f"::error::{err}", file=sys.stderr)
         raise SystemExit(1)
+
+
+class OutsideArchive(ValueError):
+    """A URL that does not live in the archive it claims to, so it binds nothing."""
+
+
+def public_artifact_path(base: str, archive: str, url: str) -> str:
+    """The artifact path one download URL names inside one staged archive.
+
+    A candidate manifest binds every package to bytes by URL, so that binding is only
+    a provenance claim while the archive it names can be re-derived from it -- and
+    re-derived by the store that staged the bytes, because a bucket serves the key
+    path itself while a release serves an encoded asset name. A URL from another
+    archive, another origin or another encoding layer is refused here, before anything
+    is downloaded from it.
+    """
+    from urllib.parse import unquote
+
+    leaf = "placeholder"
+    head = public_artifact_url(base, staging_key_for(archive, leaf))[:-len(leaf)]
+    if not url.startswith(head) or url == head:
+        raise OutsideArchive("Artifact URL is outside its immutable tag archive")
+    return _peeled_artifact_path(unquote(url[len(head):]))
+
+
+def _peeled_artifact_path(value: str) -> str:
+    """One encoding layer peeled off a staged key's tail, then validated as a path.
+
+    Kept separate from `relative_artifact_path` so a URL that arrives with the wrong
+    number of encoding layers stays the distinct diagnosis release validators have
+    always reported, rather than a generic path rejection.
+    """
+    try:
+        return relative_artifact_path(value)
+    except ValueError:
+        raise ValueError("Invalid artifact path encoding") from None
+
+
+def read_public_text(base: str, key: str) -> str:
+    """One metadata object, read from the archive that holds it and nowhere else.
+
+    The connection is pinned to this store's own origin and a redirect is a failure
+    rather than a hop, so a caller that verifies the bytes it gets back can trust the
+    address it asked for.
+    """
+    url = public_artifact_url(base, key)
+    parsed = urlparse(url)
+    conn = _connection(url, timeout=60.0)
+    try:
+        # A '+' in a canary tag is raw in the key path: %2B would name a different object.
+        conn.request('GET', '/' + quote(relative_artifact_path(key), safe='/+'))
+        response = conn.getresponse()
+        if response.status != 200:
+            raise R2RequestError('GET', parsed.path, response.status)
+        # Receipts are metadata, never an unbounded binary download.
+        body = response.read(4 * 1024 * 1024 + 1)
+        if len(body) > 4 * 1024 * 1024:
+            raise ValueError('Public handoff receipt exceeds metadata limit')
+        return body.decode("utf-8-sig")
+    finally:
+        conn.close()

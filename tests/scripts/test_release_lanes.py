@@ -7,7 +7,9 @@ from scripts.releases import lanes as lane_set
 # build is in the default set.  What stays out: windows-store (Partner Center needs the
 # MS_STORE_* credentials this fork has never had), and smoke and upgrade (they gate on a
 # signed desktop channel).
-OUT_OF_DEFAULT = {"windows-store", "smoke", "upgrade"}
+# windows-store/smoke/upgrade: signing-credential lanes (see lanes.DEFAULT).
+# linux: diagnostic AppImage lane, opt-in like upstream.
+OUT_OF_DEFAULT = {"windows-store", "smoke", "upgrade", "linux"}
 
 
 def test_the_default_ships_every_lane_this_fork_publishes():

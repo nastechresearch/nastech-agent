@@ -130,7 +130,7 @@ def admit_transaction(policy: str, env: dict, *, require_published: bool = False
     """A callable CLI is not permission to bypass the existing workflow gate."""
     from scripts.releases.semver import is_release_version
     from nastech_cli.release_channels import require_commit, validate_repository
-    from nastech_cli.update_channel import is_canary_tag
+    from nastech_cli.update_channel import is_canary_tag, release_version
 
     repository = validate_repository(env.get("GITHUB_REPOSITORY"))
     tag = env.get("RELEASE_TAG", "")
@@ -139,7 +139,7 @@ def admit_transaction(policy: str, env: dict, *, require_published: bool = False
         if parse_attempt_ref(tag) is None:
             raise ChannelError("Invalid protected release tag")
     else:
-        if not tag.startswith("v") or not is_release_version(tag[1:]):
+        if release_version(tag) is None or not is_release_version(release_version(tag)):
             raise ChannelError("Invalid protected release tag")
         if (policy == "canary-release") != is_canary_tag(tag):
             raise ChannelError("Protected release policy/tag mismatch")

@@ -60,13 +60,19 @@ _KIND_TAG_RE = re.compile(
 
 def validate_identity(tag: str, commit: str, name: str) -> None:
     # Stable attempts stage and fetch under their attempt ref, so the receipt
-    # identity admits rc.N-vX.Y.Z beside plain vX.Y.Z, legacy vX.Y.Z+canary.<stamp>
-    # and current canary.<stamp>-vX.Y.Z / commit.<stamp>-vX.Y.Z claim tags.
+    # identity admits rc.N-vX.Y.Z beside plain vX.Y.Z and canary.<stamp>-vX.Y.Z tags.
+    # A commit claim (commit.<stamp>-vX.Y.Z) stages under its own claim archive too;
+    # its version is no release version, which is why it never reaches a feed.
+    # Legacy vX.Y.Z+canary.<stamp> tags keep staging through the semver-metadata
+    # clause until the last legacy canary ages out of its channel window.
+    from nastech_cli.update_channel import is_commit_tag, release_version
     from scripts.releases.versioning import parse_attempt_ref
 
     if (not isinstance(tag, str)
-            or not ((tag.startswith("v") and is_release_version(tag[1:])) or parse_attempt_ref(tag)
-                    or _KIND_TAG_RE.match(tag))
+            or not (is_release_version(release_version(tag) or "")
+                    or (tag.startswith("v") and is_release_version(tag[1:]))
+                    or parse_attempt_ref(tag)
+                    or is_commit_tag(tag) or _KIND_TAG_RE.match(tag))
             or not re.fullmatch(r"[a-f0-9]{40}", commit or "")
             or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name or "")):
         raise ValueError("Invalid release handoff identity")

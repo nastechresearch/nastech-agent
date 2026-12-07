@@ -30,6 +30,7 @@ LANES = (
     Lane("windows-store", True, "unsigned Microsoft Store bundle, submitted to Partner Center (needs no signing)"),
     Lane("macos-arm64", True, "macOS Apple Silicon DMG + ZIP"),
     Lane("termux", False, "Termux (Android aarch64) APT package"),
+    Lane("linux", False, "diagnostic Linux x64 + arm64 AppImage builds (non-gating)"),
     Lane("ci", True, "the full CI pipeline"),
     Lane("nix", True, "Nix checks"),
     Lane("docker-tests", True, "tests of the Docker image before it is published"),
@@ -47,31 +48,54 @@ NAMES = tuple(lane.name for lane in LANES)
 # accounts are unconfigured, and a release must not wait on them.  The macOS and
 # Windows lanes are therefore ON, and stable-release.yml calls every desktop leg
 # with `skip-signed: true` (see _reconcile_unsigned_desktop_callers), which still
-# verifies any build that claims to be signed.  Every Linux lane stays on, and
-# Termux is on although upstream leaves it opt-in: its APT channel is part of what
-# this fork ships.
+# verifies any build that claims to be signed.  Termux is on although upstream
+# leaves it opt-in: its APT channel is part of what this fork ships.  The Linux
+# lanes stay opt-in diagnostics, as upstream has them.
 # windows-store stays out: submitting to Partner Center needs the MS_STORE_*
 # credentials this fork has never had, so turning the lane on would only turn a red
 # on; --with windows-store re-enables it once they are provisioned.
-# smoke and upgrade stay out too, for the same reason one level down: the bundled
-# builder gates its Windows MSIX smoke jobs on `inputs.skip-signed != true`, so with
-# every desktop leg declared unsigned a claim that names `smoke` asks for smokes its
-# own build refuses to run, and the upgrade arms install the previously published
-# signed package this fork's channel has never carried.  Both lanes come back with
-# the signing credentials: --with smoke --with upgrade.
+# smoke and upgrade stay out of the stable default for the same reason one level
+# down: the bundled builder gates its Windows MSIX smoke jobs on
+# `inputs.skip-signed != true`, so with every desktop leg declared unsigned a
+# stable claim that names `smoke` asks for smokes its own build refuses to run,
+# and the upgrade arms install the previously published signed package this
+# fork's channel has never carried.  Both lanes come back with the signing
+# credentials: --with smoke --with upgrade.  (A commit claim still names smoke:
+# its policy is bundles + smoke, and the smoke lane runs the unsigned bundles as
+# transport fixtures -- see COMMIT below.)
 DEFAULT = frozenset(
     lane.name for lane in LANES
     if lane.default
     and lane.name not in {"windows-store", "smoke", "upgrade"}
 ) | {"termux"}
+# A canary is a run of the stable pipeline with every lane on but one: it has no claim to narrow
+# it, so Termux runs too, and a lane added above runs in the canary with no other
+# edit. The exception is `upgrade`, the signed-package arms: the canary is its own app (Nastech
+# Canary), so no signed package of it can upgrade a stable install, and canary-to-canary says
+# nothing about what stable users get. Old stable to this commit is install-e2e's job, which
+# installs released stable tags and updates them to the commit under test, with no bundle.
+# Beyond that a canary differs from a stable release only in policy (POLICY_JOBS). CANARY is the
+# base a canary claim starts from; --only/--with/--without narrow or widen it exactly as they do
+# DEFAULT for a stable claim.
+CANARY = frozenset(NAMES) - {"upgrade"}
+# A commit build runs only the bundle and smoke lanes (no shared CI/Docker/Nix/E2E/Store/upgrade
+# suites). Those shared suites run reusable workflows on the default branch whose cache-save gates
+# assume trusted branch commits, and a commit build publishes to no channel, feed, GitHub release,
+# Docker tag or Store: its packages and builds page live only in its claim archive. COMMIT is the base a commit claim starts from (Termux stays opt-in via --with
+# termux, like DEFAULT); --only/--with/--without narrow or widen it within COMMIT_ALLOWED.
+COMMIT_ALLOWED = frozenset({"windows", "macos-arm64", "termux", "smoke"})
+COMMIT_REFUSED = frozenset(NAMES) - COMMIT_ALLOWED
+# NasTech: COMMIT is named, not derived from DEFAULT -- DEFAULT excludes smoke
+# (above) while a commit claim's whole point is bundle + smoke, and Termux stays
+# opt-in here exactly as upstream has it.
+COMMIT = frozenset({"windows", "macos-arm64", "smoke"})
 
 DESKTOP = ("windows", "macos-arm64")
 WINDOWS = ("windows", "windows-store")
 BUNDLES = (*DESKTOP, "windows-store", "termux")
-# The protected desktop channel and its update feeds move only for a release that built every
-# desktop package the channel serves. A partial set still stages, verifies and (for Windows)
-# submits its packages, but leaves those feeds on the previous release. The Termux indexes are not
-# one of those feeds: they belong to the release that built Termux, desktop or not.
+# The protected desktop channel, the update feeds and the Termux index move only for a release that
+# built every desktop package the channel serves. A partial set still stages, verifies and (for
+# Windows) submits its packages, but leaves the channels on the previous release.
 CHANNEL_DESKTOP = ("windows", "macos-arm64")
 DERIVED = ("bundles", "desktop-channel", "windows-build")
 
@@ -95,15 +119,46 @@ JOB_LANES: dict[str, frozenset[str]] = {name: frozenset(needs) for name, needs i
     "candidates-win32-x64": ("windows-build",),
     "candidates-win32-bundle": ("windows-build",),
     "candidates-termux": ("termux",),
+    "candidates-linux-x64": ("linux",),
+    "candidates-linux-arm64": ("linux",),
     "candidate-manifest": ("bundles",),
     "publish-bundles": ("bundles",),
+    # A canary only advances channels, so it publishes only the full desktop set they serve.
+    "publish-canary": ("desktop-channel",),
+    # A commit build publishes only its claim archive's builds page, listing the bundles it built.
+    "publish-commit": ("bundles",),
     "transitions-darwin-arm64": ("macos-arm64", "upgrade"),
     "transitions-win32": ("windows", "upgrade"),
     "macos-packaged-arm64": ("macos-arm64", "upgrade"),
     "windows-packaged": ("windows", "upgrade"),
 }.items()}
 
-CANDIDATE_CALLS = tuple(job for job in JOB_LANES if job.startswith("candidates-"))
+# Diagnostic builds run in parallel on canaries (and when opted into) without entering
+# candidate-manifest or gating publication.
+DIAGNOSTIC_LANES = frozenset({"linux"})
+DIAGNOSTIC_CALLS = frozenset({"candidates-linux-x64", "candidates-linux-arm64"})
+CANDIDATE_CALLS = tuple(job for job in JOB_LANES
+                        if job.startswith("candidates-") and job not in DIAGNOSTIC_CALLS)
+
+# The release policies stable-release.yml runs. Build and smoke jobs are shared; publication jobs
+# belong only to the policies named here (POLICY_JOBS), and a policy's refused lanes
+# (POLICY_REFUSED) never run under it. A stable release publishes to the stable channels, Docker
+# Hub and the Store; a canary publishes the same accepted candidate to the canary channels and
+# Docker Hub; a commit build runs only bundles + smoke and renders its own builds page in its
+# claim archive, touching no channel, feed, Docker tag, APT repository or Store.
+POLICIES = ("stable", "canary", "commit")
+POLICY_JOBS: dict[str, frozenset[str]] = {
+    "publish-bundles": frozenset({"stable"}),
+    "publish-canary": frozenset({"canary"}),
+    "publish-commit": frozenset({"commit"}),
+    "publish-docker": frozenset({"stable", "canary"}),
+}
+# The lane set a claim of each policy starts from, and the lanes it can never run: a canary is its
+# own app identity, so no signed package of it can upgrade anything (see CANARY); a commit build
+# runs only COMMIT_ALLOWED (bundles + smoke) so untrusted branch commits never enter shared CI/
+# Docker/Nix/E2E/Store/upgrade workflows.
+POLICY_BASE = {"stable": DEFAULT, "canary": CANARY, "commit": COMMIT}
+POLICY_REFUSED = {"stable": frozenset(), "canary": frozenset({"upgrade"}), "commit": COMMIT_REFUSED}
 
 # Candidate handoff group and manifest target, each with the lane that builds it.
 HANDOFF_LANE = {"win32-x64": "windows-build", "win32-arm64": "windows-build", "windows-universal": "windows-build",
@@ -120,12 +175,28 @@ LEFT_OUT = {
 
 
 def select(*, only: Iterable[str] | None = None, with_: Iterable[str] = (),
-           without: Iterable[str] = ()) -> frozenset[str]:
-    """The lane set a ``release`` command asks for. ``only`` replaces DEFAULT as the base."""
-    base, added, removed = (_known(group) for group in (DEFAULT if only is None else only, with_, without))
+           without: Iterable[str] = (), policy: str = "stable") -> frozenset[str]:
+    """The lane set a claim asks for. ``only`` replaces the policy's base (POLICY_BASE)."""
+    if policy not in POLICIES:
+        raise ValueError(f"unknown release policy {policy!r}")
+    base, added, removed = (_known(group) for group in (POLICY_BASE[policy] if only is None else only,
+                                                         with_, without))
     if added & removed:
         raise ValueError(f"--with and --without both name {', '.join(sorted(added & removed))}")
-    return frozenset((base | added) - removed)
+    lanes = frozenset((base | added) - removed)
+    require_allowed(lanes, policy)
+    return lanes
+
+
+def require_allowed(lanes: Iterable[str], policy: str) -> None:
+    """Refuse a lane the policy can never run (POLICY_REFUSED), and a commit claim that builds nothing."""
+    lanes = frozenset(lanes)
+    refused = lanes & POLICY_REFUSED[policy]
+    if refused:
+        raise ValueError(f"a {policy} claim cannot run {', '.join(sorted(refused))}")
+    # A commit build's only output is the page of the bundles it built.
+    if policy == "commit" and not has_bundles(lanes):
+        raise ValueError("a commit claim must build at least one bundle")
 
 
 def _known(names: Iterable[str]) -> frozenset[str]:
@@ -164,10 +235,16 @@ def from_flags(raw: object) -> frozenset[str]:
     return frozenset(name for name in NAMES if raw[name])
 
 
-def jobs_to_run(lanes: Iterable[str]) -> dict[str, bool]:
-    """Whether each lane-controlled job runs. Every ``if`` in the workflow reads this."""
-    on = effective(lanes)
-    return {job: needs <= on for job, needs in JOB_LANES.items()}
+def jobs_to_run(lanes: Iterable[str], policy: str = "stable") -> dict[str, bool]:
+    """Whether each lane-controlled job runs. Every ``if`` in the workflow reads this.
+
+    ``policy`` enforces POLICY_REFUSED and POLICY_JOBS so a policy can never run a refused lane or
+    another policy's publication job."""
+    if policy not in POLICIES:
+        raise ValueError(f"unknown release policy {policy!r}")
+    on = effective(frozenset(lanes) - POLICY_REFUSED[policy])
+    return {job: needs <= on and policy in POLICY_JOBS.get(job, frozenset({policy}))
+            for job, needs in JOB_LANES.items()}
 
 
 def handoffs(lanes: Iterable[str], names: Iterable[str]) -> tuple[str, ...]:
@@ -199,7 +276,7 @@ def advances_desktop(lanes: Iterable[str]) -> bool:
 def moves_channels(lanes: Iterable[str]) -> bool:
     """Whether publication moves a channel head. A release that moves none is finished once public."""
     on = frozenset(lanes)
-    return "docker" in on or advances_desktop(on) or "termux" in on
+    return "docker" in on or advances_desktop(on)
 
 
 # Claims record `lanesRevision` next to `lanes`. A claim without it was cut when "windows" also meant
@@ -241,7 +318,7 @@ def claim_lanes(metadata: Mapping) -> frozenset[str]:
     if metadata.get("includeMacosIntel"):
         raise ValueError("Stable claim metadata is invalid: it opts into macOS Intel (includeMacosIntel), "
                          "which is no longer built")
-    lanes = set(NAMES) - {"termux"}
+    lanes = set(DEFAULT)
     if metadata.get("includeTermux"):
         lanes.add("termux")
     if metadata["skipBundles"]:

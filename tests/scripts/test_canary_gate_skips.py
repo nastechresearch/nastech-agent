@@ -107,7 +107,7 @@ def test_admit_transaction_passes_dispatch_flags_to_the_shared_gate(monkeypatch)
         "GITHUB_ACTIONS": "true",
         "GITHUB_EVENT_NAME": "workflow_dispatch",
         "GITHUB_REPOSITORY": "NastechResearch/nastech-agent",
-        "RELEASE_TAG": "v0.1.2+canary.20260913T001000Z",
+        "RELEASE_TAG": "canary.20260913T001000Z-v0.1.2",
         "GITHUB_WORKFLOW_REF": "NastechResearch/nastech-agent/.github/workflows/"
                                "desktop-bundled-release.yml@refs/heads/main",
         "RELEASE_NEEDS": "{}",
