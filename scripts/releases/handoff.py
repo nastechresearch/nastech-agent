@@ -54,13 +54,19 @@ class MissingReceipt(ValueError):
     """A missing receipt is incomplete work, not a corrupt receipt."""
 
 
+_KIND_TAG_RE = re.compile(
+    r"^(?:canary|commit)\.\d{8}T\d{6}Z-v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$")
+
+
 def validate_identity(tag: str, commit: str, name: str) -> None:
     # Stable attempts stage and fetch under their attempt ref, so the receipt
-    # identity admits rc.N-vX.Y.Z beside plain (and canary) vX.Y.Z tags.
+    # identity admits rc.N-vX.Y.Z beside plain vX.Y.Z, legacy vX.Y.Z+canary.<stamp>
+    # and current canary.<stamp>-vX.Y.Z / commit.<stamp>-vX.Y.Z claim tags.
     from scripts.releases.versioning import parse_attempt_ref
 
     if (not isinstance(tag, str)
-            or not ((tag.startswith("v") and is_release_version(tag[1:])) or parse_attempt_ref(tag))
+            or not ((tag.startswith("v") and is_release_version(tag[1:])) or parse_attempt_ref(tag)
+                    or _KIND_TAG_RE.match(tag))
             or not re.fullmatch(r"[a-f0-9]{40}", commit or "")
             or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name or "")):
         raise ValueError("Invalid release handoff identity")

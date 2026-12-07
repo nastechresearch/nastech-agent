@@ -734,10 +734,10 @@ jobs:
               Remove-Item Env:NASTECH_PAYLOAD_TAG -ErrorAction SilentlyContinue
               $env:NASTECH_PAYLOAD_VERSION = $env:NASTECH_CORE_VERSION
           }
-          if ($env:SKIP_SIGNED -ne 'true') {
-              python scripts/bundles/desktop.py --prepared "$env:RUNNER_TEMP/desktop-job/prepared.json" --variant bundled
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
+          # The bundled package builds even on an unsigned leg (its signing vars are
+          # blanked above): the audit and the handoff owe bytes to scan and stage.
+          python scripts/bundles/desktop.py --prepared "$env:RUNNER_TEMP/desktop-job/prepared.json" --variant bundled
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # A canary candidate (the Stable Release pipeline in canary mode) builds the Store package
           # like any candidate; only the legacy direct canary dispatch leaves it out.
           if ($env:SKIP_STORE -ne 'true' -and -not $env:CHANNEL_BUILD -and -not $env:NASTECH_BUILD_COMMIT -and ($env:RELEASE_PHASE -eq 'candidate' -or $env:NASTECH_PAYLOAD_TAG -notlike "canary.*")) {
@@ -796,13 +796,20 @@ jobs:
           CLOUDFLARE_R2_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
           CLOUDFLARE_R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
           CLOUDFLARE_R2_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
+          SKIP_SIGNED: ${{ inputs.skip-signed }}
         run: |
           root="$GITHUB_WORKSPACE/apps/desktop/release"
-          python -m scripts.bundles.release_artifacts record --platform windows --arch "${TARGET##*-}" \
-            --root "$root" --commit "$RELEASE_COMMIT" --channel-request "$RUNNER_TEMP/channel-request.json" \
-            --out "$root/metadata-windows-${TARGET##*-}.json"
+          args=(--include '*.msix')
+          # The row reads the Authenticode-bound MSIX identity out of the signed
+          # package, so an unsigned channel leg stages its bytes and writes no row.
+          if [ "$SKIP_SIGNED" != true ]; then
+            python -m scripts.bundles.release_artifacts record --platform windows --arch "${TARGET##*-}" \
+              --root "$root" --commit "$RELEASE_COMMIT" --channel-request "$RUNNER_TEMP/channel-request.json" \
+              --out "$root/metadata-windows-${TARGET##*-}.json"
+            args+=(--include 'metadata-*.json')
+          fi
           python -m scripts.releases.handoff stage --channel-request "$RUNNER_TEMP/channel-request.json" \
-            --name "$TARGET" --root "$root" --include '*.msix' --include 'metadata-*.json'
+            --name "$TARGET" --root "$root" "${args[@]}" 
 
       - name: Stage Windows packages to R2
         # A channel dispatch carries build_commit as provenance, not as the
@@ -821,13 +828,17 @@ jobs:
           SKIP_SIGNED: ${{ inputs.skip-signed }}
         # The tag archive is the handoff, never an update feed. The receipt
         # appears after the selected packages (including Store on stable) upload.
-        # A Store-only candidate has no signed package to describe, so no metadata.
         run: |
           root="$GITHUB_WORKSPACE/apps/desktop/release"
           args=(--include '*.msix')
-          if [ "$SKIP_SIGNED" != true ] && { [ "$RELEASE_PHASE" = candidate ] || { [ "$NASTECH_DESKTOP_VARIANT" = bundled ] && [[ "$NASTECH_PAYLOAD_TAG" == canary.* ]]; }; }; then
+          # Every desktop leg describes its own bytes, signed or not: the row
+          # carries the package identity and is provenance-bound by its stamp.
+          if [ "$RELEASE_PHASE" = candidate ] || { [ "$NASTECH_DESKTOP_VARIANT" = bundled ] && [[ "$NASTECH_PAYLOAD_TAG" == canary.* ]]; }; then
+            signing_args=()
+            if [ "$SKIP_SIGNED" = true ]; then signing_args+=(--unsigned); fi
             python -m scripts.bundles.release_artifacts record --platform windows --arch "${TARGET##*-}" \
               --root "$root" --tag "$NASTECH_PAYLOAD_TAG" --commit "$RELEASE_COMMIT" \
+              "${signing_args[@]}" \
               --out "$root/metadata-windows-${TARGET##*-}.json"
             args+=(--include 'metadata-*.json')
           fi
@@ -1447,14 +1458,22 @@ jobs:
           CLOUDFLARE_R2_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
           CLOUDFLARE_R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
           CLOUDFLARE_R2_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
+          SKIP_SIGNED: ${{ inputs.skip-signed }}
         run: |
           root="$GITHUB_WORKSPACE/apps/desktop/release"
-          python -m scripts.ci.python_packages ruamel.yaml==0.18.17 -- \
-            -m scripts.bundles.release_artifacts record --platform macos --arch "${TARGET##*-}" \
-            --root "$root" --commit "$RELEASE_COMMIT" --channel-request "$RUNNER_TEMP/channel-request.json" \
-            --out "$root/metadata-macos-${TARGET##*-}.json"
+          args=(--include '*.dmg' --include '*.zip' --include '*.blockmap')
+          # Same contract as the Windows channel step: the row records a Developer ID
+          # team read out of the notarized signature, so an unsigned channel leg
+          # stages its bytes and writes no row.
+          if [ "$SKIP_SIGNED" != true ]; then
+            python -m scripts.ci.python_packages ruamel.yaml==0.18.17 -- \
+              -m scripts.bundles.release_artifacts record --platform macos --arch "${TARGET##*-}" \
+              --root "$root" --commit "$RELEASE_COMMIT" --channel-request "$RUNNER_TEMP/channel-request.json" \
+              --out "$root/metadata-macos-${TARGET##*-}.json"
+            args+=(--include 'metadata-*.json')
+          fi
           python -m scripts.releases.handoff stage --channel-request "$RUNNER_TEMP/channel-request.json" \
-            --name "$TARGET" --root "$root" --include '*.dmg' --include '*.zip' --include '*.blockmap' --include 'metadata-*.json'
+            --name "$TARGET" --root "$root" "${args[@]}" 
 
       - name: Stage macOS packages and feed inputs to R2
         # Channel dispatches stage through the pinned request step above; commit
@@ -1468,14 +1487,20 @@ jobs:
           TARGET: ${{ matrix.target.label }}
           RELEASE_PHASE: ${{ inputs.release-phase }}
           RELEASE_COMMIT: ${{ needs.validate.outputs.sha }}
+          SKIP_SIGNED: ${{ inputs.skip-signed }}
         # The feed input stays in the tag archive until the leg and its smoke pass.
         run: |
           root="$GITHUB_WORKSPACE/apps/desktop/release"
           args=(--include '*.dmg' --include '*.zip' --include '*.blockmap' --include '*-mac.yml')
+          # Every desktop leg describes its own bytes, signed or not: the row
+          # carries the package identity and is provenance-bound by its stamp.
           if [ "$RELEASE_PHASE" = candidate ] || { [ "$NASTECH_DESKTOP_VARIANT" = bundled ] && [[ "$NASTECH_PAYLOAD_TAG" == canary.* ]]; }; then
+            signing_args=()
+            if [ "$SKIP_SIGNED" = true ]; then signing_args+=(--unsigned); fi
             python -m scripts.ci.python_packages ruamel.yaml==0.18.17 -- \
               -m scripts.bundles.release_artifacts record --platform macos --arch "${TARGET##*-}" \
               --root "$root" --tag "$NASTECH_PAYLOAD_TAG" --commit "$RELEASE_COMMIT" \
+              "${signing_args[@]}" \
               --out "$root/metadata-macos-${TARGET##*-}.json"
             args+=(--include 'metadata-*.json')
           fi
