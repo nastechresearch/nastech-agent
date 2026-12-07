@@ -2,6 +2,7 @@
 subprocess spawning, gateway restart plumbing, system platform display.
 """
 
+import importlib
 import logging
 import json
 import os
@@ -14,11 +15,22 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from nastech_cli._subprocess_compat import (
-    reap_in_background,
     windows_detach_flags,
     windows_detach_flags_without_breakaway,
 )
 from nastech_cli.config import get_nastech_home
+
+
+def _noop_reap_in_background(_proc: subprocess.Popen) -> None:
+    """Pre-update fallback: detached child stays unreaped until this process exits/restarts."""
+
+
+# v0.23.6 processes cache nastech_cli._subprocess_compat at boot before reap_in_background existed.
+reap_in_background = getattr(
+    importlib.import_module("nastech_cli._subprocess_compat"),
+    "reap_in_background",
+    _noop_reap_in_background,
+)
 
 # Same logger the code used before extraction (record parity).
 _log = logging.getLogger("nastech_cli.web_server")

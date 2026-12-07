@@ -8,10 +8,6 @@ on:
         description: Commit to test and build. Empty keeps the triggering commit.
         type: string
         default: ''
-      base_sha:
-        description: Pre-push base SHA for diff-scoped lint checks on multi-commit pushes. Empty keeps HEAD^1.
-        type: string
-        default: ''
 
 jobs:
   check:
@@ -40,17 +36,14 @@ jobs:
     # setup to do it: 14 checkouts, 14 node installs, 14 node_modules
     # restores.
     #
-    # fail-fast is off: a failing shard must not cancel the other, or the run
-    # loses the full failure list. Branch protection requires only the
-    # aggregate check in ci.yaml, which sees one result for the whole matrix.
+    # One larger runner installs one time. vitest, tsc and eslint each size
+    # their own worker pool from the core count.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
           ref: ${{ inputs.commit }}
-          # Parent commit (HEAD^1) lets diff-scoped oxlint warning checks compare PR/push diffs.
-          fetch-depth: 2
       - name: Set up the locked JS build toolchain
         id: node
         uses: ./.github/actions/setup-pm
@@ -135,32 +128,13 @@ jobs:
       # The WhatsApp bridge is a standalone npm package, outside the root
       # workspaces, so run-workspace-checks never sees it. Two of its suites
       # import @whiskeysockets/baileys, so install its own lockfile first;
-      # --ignore-scripts because the tests need no native build. One shard
-      # runs it: shard 2, which the cost balance leaves slightly lighter.
+      # --ignore-scripts because the tests need no native build.
       - name: Install WhatsApp bridge dependencies
-        if: matrix.leg == 'workspace'
         uses: ./.github/actions/retry
         with:
           command: just js-install-whatsapp-bridge
       - name: Run WhatsApp bridge node tests
-        if: matrix.leg == 'workspace'
         run: just test-whatsapp-bridge
-
-      - name: Fetch push base commit for diff-scoped lint checks
-        id: lint-base
-        env:
-          BASE_SHA: ${{ inputs.base_sha }}
-        run: |
-          if [[ -n "$BASE_SHA" && ! "$BASE_SHA" =~ ^0+$ ]]; then
-            if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BASE_SHA"; then
-              echo "base=${BASE_SHA}" >> "$GITHUB_OUTPUT"
-            else
-              echo "::warning::Could not fetch push base commit ${BASE_SHA}; falling back to HEAD^1"
-              echo "base=" >> "$GITHUB_OUTPUT"
-            fi
-          else
-            echo "base=" >> "$GITHUB_OUTPUT"
-          fi
 
       # Every check runs at the same time. The step fails only after all of
       # them finish. There are two reasons this is not ``pnpm -r run check``.
@@ -176,9 +150,9 @@ jobs:
       #     is the same selection rule the old matrix job used.
       #
       # Discovery is ``pnpm ls -r --depth -1 --json``. A new package or a new
-      # ``check:*`` script needs no change here: --shard places it in one
-      # shard. An empty list (or an empty shard) is an error and not an empty
-      # run, because an empty run reports green after it checks nothing.
+      # ``check:*`` script needs no change here. An empty list is an error and
+      # not an empty run, because an empty run reports green after it checks
+      # nothing.
       - name: Run all workspace checks
         if: matrix.ui_shard == ''
         env:

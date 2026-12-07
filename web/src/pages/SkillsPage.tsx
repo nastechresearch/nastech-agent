@@ -254,7 +254,7 @@ export default function SkillsPage() {
     const target = selectedProfile
       ? `/chat?profile=${encodeURIComponent(selectedProfile)}`
       : "/chat";
-    navigate(target, { state: learnState });
+    void navigate(target, { state: learnState });
   }, [learnDir, learnUrl, learnText, navigate, selectedProfile]);
   const openEditEditor = useCallback((skillName: string) => {
     setEditorSkill(skillName);

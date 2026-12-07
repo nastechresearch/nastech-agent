@@ -1,4 +1,4 @@
-import type { ModelOptionProvider } from '@nastech/shared'
+import { LOCAL_CONNECTION_ID, type ModelOptionProvider } from '@nastech/shared'
 import { atom } from 'nanostores'
 
 import { invalidateAllConnectors } from '@/app/capabilities/connectors/data/keys'
@@ -803,6 +803,16 @@ let pendingProviderOAuthId: null | string = null
 export function startManualProviderOAuth(providerId: string, profile?: ProfileScope) {
   pendingProviderOAuthId = providerId
   startManualOnboarding(null, profile)
+}
+
+/** Where a Nastech Cloud sign-in lands: the Nastech login is the install's (one grant every profile
+ *  shares), held by the gateway that owns Cloud machines -- this computer's on Desktop, the serving
+ *  one in the Webapp -- under its default profile, whichever connection the window shows. */
+export const CLOUD_NASTECH_SIGN_IN_SCOPE = { connectionId: LOCAL_CONNECTION_ID, profile: 'default' } as const
+
+/** Sign in to Nastech again for Nastech Cloud (a login the portal refuses machines to). */
+export function startCloudNastechSignIn() {
+  startManualProviderOAuth('nastech', CLOUD_NASTECH_SIGN_IN_SCOPE)
 }
 
 // Read the pending provider id without clearing it. The overlay only clears it

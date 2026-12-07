@@ -8,7 +8,7 @@ const config: Config = {
   tagline: 'The self-improving AI agent',
   favicon: 'img/favicon.ico',
 
-  url: 'https://nastechresearch.github.io',
+  url: 'https://hermesagent.com',
   baseUrl: '/nastech-agent/docs/',
 
   organizationName: 'NastechResearch',
@@ -184,12 +184,12 @@ const config: Config = {
           label: 'Docs',
         },
         {
-          href: 'https://nastechresearch.github.io/nastech-agent/marketplace',
+          href: 'https://hermesagent.com/marketplace',
           label: 'Marketplace',
           position: 'left',
         },
         {
-          href: 'https://nastechresearch.github.io/nastech-agent/',
+          href: 'https://hermesagent.com/',
           label: 'Download',
           position: 'left',
         },
@@ -198,7 +198,7 @@ const config: Config = {
           position: 'right',
         },
         {
-          href: 'https://nastechresearch.github.io/nastech-agent',
+          href: 'https://hermesagent.com',
           label: 'Home',
           position: 'right',
         },
@@ -237,8 +237,8 @@ const config: Config = {
         {
           title: 'More',
           items: [
-            { label: 'Desktop Download', href: 'https://nastechresearch.github.io/nastech-agent/' },
-            { label: 'Compare Nastech Agent', href: 'https://nastechresearch.github.io/nastech-agent/compare' },
+            { label: 'Desktop Download', href: 'https://hermesagent.com/' },
+            { label: 'Compare Nastech Agent', href: 'https://hermesagent.com/compare' },
             { label: 'GitHub', href: 'https://github.com/NastechResearch/nastech-agent' },
             { label: 'Nastech Research', href: 'https://nastechresearch.github.io/nastech-agent' },
           ],

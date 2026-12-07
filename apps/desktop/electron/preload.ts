@@ -334,14 +334,16 @@ contextBridge.exposeInMainWorld('nastechDesktop', {
   oauthLoginConnectionConfig: (remoteUrl, options) =>
     ipcRenderer.invoke('nastech:connection-config:oauth-login', remoteUrl, options),
   oauthLogoutConnectionConfig: remoteUrl => ipcRenderer.invoke('nastech:connection-config:oauth-logout', remoteUrl),
-  // Nastech Cloud: one portal login powers discovery + silent per-agent sign-in
-  // (cloud-auto-discovery Phase 3).
+  // Nastech Cloud: one system-browser sign-in powers discovery + silent
+  // per-agent sign-in (portal token exchange).
   cloud: {
     status: () => ipcRenderer.invoke('nastech:cloud:status'),
     login: () => ipcRenderer.invoke('nastech:cloud:login'),
+    cancelLogin: () => ipcRenderer.invoke('nastech:cloud:login-cancel'),
+    loginUrl: () => ipcRenderer.invoke('nastech:cloud:login-url'),
     logout: () => ipcRenderer.invoke('nastech:cloud:logout'),
-    discover: org => ipcRenderer.invoke('nastech:cloud:discover', org),
-    agentSignIn: dashboardUrl => ipcRenderer.invoke('nastech:cloud:agent-sign-in', dashboardUrl)
+    discover: () => ipcRenderer.invoke('nastech:cloud:discover'),
+    agentSignIn: (dashboardUrl, agentId) => ipcRenderer.invoke('nastech:cloud:agent-sign-in', dashboardUrl, agentId)
   },
   profile: {
     getDefault: () => ipcRenderer.invoke('nastech:profile:default:get'),

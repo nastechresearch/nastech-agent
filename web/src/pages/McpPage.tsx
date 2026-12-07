@@ -79,7 +79,7 @@ export default function McpPage() {
   }, [showToast]);
 
   useEffect(() => {
-    loadServers().finally(() => setLoading(false));
+    void loadServers().finally(() => setLoading(false));
   }, [loadServers]);
 
   const handleCreate = async () => {

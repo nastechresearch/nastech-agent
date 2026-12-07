@@ -13,7 +13,7 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 // Each call spawns node and `pnpm ls`: seconds, not milliseconds, on a runner busy with every other check.
 // The kill timeout stays under the tests' 60 s: a sync spawn blocks the worker, so vitest's own timeout cannot fire.
 function checks(cwd, ...args) {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== 'GITHUB_ACTIONS'))
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== 'GITHUB_ACTIONS' && name !== 'JS_CHECK_SKIP'))
   return spawnSync(process.execPath, [script, ...args], { cwd, encoding: 'utf8', env, timeout: 50_000 })
 }
 

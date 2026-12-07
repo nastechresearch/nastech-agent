@@ -12,8 +12,8 @@ import { CANONICAL_CHAT_TITLE } from '@/plugins/nastech-bots/canonical-chat'
 import { $lastRoster, botRosterKey } from '@/plugins/nastech-bots/data'
 import { openRosterBot } from '@/plugins/nastech-bots/roster-actions'
 import { botWorkspaceOwnerKey } from '@/plugins/nastech-bots/routing'
+import { hydrateRosterBot } from '@/plugins/nastech-bots/row-helpers'
 import { ID as BOT_MODE_ID } from '@/plugins/nastech-bots/shared'
-import type { RosterRow } from '@/plugins/nastech-bots/types'
 import { recordIaAction } from '@/store/ia-metrics'
 import { $focusedStoredSessionId } from '@/store/session-focus'
 import { $sessionTiles } from '@/store/session-states'
@@ -67,18 +67,20 @@ export function SimplifiedBotChatRow({
   const nameId = useId()
   const subtitleId = useId()
 
-  const bot: RosterRow = {
-    name: agent.profile,
-    connectionId: agent.connectionId ?? undefined,
-    connectionKind: agent.connectionKind,
-    connectionLabel: agent.gateway,
-    targetProfile: agent.targetProfile || agent.profile,
-    sourceScoped: Boolean(agent.connectionId)
-  }
+  const bot = hydrateRosterBot(
+    {
+      name: agent.profile,
+      connectionId: agent.connectionId ?? undefined,
+      connectionKind: agent.connectionKind,
+      connectionLabel: agent.gateway,
+      targetProfile: agent.targetProfile || agent.profile,
+      sourceScoped: Boolean(agent.connectionId)
+    },
+    roster
+  )
 
   const key = botRosterKey(bot)
-  const description = roster.find(row => botRosterKey(row) === key)?.description
-  const subtitle = summary || (appearance === 'card' ? description || fallbackSummary : undefined)
+  const subtitle = summary || (appearance === 'card' ? bot.description || fallbackSummary : undefined)
   const loading = pending?.key === key
 
   const tile = tiles.find(item => item.storedSessionId === focused)

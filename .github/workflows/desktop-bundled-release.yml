@@ -135,22 +135,10 @@ on:
       win32-bundle-receipt-sha256:
         value: ${{ jobs.assemble-win32-bundle.outputs.receipt-sha256 }}
         description: Digest of the win32-bundle stable receipt
-      linux-x64-staged:
-        value: ${{ jobs.build-linux-x64.outputs.staged == 'success' && 'true' || 'false' }}
-        description: True when build-linux-x64 staged its AppImage and feed input to the tag archive
-      linux-x64-smoke-passed:
-        value: ${{ jobs.smoke-linux-x64.outputs.smoke-passed == 'true' && 'true' || 'false' }}
-        description: Positive diagnostic Linux x64 install-and-chat smoke verdict
-      linux-arm64-staged:
-        value: ${{ jobs.build-linux-arm64.outputs.staged == 'success' && 'true' || 'false' }}
-        description: True when build-linux-arm64 staged its AppImage and feed input to the tag archive
-      linux-arm64-smoke-passed:
-        value: ${{ jobs.smoke-linux-arm64.outputs.smoke-passed == 'true' && 'true' || 'false' }}
-        description: Positive diagnostic Linux arm64 install-and-chat smoke verdict
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to bundle (vX.Y.Z or vX.Y.Z+canary.YYYYMMDDTHHMMSSZ). Must exist on the repo.'
+        description: 'Release tag to bundle (vX.Y.Z or canary.YYYYMMDDTHHMMSSZ-vX.Y.Z). Must exist on the repo.'
         required: false
         type: string
         default: ''
@@ -433,11 +421,11 @@ jobs:
               python -m scripts.releases.stable verify
               exit 0
               ;;
-            '') [[ "$TAG" == *+canary.* ]] || { echo 'Use Stable Release for stable tags' >&2; exit 1; } ;;
+            '') [[ "$TAG" == canary.* ]] || { echo 'Use Stable Release for stable tags' >&2; exit 1; } ;;
             *) echo 'Unknown release phase' >&2; exit 1 ;;
           esac
           case "$TAG" in
-            v[0-9]*.[0-9]*.[0-9]*+canary.20[0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z)
+            canary.20[0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z-v[0-9]*.[0-9]*.[0-9]*)
               echo "canary tag: $TAG"
               ;;
             v[0-9]*.[0-9]*.[0-9]*)
@@ -449,7 +437,7 @@ jobs:
               fi
               ;;
             *)
-              echo "::error::'$TAG' is not a release tag (vX.Y.Z or vX.Y.Z+canary.YYYYMMDDTHHMMSSZ)"
+              echo "::error::'$TAG' is not a release tag (vX.Y.Z or canary.YYYYMMDDTHHMMSSZ-vX.Y.Z)"
               exit 1
               ;;
           esac
@@ -472,11 +460,11 @@ jobs:
           }
           echo "tag-object=$TAG_OBJECT" >> "$GITHUB_OUTPUT"
           case "$TAG" in
-            *+canary.*)
+            canary.*)
               echo "channel=canary" >> "$GITHUB_OUTPUT"
               python - "$TAG" >> "$GITHUB_OUTPUT" <<'PY'
           import datetime as dt, sys
-          instant = dt.datetime.strptime(sys.argv[1].split("+canary.", 1)[1], "%Y%m%dT%H%M%SZ").replace(tzinfo=dt.UTC)
+          instant = dt.datetime.strptime(sys.argv[1].split(".", 1)[1].split("-", 1)[0], "%Y%m%dT%H%M%SZ").replace(tzinfo=dt.UTC)
           print(f"release-epoch={int(instant.timestamp())}")
           PY
               ;;
@@ -621,40 +609,16 @@ jobs:
             ${{ github.workspace }}/.cache/desktop-inputs/pnpm/store
           key: win32-assembly-v1-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
 
-      # Verified Authenticode signatures of loose payload binaries, keyed by
-      # unsigned bytes + signing policy (apps/desktop/scripts/payload-sign-cache.mjs).
-      # L1 uses Blacksmith/GitHub cache (content-addressed, saved only on new
-      # entries); L2 restores any entries evicted from L1 from R2.
       - name: Restore verified payload signatures
         id: payload-signatures
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ github.workspace }}/.cache/electron-builder-payload-signatures
-          key: payload-signatures-v1-${{ matrix.target.label }}
+          # Release runs save additions. Content and signing policy select entries.
+          key: payload-signatures-v1-${{ runner.os }}-${{ matrix.target.label }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            payload-signatures-v1-${{ matrix.target.label }}-
             payload-signatures-v1-${{ runner.os }}-${{ matrix.target.label }}-
-
-      # The step holds the production R2 writer, so it runs only where the save
-      # may: never on a runner building an unreviewed commit or channel claim.
-      - name: Restore verified payload signatures from R2
-        if: ${{ inputs.skip-signed != true && inputs.build_commit == '' && inputs.channel == '' && !startsWith(inputs.tag, 'commit.') && !startsWith(inputs.tag, 'channel.') && inputs.disposable_run == '' && inputs.disposable_channel == '' && vars.CLOUDFLARE_R2_BUCKET != '' }}
-        shell: bash
-        env:
-          CLOUDFLARE_R2_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
-          CLOUDFLARE_R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
-          CLOUDFLARE_R2_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
-          CLOUDFLARE_R2_BUCKET: ${{ vars.CLOUDFLARE_R2_BUCKET }}
-        run: |
-          # A release can build a commit cut before this helper existed.
-          if [ ! -f scripts/releases/signature_cache.py ]; then
-            echo "::notice::the admitted commit predates the R2 signature cache; skipping"
-            exit 0
-          fi
-          python -m scripts.releases.signature_cache restore \
-            --target "${{ matrix.target.label }}" \
-            --dir "$GITHUB_WORKSPACE/.cache/electron-builder-payload-signatures" \
-            --best-effort
+            payload-signatures-v1-${{ runner.os }}-
 
       # Downloadable artifacts (commit builds, candidates, published tags,
       # channels) must be Authenticode-signed. Without the Azure Trusted
@@ -727,7 +691,7 @@ jobs:
           # built without a Developer ID. What skip-signed gates is publication.
           python scripts/bundles/desktop.py --prepared "$env:RUNNER_TEMP/desktop-job/prepared.json" --variant bundled
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if ($env:SKIP_STORE -ne 'true' -and -not $env:CHANNEL_BUILD -and -not $env:NASTECH_BUILD_COMMIT -and $env:NASTECH_PAYLOAD_TAG -notlike "*+canary.*") {
+          if ($env:SKIP_STORE -ne 'true' -and -not $env:CHANNEL_BUILD -and -not $env:NASTECH_BUILD_COMMIT -and $env:NASTECH_PAYLOAD_TAG -notlike "canary.*") {
               python scripts/bundles/desktop.py --prepared "$env:RUNNER_TEMP/desktop-job/prepared.json" --variant store
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
@@ -738,33 +702,13 @@ jobs:
         working-directory: apps/desktop
         run: node node_modules/vitest/vitest.mjs run --project electron scripts/payload-sign-cache.test.mjs scripts/batch-sign-binaries.test.mjs
 
-      # Commit/channel/disposable jobs never write to the shared signature caches.
-      # L1 saves only when this build added new entries; L2 uploads only the delta.
+      # Commit jobs share these steps but have read-only cache tokens.
       - name: Save verified payload signatures
         if: inputs.build_commit == ''
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ github.workspace }}/.cache/electron-builder-payload-signatures
-          key: payload-signatures-v1-${{ matrix.target.label }}-${{ hashFiles('.cache/electron-builder-payload-signatures/**') }}
-
-      - name: Save verified payload signatures to R2
-        if: ${{ success() && inputs.skip-signed != true && inputs.build_commit == '' && inputs.channel == '' && !startsWith(inputs.tag, 'commit.') && !startsWith(inputs.tag, 'channel.') && (inputs.upload_release == true || inputs.release-phase == 'candidate') && inputs.disposable_run == '' && inputs.disposable_channel == '' && vars.CLOUDFLARE_R2_BUCKET != '' }}
-        shell: bash
-        env:
-          CLOUDFLARE_R2_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
-          CLOUDFLARE_R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
-          CLOUDFLARE_R2_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
-          CLOUDFLARE_R2_BUCKET: ${{ vars.CLOUDFLARE_R2_BUCKET }}
-        run: |
-          # A release can build a commit cut before this helper existed.
-          if [ ! -f scripts/releases/signature_cache.py ]; then
-            echo "::notice::the admitted commit predates the R2 signature cache; skipping"
-            exit 0
-          fi
-          python -m scripts.releases.signature_cache save \
-            --target "${{ matrix.target.label }}" \
-            --dir "$GITHUB_WORKSPACE/.cache/electron-builder-payload-signatures" \
-            --best-effort
+          key: ${{ steps.payload-signatures.outputs.cache-primary-key }}
 
       - name: Audit bundle architecture
         # A wedged runner must fail this step, not hold the release for the
@@ -851,7 +795,7 @@ jobs:
           args=(--include '*.msix')
           # Every desktop leg describes its own bytes, signed or not: the row
           # carries the package identity and is provenance-bound by its stamp.
-          if [ "$RELEASE_PHASE" = candidate ] || { [ "$NASTECH_DESKTOP_VARIANT" = bundled ] && [[ "$NASTECH_PAYLOAD_TAG" == *+canary.* ]]; }; then
+          if [ "$RELEASE_PHASE" = candidate ] || { [ "$NASTECH_DESKTOP_VARIANT" = bundled ] && [[ "$NASTECH_PAYLOAD_TAG" == canary.* ]]; }; then
             signing_args=()
             if [ "$SKIP_SIGNED" = true ]; then signing_args+=(--unsigned); fi
             python -m scripts.bundles.release_artifacts record --platform windows --arch "${TARGET##*-}" \
@@ -1118,6 +1062,29 @@ jobs:
           printf '%s\n' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/apple-api-key.p8"
           echo "APPLE_API_KEY=$RUNNER_TEMP/apple-api-key.p8" >> "$GITHUB_ENV"
 
+      - name: Verify App Store Connect credentials for notarytool
+        # Fail in seconds instead of after building and signing (~10 min) when
+        # the App Store Connect API key in release-signing is revoked,
+        # malformed, or missing a legal agreement (HTTP 401/403). Transient
+        # Apple 5xx / network blips warn and continue so Build and package
+        # keeps its retry path. Must NOT re-declare APPLE_API_KEY in step env.
+        if: inputs.skip-signed != true && (inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != '')
+        shell: bash
+        env:
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          if [ -f .build/channel-controller/scripts/ci/check_macos_notary_auth.py ]; then
+            python .build/channel-controller/scripts/ci/check_macos_notary_auth.py
+          elif [ -f scripts/ci/check_macos_notary_auth.py ]; then
+            python -m scripts.ci.check_macos_notary_auth
+          elif [ -n "$NASTECH_BUILD_COMMIT" ]; then
+            echo "::warning::scripts/ci/check_macos_notary_auth.py not present in commit $NASTECH_BUILD_COMMIT; skipping notarization credential preflight"
+          else
+            echo "::error::scripts/ci/check_macos_notary_auth.py is missing from the release checkout"
+            exit 1
+          fi
+
       - name: Select Xcode 26 for the macOS 26 layered icon
         # electron-builder compiles apps/desktop/assets/icon.icon to Assets.car
         # with actool, which only Xcode >= 26 ships; the runner image keeps an
@@ -1167,26 +1134,6 @@ jobs:
           echo 'block return out quick proto udp to any port 443' | sudo pfctl -a com.apple/nastech-no-quic -f -
           sudo pfctl -E
           sudo pfctl -a com.apple/nastech-no-quic -sr
-
-      # Holds the production R2 writer: trusted release builds only, like the save.
-      - name: Restore verified macOS payload signatures from R2
-        if: ${{ inputs.build_commit == '' && inputs.channel == '' && !startsWith(inputs.tag, 'commit.') && !startsWith(inputs.tag, 'channel.') && inputs.disposable_run == '' && inputs.disposable_channel == '' && vars.CLOUDFLARE_R2_BUCKET != '' }}
-        shell: bash
-        env:
-          CLOUDFLARE_R2_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
-          CLOUDFLARE_R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
-          CLOUDFLARE_R2_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
-          CLOUDFLARE_R2_BUCKET: ${{ vars.CLOUDFLARE_R2_BUCKET }}
-        run: |
-          # A release can build a commit cut before this helper existed.
-          if [ ! -f scripts/releases/signature_cache.py ]; then
-            echo "::notice::the admitted commit predates the R2 signature cache; skipping"
-            exit 0
-          fi
-          python -m scripts.releases.signature_cache restore \
-            --target "${{ matrix.target.label }}" \
-            --dir "$GITHUB_WORKSPACE/.cache/mac-payload-signatures" \
-            --best-effort
 
       - name: Build and package
         shell: bash
@@ -1282,25 +1229,6 @@ jobs:
           path: ${{ github.workspace }}/.cache/mac-payload-signatures
           key: mac-signatures-v1-${{ matrix.target.label }}-${{ hashFiles('.cache/mac-payload-signatures/**') }}
 
-      - name: Save verified macOS payload signatures to R2
-        if: ${{ success() && inputs.build_commit == '' && inputs.channel == '' && !startsWith(inputs.tag, 'commit.') && !startsWith(inputs.tag, 'channel.') && (inputs.upload_release == true || inputs.release-phase == 'candidate') && inputs.disposable_run == '' && inputs.disposable_channel == '' && vars.CLOUDFLARE_R2_BUCKET != '' }}
-        shell: bash
-        env:
-          CLOUDFLARE_R2_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
-          CLOUDFLARE_R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
-          CLOUDFLARE_R2_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
-          CLOUDFLARE_R2_BUCKET: ${{ vars.CLOUDFLARE_R2_BUCKET }}
-        run: |
-          # A release can build a commit cut before this helper existed.
-          if [ ! -f scripts/releases/signature_cache.py ]; then
-            echo "::notice::the admitted commit predates the R2 signature cache; skipping"
-            exit 0
-          fi
-          python -m scripts.releases.signature_cache save \
-            --target "${{ matrix.target.label }}" \
-            --dir "$GITHUB_WORKSPACE/.cache/mac-payload-signatures" \
-            --best-effort
-
       - name: Rename the feed yml per arch
         if: inputs.upload_release == true || inputs.release-phase == 'candidate'
         # electron-builder writes the channel feed yml (stable-mac.yml /
@@ -1362,7 +1290,7 @@ jobs:
           args=(--include '*.dmg' --include '*.zip' --include '*.blockmap' --include '*-mac.yml')
           # An unsigned leg has no Developer ID to read, so its row records
           # ``signed: false``; the install-stamp still binds it to this release.
-          if [ "$RELEASE_PHASE" = candidate ] || { [ "$NASTECH_DESKTOP_VARIANT" = bundled ] && [[ "$NASTECH_PAYLOAD_TAG" == *+canary.* ]]; }; then
+          if [ "$RELEASE_PHASE" = candidate ] || { [ "$NASTECH_DESKTOP_VARIANT" = bundled ] && [[ "$NASTECH_PAYLOAD_TAG" == canary.* ]]; }; then
             signing_args=()
             if [ "$SKIP_SIGNED" = true ]; then signing_args+=(--unsigned); fi
             python -m scripts.bundles.release_artifacts record --platform macos --arch "${TARGET##*-}" \
@@ -1581,73 +1509,6 @@ jobs:
       public-root: ${{ needs.validate.outputs.public-root }}
       disposable-run: ${{ needs.validate.outputs.disposable-run }}
 
-  # Diagnostic only (scripts.releases.job_groups.DIAGNOSTIC_JOBS): stays out of
-  # stable-phase-result and gates nothing. `outputs.staged == 'success'` skips
-  # cleanly when the continue-on-error build failed before staging to R2.
-  smoke-linux-x64:
-    name: Smoke Linux x64 AppImage
-    needs: [validate, build-linux-x64]
-    if: >-
-      !cancelled() && needs.validate.result == 'success' && needs.validate.outputs.sha != ''
-      && needs.validate.outputs.linux-x64 == 'true'
-      && needs.build-linux-x64.result == 'success'
-      && needs.build-linux-x64.outputs.staged == 'success'
-      && inputs.release-phase == 'candidate'
-      && inputs.build_commit == '' && inputs.channel == ''
-      && !startsWith(inputs.tag, 'commit.') && !startsWith(inputs.tag, 'channel.')
-      && inputs.skip-tests != true
-    permissions:
-      contents: read
-    uses: ./.github/workflows/desktop-bundle-smoke.yml
-    with:
-      platform: linux
-      arch: x64
-      format: appimage
-      sha: ${{ needs.validate.outputs.sha }}
-      tag: ${{ inputs.tag }}
-      archive-tag: ${{ needs.validate.outputs.archive-tag }}
-      commit-build: false
-      legacy-commit-build: false
-      channel-build: ''
-      channel-request-sha256: ''
-      controller-sha: ${{ github.sha }}
-      public-base: ${{ needs.validate.outputs.public-base }}
-      public-root: ${{ needs.validate.outputs.public-root }}
-      disposable-run: ${{ needs.validate.outputs.disposable-run }}
-      diagnostic: true
-
-  smoke-linux-arm64:
-    name: Smoke Linux arm64 AppImage
-    needs: [validate, build-linux-arm64]
-    if: >-
-      !cancelled() && needs.validate.result == 'success' && needs.validate.outputs.sha != ''
-      && needs.validate.outputs.linux-arm64 == 'true'
-      && needs.build-linux-arm64.result == 'success'
-      && needs.build-linux-arm64.outputs.staged == 'success'
-      && inputs.release-phase == 'candidate'
-      && inputs.build_commit == '' && inputs.channel == ''
-      && !startsWith(inputs.tag, 'commit.') && !startsWith(inputs.tag, 'channel.')
-      && inputs.skip-tests != true
-    permissions:
-      contents: read
-    uses: ./.github/workflows/desktop-bundle-smoke.yml
-    with:
-      platform: linux
-      arch: arm64
-      format: appimage
-      sha: ${{ needs.validate.outputs.sha }}
-      tag: ${{ inputs.tag }}
-      archive-tag: ${{ needs.validate.outputs.archive-tag }}
-      commit-build: false
-      legacy-commit-build: false
-      channel-build: ''
-      channel-request-sha256: ''
-      controller-sha: ${{ github.sha }}
-      public-base: ${{ needs.validate.outputs.public-base }}
-      public-root: ${{ needs.validate.outputs.public-root }}
-      disposable-run: ${{ needs.validate.outputs.disposable-run }}
-      diagnostic: true
-
   # Assembly never writes a feed, including for canaries.
   # A build leg selected in this same call must succeed. One that is not
   # selected (stable's `jobs: win32-bundle` call runs after the per-arch
@@ -1745,10 +1606,7 @@ jobs:
           # No Electron/native postinstalls: only the builder's SDK downloader.
           command: pnpm install --frozen-lockfile --filter "{./apps/desktop}..." --ignore-scripts
 
-      # 1.1-2.5 min since the ranged parallel fetch (6ff9f2707a); a slow runner crawling through
-      # the 8.9 GB used to hold the job to its 45-minute timeout before anyone could rerun it.
       - name: Retrieve Windows packages from R2
-        timeout-minutes: 15
         shell: bash
         env:
           RELEASE_COMMIT: ${{ needs.validate.outputs.sha }}
@@ -1831,17 +1689,8 @@ jobs:
               --commit "$RELEASE_COMMIT" \
               --name windows-universal --root apps/desktop/release --include '*.msixbundle'
           else
-            # The candidate manifest downloads metadata only, never these multi-GB bundles, so the
-            # per-arch bundles' uap13:AutoUpdate facts ride the handoff, bound to their digests.
-            # A commit claim feeds no channel, and a claimed payload older than the recorder has
-            # none to run (this checkout is the payload): both stage no verdict.
-            if [ -z "$NASTECH_BUILD_COMMIT" ] && [ -f scripts/bundles/msix_autoupdate.py ]; then
-              python -m scripts.bundles.msix_autoupdate record --release-dir apps/desktop/release
-            fi
-            includes=(--include '*.msixbundle')
-            if [ -f apps/desktop/release/windows-autoupdate.json ]; then includes+=(--include windows-autoupdate.json); fi
             python -m scripts.releases.handoff stage --tag "${NASTECH_ARCHIVE_TAG:-$NASTECH_PAYLOAD_TAG}" --commit "$RELEASE_COMMIT" \
-              --name windows-universal --root apps/desktop/release "${includes[@]}"
+              --name windows-universal --root apps/desktop/release --include '*.msixbundle'
           fi
 
       - name: Stage the stable win32-bundle receipt
@@ -2794,7 +2643,7 @@ jobs:
       always()
       && inputs.build_commit == '' && inputs.channel == ''
       && inputs.upload_release == true
-      && contains(inputs.tag, '+canary.')
+      && startsWith(inputs.tag, 'canary.')
       && needs.validate.outputs.darwin-arm64 == 'true'
       && needs.validate.outputs.win32-arm64 == 'true' && needs.validate.outputs.win32-x64 == 'true'
       && needs.validate.outputs.win32-bundle == 'true'

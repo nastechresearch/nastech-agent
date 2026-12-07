@@ -215,7 +215,7 @@ export const [densityCommand, detailsCommand, focusCommand, batteryCommand, indi
         return ctx.transcript.sys(t('slashCmd.session.indicator.usage', INDICATOR_STYLES.join('|')))
       }
 
-      ctx.gateway.rpc<ConfigSetResponse>('config.set', { key: 'indicator', value }).then(
+      void ctx.gateway.rpc<ConfigSetResponse>('config.set', { key: 'indicator', value }).then(
         ctx.guarded<ConfigSetResponse>(r => {
           if (!r.value) {
             return

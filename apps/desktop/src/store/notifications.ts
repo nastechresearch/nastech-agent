@@ -1,6 +1,8 @@
 import { atom } from 'nanostores'
 
 import { translateNow } from '@/i18n'
+import { CloudSignInRequiredError } from '@/lib/browser-transport'
+import { cloudSignInNoticeId } from '@/lib/cloud-signin-refusal'
 import { errorPageText } from '@/lib/error-page-text'
 import { gatewayRefusalDetail, isOutOfSyncRpcParams } from '@/lib/gateway-rpc'
 import { servedByNastechCloud } from '@/lib/nastech-cloud-host'
@@ -428,6 +430,11 @@ export function notifyError(
   fallback: string,
   options: { action?: NotificationAction; id?: string } = {}
 ): string {
+  // A refused Nastech login already stands as its sign-in prompt: a second toast would only repeat it.
+  if (error instanceof CloudSignInRequiredError && error.announced) {
+    return cloudSignInNoticeId(error.connectionId)
+  }
+
   const readable = readableError(error, fallback)
   logErrorToDesktopLog(error, fallback)
 

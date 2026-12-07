@@ -161,10 +161,13 @@ function discoverUnits() {
 function runUnit(unit) {
   return new Promise((resolve) => {
     const started = Date.now()
+    const env = { ...process.env }
+    delete env.JS_CHECK_SKIP
     const child = spawn(PNPM, ['--dir', unit.pkg, 'run', unit.script, ...unit.args], {
       // Buffer, and do not inherit. Children that share one stdout
       // interleave their lines, and a failure is then hard to read.
       stdio: ['ignore', 'pipe', 'pipe'],
+      env,
       shell: process.platform === 'win32',
     })
     /** @type {Buffer[]} */

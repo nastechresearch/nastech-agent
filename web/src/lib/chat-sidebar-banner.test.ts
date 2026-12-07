@@ -25,7 +25,8 @@ describe('sidecarErrorMessage', () => {
       'WebSocket connection failed',
       'WebSocket closed',
       'gateway not connected',
-      'Session token not available — page must be served by the Nastech dashboard server'
+      'Session token not available — page must be served by the Nastech dashboard server',
+      'WebSocket stalled: liveness probe failed (request timed out after 5s: gateway.ping)'
     ]) {
       expect(sidecarErrorMessage(raw)).toBe(SIDECAR_DISCONNECTED_MESSAGE)
     }

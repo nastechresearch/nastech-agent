@@ -465,10 +465,6 @@ jobs:
             transitions-win32, windows-packaged, macos-packaged-arm64,
             bootstrap-version]
     runs-on: ubuntu-latest
-    # actions: read lists the run's jobs when a waiver is recorded (scripts/releases/waiver.py).
-    permissions:
-      contents: read
-      actions: read
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
@@ -476,9 +472,7 @@ jobs:
       - uses: ./.github/actions/setup-pm
         with:
           cache-python: false
-      # A stable claim's gate also reads the waivers recorded on the claim for this run
-      # (`release.py waive`, scripts/releases/waiver.py): a waived red test job reads as passed.
-      - run: python -m scripts.ci.python_packages ruamel.yaml==0.18.17 -- -m scripts.releases.stable gate admit ci docker nix pm-bundle termux-checks windows-live install-e2e candidates-darwin-arm64 candidates-win32-arm64 candidates-win32-x64 candidates-win32-bundle candidates-termux candidate-manifest transitions-darwin-arm64 transitions-win32 windows-packaged macos-packaged-arm64 bootstrap-version
+      - run: python -m scripts.releases.stable gate admit ci docker nix pm-bundle termux-checks windows-live install-e2e candidates-darwin-arm64 candidates-win32-arm64 candidates-win32-x64 candidates-win32-bundle candidates-termux candidate-manifest transitions-darwin-arm64 transitions-win32 windows-packaged macos-packaged-arm64 bootstrap-version
         env:
           RELEASE_NEEDS: ${{ toJSON(needs) }}
           LANES: ${{ needs.admit.outputs.lanes }}

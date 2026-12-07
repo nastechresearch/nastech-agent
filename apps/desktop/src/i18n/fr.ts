@@ -5,6 +5,7 @@ import { defineLocale, type TranslationOverrides } from './define-locale'
 import { frApproval } from './fr_approval'
 import { frBoot } from './fr_boot'
 import { frClarify } from './fr_clarify'
+import { frCloudSignIn } from './fr_cloud_sign_in'
 import { frConnectorAccounts } from './fr_connector_accounts'
 import { frConnectorCard } from './fr_connector_card'
 import { frCronControl } from './fr_cron_control'
@@ -35,6 +36,35 @@ import { portalComposerCopy } from './portal-composer-copy'
 import { simplifiedAgentsCopy } from './simplified-agents'
 
 export const frOverrides = {
+  catalog: {
+    searchCategories: 'Rechercher des catégories',
+    noCategoryMatches: (query: string) => `Aucune catégorie ne correspond à « ${query} ».`,
+    clearSearch: 'Effacer la recherche',
+    showAllCategories: (count: number) => `Afficher les ${count}`
+  },
+  githubPrLink: {
+    stateMerged: 'Fusionnée',
+    stateOpen: 'Ouverte',
+    stateDraft: 'Brouillon',
+    stateClosed: 'Fermée',
+    branch: 'Branche',
+    privateRepo: 'Dépôt privé'
+  },
+  linearIssueLink: {
+    stateTriage: 'Triage',
+    stateBacklog: 'Backlog',
+    stateUnstarted: 'À faire',
+    stateStarted: 'En cours',
+    stateCompleted: 'Terminé',
+    stateCanceled: 'Annulé',
+    priorityUrgent: 'Urgente',
+    priorityHigh: 'Haute',
+    priorityMedium: 'Moyenne',
+    priorityLow: 'Basse',
+    priority: 'Priorité',
+    assignee: 'Responsable',
+    labels: 'Étiquettes'
+  },
   simplifiedAgents: simplifiedAgentsCopy['fr'],
   gatewayGroupOpen: {
     opening: 'Ouverture de la discussion de groupe…',
@@ -1705,7 +1735,7 @@ export const frOverrides = {
       kindSsh: 'SSH',
       kindLocalDesc: "L'environnement Nastech géré par cette application.",
       kindRemoteDesc: 'Une gateway Nastech accessible en HTTP(S), par le LAN, Tailscale ou Internet.',
-      kindCloudDesc: 'Une instance hébergée découverte via votre compte Nastech Cloud.',
+      kindCloudDesc: 'Une machine Nastech Cloud, enregistrée automatiquement une fois connecté.',
       kindSshDesc: 'Une installation Nastech accessible en SSH.',
       labelTitle: 'Nom',
       labelDesc:
@@ -1727,7 +1757,7 @@ export const frOverrides = {
       localAddHint:
         "La connexion locale est indisponible : la connexion gérée existe déjà (il ne peut y en avoir qu'une).",
       cloudAddHint:
-        "Astuce : connectez-vous à Nastech Cloud ci-dessus pour découvrir automatiquement vos agents — utilisez ce formulaire uniquement pour enregistrer manuellement l'URL d'une instance connue.",
+        "Astuce : connectez-vous à Nastech Cloud ci-dessus pour ajouter automatiquement vos machines — utilisez ce formulaire uniquement pour enregistrer manuellement l'URL d'une machine connue.",
       save: 'Enregistrer la connexion',
       saving: 'Enregistrement…',
       cancel: 'Annuler',
@@ -1772,41 +1802,9 @@ export const frOverrides = {
       cloudTitle: 'Nastech Cloud',
       cloudDesc:
         "Connectez-vous une fois à Nastech Cloud et choisissez parmi les agents de votre compte — pas d'URL à coller.",
-      cloudSignInTitle: 'Nastech Cloud',
-      cloudSignIn: 'Se connecter à Nastech Cloud',
-      cloudSignedIn: 'Connecté à Nastech Cloud',
-      cloudNeedsSignIn: 'Connectez-vous à Nastech Cloud pour découvrir les agents de votre compte.',
-      cloudSignedInDesc:
-        'Vous êtes connecté. Choisissez un agent ci-dessous ; la session se rafraîchit automatiquement.',
-      cloudAgentsTitle: 'Vos agents',
-      cloudOrgPickerTitle: 'Choisir une organisation',
-      cloudOrgSelect: 'Sélectionner',
-      cloudOrgChange: "Changer d'organisation",
-      cloudOrgRole: role => `Rôle : ${role}`,
-      cloudLoadingAgents: 'Chargement de vos agents…',
-      cloudNoAgents: {
-        before: 'Aucun agent trouvé sur ce compte… Créez-en un dans le ',
-        linkText: 'portail Nastech',
-        after: ', puis actualisez.'
-      },
-      cloudRefresh: 'Actualiser',
-      cloudConnect: 'Connecter',
-      cloudSavedTitle: 'Gateways Cloud enregistrés',
-      cloudSavedDesc:
-        'Utilisez un gateway enregistré sans modifier celui par défaut. Connectez-vous ci-dessous pour ajouter des instances. Gérez leurs noms et leur connexion dans la liste des connexions enregistrées.',
-      cloudUseSaved: 'Utiliser le gateway',
-      cloudActive: 'Actif dans cette fenêtre',
-      cloudConnecting: 'Connexion…',
-      cloudDiscoverFailed: 'Impossible de charger vos agents Nastech Cloud',
+      ...frCloudSignIn,
       cloudConnectFailed: 'Impossible de se connecter à cet agent',
       cloudSignInFailed: 'Échec de la connexion à Nastech Cloud',
-      cloudSignedOutTitle: 'Déconnecté de Nastech Cloud',
-      cloudSignedOutMessage: 'Session Nastech Cloud effacée.',
-      cloudConnectedTitle: 'Connecté',
-      cloudConnectedPill: 'Connecté',
-      cloudConnectedTo: name => `Connecté à ${name}.`,
-      cloudAgentProvisioning: 'Provisionnement…',
-      cloudStatusLabel: status => `État : ${status}`,
       remoteUrlTitle: 'URL distante',
       remoteUrlDesc:
         'URL de base du backend de tableau de bord distant. Les préfixes de chemin sont pris en charge, par exemple /nastech.',
@@ -3852,6 +3850,7 @@ export const frOverrides = {
       copyId: "Copier l'ID",
       export: 'Exporter',
       branchFrom: 'Branche',
+      branchTag: branch => `branche ${branch}`,
       rename: 'Renommer',
       archive: 'Archiver',
       unarchive: 'Restaurer',
@@ -3860,6 +3859,8 @@ export const frOverrides = {
       hideTabBar: "Masquer la barre d'onglets",
       openInNewTab: 'Ouvrir dans un nouvel onglet',
       openInSplit: 'Ouvrir en split',
+      alreadyOpen: 'Déjà ouvert',
+      openInNewTabAlreadyOpen: 'Ouvrir dans un nouvel onglet, indisponible, déjà ouvert',
       copyIdFailed: "Impossible de copier l'ID de session",
       sessionActions: 'Actions de session',
       sessionRunning: 'Session en cours',

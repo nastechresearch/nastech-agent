@@ -31,6 +31,7 @@ def test_bootstrap_environment_isolates_owned_paths_without_mutating_caller(tmp_
         "NASTECH_NODE": str(original_home / "node"),
         "NASTECH_PROFILE": "live", "NASTECH_REAL_HOME": str(original_home),
         "NASTECH_BUNDLED_SKILLS": str(original_home / "skills"),
+        "NASTECH_OPTIONAL_MCPS": str(original_home / "mcps"),
         "VIRTUAL_ENV": str(original_home / "venv"),
         "PYTHONHOME": str(original_home / "python-home"),
         "PYTHONPATH": str(original_home / "site"),
@@ -66,7 +67,7 @@ def test_bootstrap_environment_isolates_owned_paths_without_mutating_caller(tmp_
     assert environment["NASTECH_PYTHON_SRC_ROOT"] == str(source)
     for key in ("NASTECH_INSTALL_ROOT", "NASTECH_PAYLOAD_ROOT", "NASTECH_PAYLOAD_TAG",
                 "NASTECH_BUILD_COMMIT", "NASTECH_SITE", "NASTECH_PROFILE", "NASTECH_REAL_HOME",
-                "NASTECH_PYTHON", "NASTECH_NODE", "NASTECH_BUNDLED_SKILLS",
+                "NASTECH_PYTHON", "NASTECH_NODE", "NASTECH_BUNDLED_SKILLS", "NASTECH_OPTIONAL_MCPS",
                 "VIRTUAL_ENV", "PYTHONHOME", "PYTHONPATH"):
         assert key not in environment
     assert environment["SIGNING_TOKEN"] == inherited["SIGNING_TOKEN"]

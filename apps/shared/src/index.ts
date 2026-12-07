@@ -68,6 +68,16 @@ export { compactNumber } from './format'
 export { type FuzzyMatch, fuzzyRank, fuzzyScore, fuzzyScoreMulti, type RankedItem } from './fuzzy'
 export * from './gateway-events'
 export {
+  decideLivenessForceClose,
+  LIVENESS_PROBE_FAILURE_STREAK,
+  LIVENESS_PROBE_TIMEOUT_MS,
+  LIVENESS_REPROBE_DELAY_MS,
+  type LivenessForceCloseDecision,
+  type LivenessForceCloseInput,
+  type LivenessForceCloseReason,
+  probeGatewayLiveness
+} from './gateway-liveness-policy'
+export {
   applyDocumentLocale,
   type EndonymLocale,
   isRecord,
@@ -106,7 +116,7 @@ export {
   type WebSocketLike
 } from './json-rpc-gateway'
 export { modelSearchText } from './model-search-text'
-export { NASTECH_CLOUD_MANAGED, isNastechCloudUrl } from './nastech-cloud'
+export { isNastechCloudUrl, NASTECH_CLOUD_MANAGED } from './nastech-cloud'
 export {
   formatUsageMultiplier,
   gaugeScope,
@@ -224,8 +234,8 @@ export {
   GatewayReauthRequiredError,
   type GatewayWsConnection,
   type GatewayWsUrlResult,
-  type NastechWebSocketUrlOptions,
   isGatewayReauthRequired,
+  type NastechWebSocketUrlOptions,
   normalizeBasePath,
   resolveGatewayWsUrl,
   type ResolveGatewayWsUrlDeps,

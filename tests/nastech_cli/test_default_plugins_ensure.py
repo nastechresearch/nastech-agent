@@ -508,7 +508,7 @@ def test_ensure_offline_fails_open_without_attempting_installs(tmp_path, monkeyp
 
     live[0] = {"entries": [_entry_dict("nastech-security"), _entry_dict("langfuse")]}  # back online
     assert default_plugins.main(["ensure", "--json"]) == 0
-    assert sorted(name for _, name in calls) == ["nastech-security", "langfuse"]
+    assert sorted(name for _, name in calls) == ["langfuse", "nastech-security"]
 
 
 def test_ensure_offline_with_expired_stale_cache_fails_open_without_installing(tmp_path, monkeypatch, capsys):

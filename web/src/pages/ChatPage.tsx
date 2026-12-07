@@ -1588,6 +1588,9 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
         reconnectTimerRef.current = null;
       }
     };
+    // terminalTheme is intentionally excluded: the live term is created once
+    // here and its theme is kept in sync by the dedicated effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     hasActivated, channel, clearReconnectTimer, learnHandoff,
     resumeParam, scopedProfile, reconnectNonce,

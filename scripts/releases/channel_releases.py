@@ -381,8 +381,7 @@ def verify_canary_outputs(request: dict, manifest: dict, reader) -> None:
         if not uri.startswith(base + "/releases/win32/canary/"):
             raise ChannelError("Canary Windows feed archive mismatch")
         r2.download_public_object(base, uri.removeprefix(base + "/"), root / "promoted.msixbundle",
-                                  expected_size=native["artifact"]["size"], expected_sha256=native["artifact"]["sha256"],
-                                  ranged=True)
+                                  expected_size=native["artifact"]["size"], expected_sha256=native["artifact"]["sha256"])
 
 
 

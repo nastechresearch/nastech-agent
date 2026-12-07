@@ -50,7 +50,7 @@ export function useLearnHandoff(isActive: boolean, scopeKey: string): LearnHando
       replace: true,
       state: stripLearnSeedFromState(location.state),
     });
-    getController().enqueue(seed);
+    void getController().enqueue(seed);
   }, [isActive, location.pathname, location.search, location.state, navigate]);
 
   useEffect(() => () => controllerRef.current?.reset(), []);

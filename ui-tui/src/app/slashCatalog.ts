@@ -1,5 +1,5 @@
-import type { CommandsCatalogResponse } from '@nastech/shared/gateway-types'
 import { useStore } from '@nanostores/react'
+import type { CommandsCatalogResponse } from '@nastech/shared/gateway-types'
 import { atom } from 'nanostores'
 import { useEffect } from 'react'
 

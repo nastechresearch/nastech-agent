@@ -121,6 +121,8 @@ DEFAULT_NASTECH_CLIENT_ID = "nastech-cli"
 WELCOME_CLAIM_FLAG = "welcome_claim"
 NASTECH_INFERENCE_INVOKE_SCOPE = "inference:invoke"
 NASTECH_BILLING_MANAGE_SCOPE = "billing:manage"
+# Lets a ``nastech-cli`` login open, create and start Nastech Cloud machines (``nastech_cli/cloud_agents``).
+NASTECH_CLOUD_AGENTS_MANAGE_SCOPE = "cloud_agents:manage"
 DEFAULT_NASTECH_SCOPE = NASTECH_INFERENCE_INVOKE_SCOPE
 NASTECH_DEVICE_CODE_SOURCE = "device_code"
 NASTECH_AUTH_PATH_INVOKE_JWT = "invoke_jwt"

@@ -92,7 +92,6 @@ class TestPreUpdateBackupIntegrityGuard:
     @pytest.fixture()
     def nastech_home(self, tmp_path, monkeypatch):
         from pathlib import Path
-        import sys
 
         root = tmp_path / ".nastech"
         root.mkdir()
@@ -104,9 +103,6 @@ class TestPreUpdateBackupIntegrityGuard:
         conn.close()
         monkeypatch.setenv("NASTECH_HOME", str(root))
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
-        for mod in list(sys.modules.keys()):
-            if mod.startswith("nastech_cli.config") or mod == "nastech_constants":
-                del sys.modules[mod]
         return root
 
     def test_healthy_db_stays_quiet(self, nastech_home, capsys):

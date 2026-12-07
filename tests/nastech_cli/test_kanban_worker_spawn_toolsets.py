@@ -77,7 +77,7 @@ agent:
     assert pid == 4242
     assert captured["env"]["NASTECH_HOME"] == str(profile)
     assert captured["env"]["NASTECH_KANBAN_TASK"] == "t_spawn_tools"
-    assert captured["cmd"][-2:] == ["-m", "nastech_cli.kanban_worker_client"]
+    assert captured["cmd"][-3:] == ["-P", "-m", "nastech_cli.kanban_worker_client"]
     assert captured["env"]["NASTECH_KANBAN_RUN_ID"] == "7"
     assert captured["env"]["NASTECH_KANBAN_CLAIM_LOCK"] == "lock"
 
@@ -110,7 +110,7 @@ def test_default_spawn_does_not_pass_mutable_launch_overrides(monkeypatch, tmp_p
     kbd._default_spawn(task, str(workspace))
 
     # Mutable model strings are not launch authority; the owner reads the claimed card.
-    assert captured["cmd"][-2:] == ["-m", "nastech_cli.kanban_worker_client"]
+    assert captured["cmd"][-3:] == ["-P", "-m", "nastech_cli.kanban_worker_client"]
     assert task.model_override not in captured["cmd"]
 
 @pytest.mark.parametrize("multiplex", [True, False])

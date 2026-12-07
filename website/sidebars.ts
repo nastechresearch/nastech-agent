@@ -5,7 +5,7 @@ const sidebars: SidebarsConfig = {
     'user-stories',
     // The Marketplace lives in the navbar. On mobile Docusaurus opens the drawer on the doc sidebar,
     // with the navbar a "Back to main menu" tap away, so without this link it is undiscoverable on a phone.
-    {type: 'link', label: 'Browse the Marketplace', href: 'https://nastechresearch.github.io/nastech-agent/marketplace'},
+    {type: 'link', label: 'Browse the Marketplace', href: 'https://hermesagent.com/marketplace'},
     {
       type: 'category',
       label: 'Getting Started',
@@ -892,7 +892,7 @@ const sidebars: SidebarsConfig = {
     {
       type: 'link',
       label: 'Compare Nastech Agent',
-      href: 'https://nastechresearch.github.io/nastech-agent/compare',
+      href: 'https://hermesagent.com/compare',
     },
   ],
 };

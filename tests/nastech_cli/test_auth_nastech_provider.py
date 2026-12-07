@@ -358,7 +358,7 @@ def test_nastech_inference_auth_logs_do_not_include_secret_values(
     )
     monkeypatch.setenv("NASTECH_HOME", str(nastech_home))
 
-    def _fake_refresh_access_token(*, client, portal_base_url, client_id, refresh_token):
+    def _fake_refresh_access_token(*, client, portal_base_url, client_id, refresh_token, scope=None):
         del client, portal_base_url, client_id, refresh_token
         return {
             "access_token": refreshed_token,
@@ -1095,7 +1095,7 @@ class TestStalePortalBaseUrlMigration:
         refresh_calls = []
 
         def _fake_refresh_access_token(
-            *, client, portal_base_url, client_id, refresh_token,
+            *, client, portal_base_url, client_id, refresh_token, scope=None,
         ):
             del client, client_id, refresh_token
             refresh_calls.append(portal_base_url)

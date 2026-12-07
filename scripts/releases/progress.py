@@ -24,10 +24,6 @@ def notice(message: str, *, title: str | None = None) -> None:
     log(f"::notice{f' title={title}' if title else ''}::{message}")
 
 
-def warning(message: str, *, title: str | None = None) -> None:
-    log(f"::warning{f' title={title}' if title else ''}::{message}")
-
-
 def error(message: str, *, title: str | None = None) -> None:
     log(f"::error{f' title={title}' if title else ''}::{message}")
 

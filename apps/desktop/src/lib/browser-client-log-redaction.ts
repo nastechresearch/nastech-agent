@@ -16,7 +16,7 @@ const SENSITIVE_URL_PARAM_NAMES = new Set([
   'authtoken',
   'clientsecret',
   'code',
-  'hermessession',
+  'nastechsession',
   'idtoken',
   'jwt',
   'key',
@@ -82,8 +82,8 @@ const SENSITIVE_OBJECT_KEY_NAMES = new Set([
   'authtoken',
   'clientsecret',
   'cookie',
-  'hermesdashboardsessiontoken',
-  'hermessession',
+  'nastechdashboardsessiontoken',
+  'nastechsession',
   'idtoken',
   'passphrase',
   'passwd',
@@ -102,7 +102,7 @@ const SENSITIVE_OBJECT_KEY_NAMES = new Set([
   'xapikey',
   'xauthtoken',
   'xgoogapikey',
-  'xhermessessiontoken'
+  'xnastechsessiontoken'
 ])
 
 const URL_USERINFO_RE = /((?:https?|wss?|ftp):\/\/[^/\s:@"'<>]+:)([^/\s@"'<>]+)(@)/gi

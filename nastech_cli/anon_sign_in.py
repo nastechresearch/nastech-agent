@@ -297,7 +297,7 @@ def run_sign_in(
     from nastech_cli.auth import PROVIDER_REGISTRY, _resolve_verify
     from nastech_cli.auth_device_flow import DeviceFlowCancelled, _request_device_code
     from nastech_cli.auth_error_copy import is_device_code_expired
-    from nastech_cli.auth_nastech import _nastech_http_client, _nastech_portal_base_url
+    from nastech_cli.auth_nastech import _nastech_http_client, _nastech_portal_base_url, nastech_install_scope
     from nastech_cli.guest_handoff import drain
 
     is_cancelled = cancelled or (lambda: False)
@@ -320,7 +320,7 @@ def run_sign_in(
 
     try:
         pconfig = PROVIDER_REGISTRY["nastech"]
-        client_id, scope_str = pconfig.client_id, pconfig.scope
+        client_id, scope_str = pconfig.client_id, nastech_install_scope(pconfig.scope)
         # A malformed CA bundle raises here, before the wire: inside the try, so it lands on Failed.
         verify = _resolve_verify(insecure=None, ca_bundle=None, auth_state=None)
         open_client = client_factory or _nastech_http_client

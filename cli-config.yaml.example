@@ -2266,11 +2266,16 @@ display:
 #     shared-metrics directory resets it.
 # See docs/observability/relay-shared-metrics.md (Appendix A) for the full
 # consent, identity, retention, and deletion decisions.
-telemetry:
-  shared_metrics:
-    enabled: false
-    send: false
-    # endpoint: https://telemetry.nastechresearch.github.io/v1/telemetry
+#
+# Left commented on purpose: this file becomes a new install's config.yaml, and
+# any value written here reads as an answer to the "Help improve Nastech?"
+# question. Nastech writes your answer here when you give it (change it any time
+# with `nastech setup telemetry`).
+# telemetry:
+#   shared_metrics:
+#     enabled: false
+#     send: false
+#     # endpoint: https://telemetry.nastechresearch.github.io/v1/telemetry
 
 
 # =============================================================================

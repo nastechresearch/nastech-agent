@@ -23,7 +23,7 @@ from nastech_cli.auth_constants import (
     _decode_jwt_claims, AUTH_LOCK_TIMEOUT_SECONDS, AuthError, DEFAULT_NASTECH_CLIENT_ID,
     DEFAULT_NASTECH_INFERENCE_URL, DEFAULT_NASTECH_PORTAL_URL, DEFAULT_NASTECH_SCOPE, DEFAULT_NASTECH_WELCOME_URL,
     DEVICE_AUTH_POLL_INTERVAL_CAP_SECONDS, MODEL_RATE_LIMITED_CODE, NASTECH_AUTH_PATH_INVOKE_JWT,
-    NASTECH_BILLING_MANAGE_SCOPE, NASTECH_DEVICE_CODE_SOURCE, NASTECH_INFERENCE_INVOKE_SCOPE,
+    NASTECH_BILLING_MANAGE_SCOPE, NASTECH_CLOUD_AGENTS_MANAGE_SCOPE, NASTECH_DEVICE_CODE_SOURCE, NASTECH_INFERENCE_INVOKE_SCOPE,
     NASTECH_INVOKE_JWT_MIN_TTL_SECONDS, WELCOME_CLAIM_FLAG, _nastech_err, httpx)
 from nastech_cli.guest_handoff import drain, note_replacement, result_lines
 from nastech_cli.auth_store_read import read_store_text
@@ -311,6 +311,33 @@ def _scope_values(raw_scope: Any) -> set[str]:
     elif isinstance(raw_scope, (list, tuple, set, frozenset)):
         scopes.update(*(_scope_values(item) for item in raw_scope if isinstance(item, str)))
     return scopes
+
+
+def nastech_install_scope(base: Any = None) -> str:
+    """The scope the install's own Nastech login asks for: *base* (default ``inference:invoke``) plus
+    ``cloud_agents:manage``, except on a Nastech Cloud machine (``hosting.on_nastech_cloud_machine``),
+    which never asks for it so it does not hold its teammates' machines by default."""
+    from nastech_cli.hosting import on_nastech_cloud_machine
+
+    parts = base.split() if isinstance(base, str) and base.strip() else DEFAULT_NASTECH_SCOPE.split()
+    parts = [p for p in parts if p != NASTECH_CLOUD_AGENTS_MANAGE_SCOPE]
+    if not on_nastech_cloud_machine():
+        parts.append(NASTECH_CLOUD_AGENTS_MANAGE_SCOPE)
+    return " ".join(dict.fromkeys(parts))
+
+
+def nastech_refresh_scope(granted: Any) -> Optional[str]:
+    """The ``scope`` an install-login refresh asks for, or None to refresh as before (no scope): a
+    login already granted the Cloud scope keeps it on every refresh, and a Cloud machine never asks.
+    Asking is harmless where the Portal grants the scope only at a consented sign-in: it answers with
+    the stored scope, which is what gets saved, and the next refresh asks again (one request per
+    refresh, never an error or a re-login). Such a login shows ``cloud_scope_required`` on the
+    Machines page (``cloud_agents.machines``) until it signs in again."""
+    from nastech_cli.hosting import on_nastech_cloud_machine
+
+    if on_nastech_cloud_machine() or NASTECH_CLOUD_AGENTS_MANAGE_SCOPE in _scope_values(granted):
+        return None
+    return nastech_install_scope(granted)
 
 
 def _nastech_jwt_deadline(claims: dict[str, Any], obtained_at: Any = None) -> Optional[float]:
@@ -814,11 +841,17 @@ def _try_import_shared_nastech_state(*, timeout_seconds: float = 15.0) -> Option
 
 def _refresh_access_token(
     *, client: httpx.Client, portal_base_url: str, client_id: str, refresh_token: str,
+    scope: Optional[str] = None,
 ) -> dict[str, Any]:
     response = client.post(
         f"{portal_base_url}/api/oauth/token",
         headers={"x-nastech-refresh-token": refresh_token},
-        data={"grant_type": "refresh_token", "client_id": client_id})
+        data={"grant_type": "refresh_token", "client_id": client_id, **({"scope": scope} if scope else {})})
+    if scope and response.status_code == 400 and _oauth_error_code(response) == "invalid_scope":
+        # A Portal that will not widen a refresh (RFC 6749 §6) refuses the scope without redeeming
+        # the token: refresh as before; the login keeps the scope it has.
+        return _refresh_access_token(
+            client=client, portal_base_url=portal_base_url, client_id=client_id, refresh_token=refresh_token)
     if response.status_code == 200:
         payload = response.json()
         if "access_token" not in payload:
@@ -881,6 +914,14 @@ def _refresh_access_token(
     raise _nastech_err(description, code, relogin=relogin)
 
 
+def _oauth_error_code(response: httpx.Response) -> Optional[str]:
+    try:
+        body = response.json()
+    except ValueError:
+        return None
+    return body.get("error") if isinstance(body, dict) and isinstance(body.get("error"), str) else None
+
+
 def _refresh_nastech_or_quarantine(
     *, client: httpx.Client, auth_store: dict[str, Any], state: dict[str, Any],
     portal_base_url: str, client_id: str, refresh_token: str, reason: str,
@@ -890,7 +931,7 @@ def _refresh_nastech_or_quarantine(
     try:
         return _refresh_access_token(
             client=client, portal_base_url=portal_base_url, client_id=client_id,
-            refresh_token=refresh_token)
+            refresh_token=refresh_token, scope=nastech_refresh_scope(state.get("scope")))
     except AuthError as exc:
         if _is_terminal_nastech_refresh_error(exc):
             _quarantine_nastech_oauth_state(state, exc, reason=reason)
@@ -1073,7 +1114,8 @@ def refresh_nastech_oauth_from_state(
                     relogin=True)
             refreshed = _refresh_access_token(
                 client=client, portal_base_url=state["portal_base_url"],
-                client_id=state["client_id"], refresh_token=refresh_token_value)
+                client_id=state["client_id"], refresh_token=refresh_token_value,
+                scope=nastech_refresh_scope(state.get("scope")))
             _apply_nastech_refreshed_tokens(
                 state, refreshed, refresh_token_value,
                 inference_base_url=_healed_nastech_inference_url(refreshed))
@@ -1630,7 +1672,7 @@ def _nastech_device_code_login(
         inference_base_url or os.getenv("NASTECH_INFERENCE_BASE_URL")
         or pconfig.inference_base_url).rstrip("/")
     client_id = client_id or pconfig.client_id
-    scope = scope or pconfig.scope
+    scope = scope or nastech_install_scope(pconfig.scope)
     verify: bool | str = False if insecure else (ca_bundle if ca_bundle else True)
     if _is_remote_session():
         open_browser = False
@@ -1728,7 +1770,7 @@ def step_up_nastech_billing_scope(
     auth_state = _nastech_device_code_login(
         portal_base_url=prior.get("portal_base_url") or None,
         inference_base_url=prior.get("inference_base_url") or None,
-        client_id=prior.get("client_id") or pconfig.client_id, scope=" ".join(requested),
+        client_id=prior.get("client_id") or pconfig.client_id, scope=nastech_install_scope(" ".join(requested)),
         open_browser=open_browser, timeout_seconds=timeout_seconds, on_verification=on_verification)
     _save_active_provider_state("nastech", auth_state)
     _mirror_nastech_state_best_effort(auth_state)

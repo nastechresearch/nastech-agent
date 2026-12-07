@@ -104,7 +104,7 @@ it('a hydrated plugin card plus its replayed plugin.card event prints once', asy
     reply('runtime.describe', { session_create: { sources: ['tui'], parameters: [] } })
     await vi.advanceTimersByTimeAsync(0)
 
-    lifecycle.resumeById('s')
+    void lifecycle.resumeById('s')
     await vi.advanceTimersByTimeAsync(0)
 
     const fanout = (seq: number, payload: Record<string, unknown>) => socket.message(JSON.stringify({ jsonrpc: '2.0', method: 'event',

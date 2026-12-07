@@ -180,6 +180,49 @@ def one_worker():
             session.close()
 
 
+
+def _write_json_line(fd: int, message: dict) -> None:
+    import errno as _errno
+    import os
+    import sys
+    import time
+
+    if sys.platform == "win32":
+        try:
+            import msvcrt
+
+            msvcrt.setmode(fd, os.O_BINARY)
+        except OSError:  # health: allow S110 -- best-effort binary fd mode; write path reports real errors
+            pass
+    payload = (json.dumps(message) + "\n").encode("utf-8")
+    view = memoryview(payload)
+    retries = 0
+    while view:
+        try:
+            written = os.write(fd, view[:4096])
+        except BlockingIOError:
+            import select
+
+            try:
+                select.select([], [fd], [], 0.05)
+            except (OSError, ValueError):
+                time.sleep(0.05)
+            continue
+        except OSError as exc:
+            if exc.errno in {_errno.EINVAL, getattr(_errno, "EWOULDBLOCK", None), getattr(_errno, "EAGAIN", None)} and retries < 20:
+                retries += 1
+                time.sleep(0.05)
+                continue
+            raise RuntimeError(f"PM client wire write failed: {exc}") from exc
+        if not written:
+            if retries < 20:
+                retries += 1
+                time.sleep(0.05)
+                continue
+            raise RuntimeError("PM client wire write returned 0 bytes")
+        retries = 0
+        view = view[written:]
+
 def _exchange(process, message, *, callbacks, pause_event):
     """Send *message* to *process* and serve its callbacks until its result: ``(response, callback error)``."""
     request_id = message["id"]
@@ -193,8 +236,12 @@ def _exchange(process, message, *, callbacks, pause_event):
     def send(data):
         with write_lock:
             cancelled = pause_event is not None and pause_event.is_set()
-            writer.write(json.dumps({"id": request_id, "cancel": cancelled, **data}) + "\n")
-            writer.flush()
+            message = {"id": request_id, "cancel": cancelled, **data}
+            try:
+                _write_json_line(writer.fileno(), message)
+            except (AttributeError, OSError, ValueError):
+                writer.write(json.dumps(message) + "\n")
+                writer.flush()
 
     def watch_pause():
         assert pause_event is not None
