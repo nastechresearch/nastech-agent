@@ -320,8 +320,8 @@ def verify_bootstrap(request: dict, manifest: dict, base: str, repository: str) 
     tag = request.get("releaseTag", "")
     if not tag or manifest.get("request") != request:
         raise ChannelError("Bootstrap requires published release metadata")
-    from nastech_cli.update_channel import is_canary_tag
-    canary = is_canary_tag(tag)
+    from nastech_cli.update_channel import published_canary_timestamp
+    canary = published_canary_timestamp(tag) is not None
     reader = ChannelReader(base, repository)
     payload_tag = tag
     if canary:
