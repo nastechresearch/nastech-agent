@@ -131,7 +131,7 @@ def admit_transaction(policy: str, env: dict, *, require_published: bool = False
     """A callable CLI is not permission to bypass the existing workflow gate."""
     from scripts.releases.semver import is_release_version
     from nastech_cli.release_channels import require_commit, validate_repository
-    from nastech_cli.update_channel import is_canary_tag, release_version
+    from nastech_cli.update_channel import published_canary_timestamp, release_version
 
     repository = validate_repository(env.get("GITHUB_REPOSITORY"))
     tag = env.get("RELEASE_TAG", "")
@@ -140,9 +140,14 @@ def admit_transaction(policy: str, env: dict, *, require_published: bool = False
         if parse_attempt_ref(tag) is None:
             raise ChannelError("Invalid protected release tag")
     else:
-        if release_version(tag) is None or not is_release_version(release_version(tag)):
+        # A published legacy canary tag (vX.Y.Z+canary.<stamp>) keeps advancing
+        # its head; its version is the semver-metadata form release_version
+        # no longer parses.
+        legacy_version = tag[1:] if tag.startswith("v") and is_release_version(tag[1:]) else ""
+        version = release_version(tag) or legacy_version
+        if not is_release_version(version):
             raise ChannelError("Invalid protected release tag")
-        if (policy == "canary-release") != is_canary_tag(tag):
+        if (policy == "canary-release") != (published_canary_timestamp(tag) is not None):
             raise ChannelError("Protected release policy/tag mismatch")
     if env.get("GITHUB_ACTIONS") != "true":
         raise ChannelError("Protected heads require the accepted release workflow")
