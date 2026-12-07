@@ -12,7 +12,7 @@ from typing import Any, Callable
 
 from . import r2 as r2_module
 from .semver import compare, is_release_version
-from nastech_cli.update_channel import canary_timestamp, is_canary_tag
+from nastech_cli.update_channel import canary_timestamp, is_canary_tag, published_canary_timestamp
 
 ARCHES = ("arm64",)  # Apple Silicon only: no Intel macOS build ships
 _HASH_PATTERN = re.compile(r"^[A-Za-z0-9+/]{86}==$")
@@ -94,7 +94,7 @@ def merge_mac_feeds(legs: dict[str, str], tag: str, light: bool = False,
     version = tag[1:] if isinstance(tag, str) and tag.startswith("v") else ""
     if not is_release_version(version):
         raise ValueError("Invalid macOS release tag")
-    selection = _darwin_feed("canary" if is_canary_tag(tag) else "stable", light)
+    selection = _darwin_feed("canary" if published_canary_timestamp(tag) else "stable", light)
     expected = [f"{arch}-{selection['fileName']}" for arch in ARCHES]
     if sorted(legs.keys()) != sorted(expected):
         raise ValueError("Expected exactly one ARM64 macOS feed")
