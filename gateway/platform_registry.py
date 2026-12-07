@@ -115,6 +115,12 @@ class PlatformEntry:
     # ``async (pconfig, chat_id, message, *, thread_id=None, media_files=None, force_document=False)
     # -> {"success": True, "message_id": ...} | {"error": str}``; ``notify`` only if declared/**kwargs.
     standalone_sender_fn: Optional[Callable[..., Awaitable[dict]]] = None
+    # False: the credential is not a single-owner bot identity (a push relay install key: every
+    # profile's adapter delivers with it independently). ``create_adapter`` stamps it on the adapter
+    # in the owning profile's scope, so the multiplexer takes no credential claim for it (nothing is
+    # parked); the migrate preflight, doctor, gateway status and ``nastech profile list`` read it per
+    # profile (``profile_channels.non_exclusive_platforms``). True (default) = one owner.
+    credential_exclusive: bool = True
     # Every inbound event is produced by the service the adapter authenticated to with its own
     # credential (an event bus, not a person), so user allowlists and pairing do not apply. Never
     # set it for a chat platform: any sender would reach the agent. Consumer: Home Assistant.
@@ -575,10 +581,13 @@ class PlatformRegistry:
                 logger.warning("Platform '%s' config validation error: %s", entry.label, e)
                 return None
         try:
-            return entry.adapter_factory(config)
+            adapter = entry.adapter_factory(config)
         except Exception as e:
             logger.error("Failed to create adapter for platform '%s': %s", entry.label, e, exc_info=True)
             return None
+        if adapter is not None and not entry.credential_exclusive:
+            adapter.credential_exclusive = False  # read by GatewayRunner._adapter_credential_claim
+        return adapter
 
 
 # Module-level singleton
