@@ -898,3 +898,59 @@ def test_canonical_header_whitespace_is_collapsed():
         "PUT", "/p", "", {"host": "h", "Content-Type": "application/msix   extra\tvalue"}, "x"
     )
     assert "content-type:application/msix extra value" in canon
+
+def _stalling_tcp_server(respond=None):
+    """Accept loopback connections and hold them silent, or hand each to `respond(conn, release)`, until released."""
+    import socket
+    import threading
+
+    release = threading.Event()
+    accepted, workers = [], []
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(8)
+    port = srv.getsockname()[1]
+
+    def loop():
+        while not release.is_set():
+            try:
+                srv.settimeout(0.05)
+                conn, _ = srv.accept()
+                accepted.append(conn)
+            except TimeoutError:
+                continue
+            except OSError:
+                break
+            if respond is not None:
+                workers.append(threading.Thread(target=respond, args=(conn, release), daemon=True))
+                workers[-1].start()
+
+    thread = threading.Thread(target=loop, daemon=True)
+    thread.start()
+
+    def close():
+        release.set()
+        srv.close()
+        for conn in accepted:
+            conn.close()
+        for worker in (thread, *workers):
+            worker.join(timeout=2.0)
+
+    return port, accepted, close
+
+def _trickle(prefix: bytes, seconds: float = 10.0):
+    """Send `prefix`, then one byte every 20 ms for `seconds`, then hold silent: every socket wait in
+    the trickle succeeds, and no read completes."""
+    import time
+
+    def respond(conn, release):
+        conn.sendall(prefix)
+        stop = time.monotonic() + seconds
+        while not release.wait(0.02) and time.monotonic() < stop:
+            try:
+                conn.sendall(b"x")
+            except OSError:
+                return
+
+    return respond
+
