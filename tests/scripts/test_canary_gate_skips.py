@@ -133,11 +133,13 @@ def test_workflow_passes_skip_flags_to_both_gates():
     publish = jobs["publish-canary"]
     step = next(s for s in publish["steps"]
                 if s.get("name") == "Publish the admitted canary and advance its protected head")
-    receipt = next(s for s in jobs["commit-builds-summary"]["steps"]
-                   if s.get("name") == "Publish the post-build commit receipt")
+    # The post-build commit receipt step is retired: commit receipts are staged
+    # by the stage-commit jobs and read back by publish-commit.
+    assert not any("commit_build receipt" in s.get("run", "")
+                   for s in jobs["commit-builds-summary"]["steps"])
     gate = next(s for s in jobs["builds-table"]["steps"]
                 if s.get("name") == "Preserve release success gate")
-    for step_with_gate in (step, receipt, gate):
+    for step_with_gate in (step, gate):
         assert step_with_gate["env"]["SKIP_TESTS"] == "${{ inputs.skip-tests }}"
         assert step_with_gate["env"]["SKIP_SIGNED"] == "${{ inputs.skip-signed }}"
     assert "require_canary_success_env" in gate["run"]
