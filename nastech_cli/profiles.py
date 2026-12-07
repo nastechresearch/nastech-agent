@@ -1270,6 +1270,23 @@ def _strip_multiplex_flag(config_path: Path) -> None:
         atomic_config_replace(config_path, cfg)
 
 
+def _strip_cloned_update_installs(config_path: Path) -> None:
+    """Per-install update-channel records belong to the root config only; a clone that
+    keeps them asserts channels for checkouts it does not own (and doctor warns on them)."""
+    if not config_exists(config_path):
+        return
+    with contextlib.suppress(Exception):  # creation must not fail over an unreadable copy
+        from nastech_cli.config import atomic_config_replace, read_user_config_raw
+        cfg = read_user_config_raw(config_path)
+        update = cfg.get("update")
+        if not isinstance(update, dict) or "installs" not in update:
+            return
+        update.pop("installs", None)
+        if not update:
+            cfg.pop("update", None)
+        atomic_config_replace(config_path, cfg)
+
+
 def _clone_plugins_ignore(plugins_root: Path):
     """copytree ignore for a cloned ``plugins/``: :func:`_non_exportable_entries` everywhere, plus
     the installer's in-flight ``.install-*`` / ``.update-*`` staging dirs at the root."""
@@ -1412,6 +1429,8 @@ def create_profile(
             stripped = strip_channel_settings(staging, include_state=clone_all, source_dir=source_dir)
             if stripped:
                 logger.info("profile %s: cloned without messaging channels %s", canon, stripped)
+        if source_dir is not None:
+            _strip_cloned_update_installs(staging / "config.yaml")
         finish_profile_layout(staging, no_skills=no_skills, clone_all=clone_all, description=description, soul=soul)
         os.rename(staging, profile_dir)
     except BaseException:
