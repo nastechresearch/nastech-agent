@@ -25,11 +25,13 @@ def release_channel(tag: str) -> str:
 
     The tag decides, never a caller flag, so a stable candidate can never write a canary feed or
     the reverse (scripts/termux/deb_version.py and scripts/releases/r2.py key on it the same way)."""
-    from nastech_cli.update_channel import is_canary_tag
+    from nastech_cli.update_channel import published_canary_timestamp
 
     if tag.startswith("commit."):
         raise ValueError(f"Commit builds publish to no release channel: {tag!r}")
-    return "canary" if is_canary_tag(tag) else "stable"
+    # Published legacy canary tags (vX.Y.Z+canary.<stamp>) are canary channel too:
+    # their feeds still exist under releases/win32/canary/.
+    return "canary" if published_canary_timestamp(tag) else "stable"
 
 
 def sha256_file(file: Path) -> str:
@@ -419,9 +421,9 @@ def publish_canary_appinstaller(root: Path, *, tag: str, variant: str, bundle: P
                                identity: str, publisher: str, version: str, public_base: str) -> None:
     """Native SDK work is complete; verify its identity before writing a feed."""
     from scripts.releases.r2 import put
-    from nastech_cli.update_channel import is_canary_tag
+    from nastech_cli.update_channel import published_canary_timestamp
 
-    if not is_canary_tag(tag):
+    if not published_canary_timestamp(tag):
         raise ValueError("Only canary feeds publish directly; stable requires accepted candidates")
     if variant not in ("bundled", "light"):
         raise ValueError("Store and commit builds have no App Installer feed")

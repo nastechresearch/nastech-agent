@@ -42,9 +42,11 @@ def _sub(config: Any, key: str) -> Any:
 
 
 def _safe(reader, default: str) -> str:
+    from nastech_cli.config_backend import ConfigBackendUnavailable
+
     try:
         return reader()
-    except Exception:
+    except (Exception, ConfigBackendUnavailable):  # health: allow BLE001 -- every field is optional (the outage is a SystemExit)
         logger.debug("Shared-metrics install field %s unavailable", getattr(reader, "__name__", reader), exc_info=True)
         return default
 
@@ -189,6 +191,18 @@ def local_model_provider_used(config: dict[str, Any]) -> str:
     return "yes" if any(_slot_is_local(slot) for slot in slots) else "no"
 
 
+def _root_release_channel() -> str:
+    from nastech_cli.config_backend import supports_file_tooling
+    from nastech_cli.update_channel import _package_channel, _read_stamp, channel_config_path, read_channel_config
+    from nastech_constants import get_nastech_home
+
+    if not supports_file_tooling() and channel_config_path().parent.resolve() != get_nastech_home().resolve():
+        # Another profile's remote config is a network fetch, here under the session lock; a stamped
+        # bundle's channel comes from its install stamp and needs no config.
+        return release_channel({}) if _package_channel(_read_stamp(_project_root())) else "unknown"
+    return release_channel(read_channel_config())
+
+
 def install_v4_snapshot_fields(config: dict[str, Any]) -> dict[str, str]:
     """The version-lag, channel and hardware dimensions of the daily snapshot."""
     fields = {
@@ -196,7 +210,7 @@ def install_v4_snapshot_fields(config: dict[str, Any]) -> dict[str, str]:
         "gpu_class": _safe(gpu_class, "unknown"),
         "local_model_provider_used": _safe(lambda: local_model_provider_used(config), "no"),
         "ram_bucket": _safe(ram_bucket, "unknown"),
-        "release_channel": _safe(lambda: release_channel(config), "unknown"),
+        "release_channel": _safe(_root_release_channel, "unknown"),
         "version_age_bucket": _safe(version_age_bucket, "unknown"),
     }
     allowed = contract._INSTALL_V4_SNAPSHOT_DIMENSIONS

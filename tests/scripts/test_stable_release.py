@@ -32,7 +32,7 @@ DESKTOP_SIGNED = frozenset({"windows", "windows-store", "macos-arm64",
                             "pm-bundle", "windows-live", "install-e2e", "bootstrap-version"})
 # Claims cut before lanes existed are read as the pre-lanes default: every lane
 # except the two that were then opt-in (scripts/releases/lanes.py legacy path).
-LEGACY_DEFAULT = frozenset(set(lane_set.NAMES) - {"termux"})
+LEGACY_DEFAULT = frozenset(set(lane_set.NAMES) - {"termux", "linux"})
 
 BASE = "https://releases.example"
 ROOT = Path(__file__).resolve().parents[2]
@@ -468,7 +468,7 @@ def test_claim_object_movement_and_lightweight_tags_fail_closed(tmp_path, monkey
         "tag": "v1.2.3", "version": "1.2.3", "attempt": 1, "commit": commit,
         # A claim cut before lanes existed reads as the lane set that gated the same jobs.
         "autopublish": False, "lanes": LEGACY_DEFAULT,
-        "claim_epoch": 1_790_000_000,
+        "claim_epoch": 1_790_000_000, "policy": "stable", "require_green": True,
     }
     # The metadata binds the attempt its ref names.
     for wrong in ({**message, "attempt": 2}, {k: v for k, v in message.items() if k != "attempt"}):
@@ -537,7 +537,8 @@ def test_a_claim_cut_before_lanes_existed_reads_as_the_lane_set_that_gated_the_s
     assert parsed == {**old, "lanes": LEGACY_DEFAULT}
     assert old == json.loads(raw)  # the caller's record is not mutated
     both = {**old, "includeMacosIntel": False, "includeTermux": True}
-    assert validate_claim(both, version="0.21.7", attempt=11, commit=commit)["lanes"] == frozenset(lane_set.NAMES)
+    assert validate_claim(both, version="0.21.7", attempt=11, commit=commit)["lanes"] == \
+        frozenset(set(lane_set.NAMES) - {"linux"})
     # macOS Intel is no longer built: a claim that opted into it cannot be honoured.
     with pytest.raises(ValueError, match="metadata is invalid: it opts into macOS Intel"):
         validate_claim({**old, "includeMacosIntel": True}, version="0.21.7", attempt=11, commit=commit)
@@ -556,7 +557,7 @@ def test_a_claim_cut_before_lanes_existed_reads_as_the_lane_set_that_gated_the_s
     assert validate_claim({**new, "lanes": ["docker", "windows"], "lanesRevision": lane_set.LANES_REVISION},
                           version="0.21.7", attempt=11, commit=commit)["lanes"] == frozenset({"docker", "windows"})
     for wrong in ({**old, "includeTermux": "yes"}, {**old, "includeLinux": True},
-                  {**new, "lanes": ["windows", "docker"]}, {**new, "lanes": ["linux"]},
+                  {**new, "lanes": ["windows", "docker"]},
                   {**new, "lanes": "windows"}, {**old, "lanes": ["docker"]}):
         with pytest.raises(ValueError, match="metadata is invalid"):
             validate_claim(wrong, version="0.21.7", attempt=11, commit=commit)
@@ -570,11 +571,18 @@ def test_a_default_claim_ships_unsigned_desktops_and_lanes_restore_them(
     from scripts.releases import stable
 
     off = {"transitions-darwin-arm64", "transitions-win32",
-           "macos-packaged-arm64", "windows-packaged"}
+           "macos-packaged-arm64", "windows-packaged",
+           # Diagnostic Linux lanes are opt-in, and the canary/commit publication
+           # jobs belong to the other policies (stable.gate_expectations defaults
+           # to the stable policy).
+           "candidates-linux-x64", "candidates-linux-arm64",
+           "publish-canary", "publish-commit"}
     required = ["admit", *lane_set.JOB_LANES]
     default = stable.gate_expectations(required, lane_set.DEFAULT)
     assert {name for name, result in default.items() if result == "skipped"} == off
-    assert set(stable.gate_expectations(required, lane_set.NAMES).values()) == {"success"}
+    every_lane = stable.gate_expectations(required, lane_set.NAMES)
+    assert {name for name, result in every_lane.items() if result == "skipped"} == \
+        {"publish-canary", "publish-commit"}
     # A lane that is off removes its jobs even when its test lane is on.
     assert stable.gate_expectations(["candidates-termux", "termux-checks"],
                                     lane_set.select(without=["termux"])) == \

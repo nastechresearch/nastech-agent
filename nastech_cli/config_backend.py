@@ -142,6 +142,11 @@ class ConfigBackend(Protocol):
         ...
 
 
+def user_config_ignored() -> bool:
+    """``--ignore-user-config`` / ``NASTECH_IGNORE_USER_CONFIG=1``."""
+    return os.environ.get("NASTECH_IGNORE_USER_CONFIG") == "1"
+
+
 class ConfigBackendUnavailable(SystemExit):
     """The selected backend cannot serve config. A ``SystemExit`` on purpose: many config readers
     fail open with ``except Exception`` → defaults, and serving defaults instead of the selected

@@ -1726,6 +1726,8 @@ class GatewayAdapterLifecycleMixin(GatewaySecondaryReconnectMixin):
     @staticmethod
     def _adapter_credential_claim(platform: Platform, adapter: Any) -> Optional[tuple]:
         """Return the exclusive credential resource claimed by an adapter."""
+        if getattr(adapter, "credential_exclusive", True) is False:
+            return None  # a shareable credential (push relay key): every profile serves its own adapter
         from gateway.run import GatewayRunner
         fingerprint = GatewayRunner._adapter_credential_fingerprint(adapter)
         return None if fingerprint is None else (platform, fingerprint)

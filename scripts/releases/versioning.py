@@ -17,14 +17,36 @@ from typing import Any
 from nastech_cli.update_channel import STABLE_TAG_RE
 from scripts.releases.semver import compare
 
-# The head of the line before any release is published from here. Upstream's own
-# seed named its last CalVer-era release because a published head has overridden
-# it on every read since; a fork with zero published releases keeps reading the
-# seed, so it must name the newest upstream stable the tree carries -- otherwise
-# the canary stamps 0.22.7 code as 0.21.5+canary. Rewritten by the sync whenever
-# the tree moves onto a newer upstream stable.
-SEED = "0.23.2"
+# The legacy CalVer line published up to 0.21.5 (v2026.9.24); the pipeline continues it.
+SEED = "0.21.5"
 BUMPS = ("major", "minor", "patch")
+
+
+_RATE_LIMITED = re.compile(r"rate limit", re.IGNORECASE)
+
+
+def _gh(argv: list[str], *, run=subprocess.run, sleep=time.sleep, tries: int = 5,
+        timeout: float = 60) -> str:
+    """One ``gh api`` call, retried only while the response is a rate limit.
+
+    Every check on this repository spends one Actions installation's request
+    budget, so a 403 during the canary is a queue position rather than an answer,
+    and the reads here are the ones that name the version the tag gets. Any other
+    non-zero exit is a real result: it fails on the first attempt, with gh's own
+    message kept on the job log. A child that never answers is not a queue
+    position either: its ``TimeoutExpired`` propagates on the first attempt.
+    """
+    done = None
+    for attempt in range(1, tries + 1):
+        done = run(argv, text=True, encoding="utf-8", capture_output=True, timeout=timeout)
+        if done.returncode == 0:
+            return done.stdout
+        if not _RATE_LIMITED.search(done.stderr or ""):
+            break
+        if attempt < tries:
+            sleep(float(attempt))
+    sys.stderr.write(done.stderr or "")
+    raise subprocess.CalledProcessError(done.returncode, argv, done.stdout, done.stderr)
 
 
 def published_channel_identity(repository: str, channel: str, *, base_url: str | None = None,
@@ -60,18 +82,8 @@ def published_release_identity(repository: str, run=None) -> tuple[str, str] | N
     ``vX.Y.Z`` tag without a published release does not count.
     """
     run = run or _gh
-    raw = run(["gh", "api", "--paginate",
-               f"repos/{repository}/releases?per_page=100"])
-    decoder = json.JSONDecoder()
-    idx = 0
-    pages = []
-    while idx < len(raw):
-        while idx < len(raw) and raw[idx].isspace():
-            idx += 1
-        if idx >= len(raw):
-            break
-        page, idx = decoder.raw_decode(raw, idx)
-        pages.append(page)
+    pages = json.loads(run(["gh", "api", "--paginate", "--slurp",
+                            f"repos/{repository}/releases?per_page=100"]))
     versions = [version for page in pages for row in page
                 if isinstance(row, dict) and row.get("draft") is False
                 and row.get("prerelease") is False
@@ -108,33 +120,6 @@ def published_stable_version(repository: str, *, base_url: str | None = None, re
                              run=None) -> str:
     return published_stable_identity(repository, base_url=base_url, reader_type=reader_type,
                                      run=run)[0]
-
-
-_RATE_LIMITED = re.compile(r"rate limit", re.IGNORECASE)
-
-
-def _gh(argv: list[str], *, run=subprocess.run, sleep=time.sleep, tries: int = 5,
-        timeout: float = 60) -> str:
-    """One ``gh api`` call, retried only while the response is a rate limit.
-
-    Every check on this repository spends one Actions installation's request
-    budget, so a 403 during the canary is a queue position rather than an answer,
-    and the reads here are the ones that name the version the tag gets. Any other
-    non-zero exit is a real result: it fails on the first attempt, with gh's own
-    message kept on the job log. A child that never answers is not a queue
-    position either: its ``TimeoutExpired`` propagates on the first attempt.
-    """
-    done = None
-    for attempt in range(1, tries + 1):
-        done = run(argv, text=True, encoding="utf-8", capture_output=True, timeout=timeout)
-        if done.returncode == 0:
-            return done.stdout
-        if not _RATE_LIMITED.search(done.stderr or ""):
-            break
-        if attempt < tries:
-            sleep(float(attempt))
-    sys.stderr.write(done.stderr or "")
-    raise subprocess.CalledProcessError(done.returncode, argv, done.stdout, done.stderr)
 
 
 def version_from_tag(ref: str) -> str | None:

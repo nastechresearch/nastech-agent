@@ -218,10 +218,15 @@ def format_banner_version_label() -> str:
         return label
 
     base = f"Nastech Agent v{get_version_info().derived_version} ({RELEASE_DATE})"
-    from nastech_cli.config import load_config
-    from nastech_cli.update_channel import resolve_update_channel
+    from nastech_cli.config_backend import ConfigBackendUnavailable, user_config_ignored
+    from nastech_cli.update_channel import read_channel_config, resolve_update_channel
 
-    channel = resolve_update_channel(_quiet(load_config), get_project_root())
+    if user_config_ignored():
+        return base  # this run reads no config.yaml (and refuses `nastech update`): no track to name
+    try:
+        channel = resolve_update_channel(read_channel_config(), get_project_root())
+    except (Exception, ConfigBackendUnavailable):  # health: allow BLE001 -- display only: no label beats a false one (the outage is a SystemExit)
+        return base
     if channel != "main":
         head = source_check._git_stdout(["rev-parse", "HEAD"], cwd=get_project_root())
         return f"{base} · {channel}" + (f" · local {head[:12]}" if head else "")

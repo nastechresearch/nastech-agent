@@ -20,9 +20,6 @@ name: Desktop Bundled Release
 #   assemble-win32-bundle                   → native universal bundles
 #     (needs build-win32): all downloadable builds stage without touching feeds.
 #   smoke-darwin / smoke-win32 (per arch) → native install + chat
-#   publish-win32-updater                   → tested canary bytes + feed
-#     (needs BOTH Windows smoke matrices); stable promotion is sequenced by
-#     the stable publication controller after GitHub publication.
 #   stable-store                           → verified Store draft
 #     (beside stable-publish): materialize the immutable accepted Store bundle
 #     and upload it via the MSStore CLI without rebuilding; the publication
@@ -2289,78 +2286,6 @@ jobs:
             --r2-base-url "$(python -c 'from scripts.releases.r2_scope import channel_public_base; print(channel_public_base())')" \
             --summary-out "$GITHUB_STEP_SUMMARY"
 
-  publish-win32-updater:
-    name: Publish the tested Windows canary bundle
-    needs: [validate, assemble-win32-bundle, smoke-win32-arm64, smoke-win32-x64]
-    if: >-
-      !cancelled() && inputs.build_commit == '' && inputs.channel == '' && inputs.upload_release == true
-      && inputs.release-phase == ''
-      && needs.validate.outputs.win32-arm64 == 'true' && needs.validate.outputs.win32-x64 == 'true'
-      && needs.validate.outputs.win32-bundle == 'true'
-      && needs.validate.result == 'success' && needs.validate.outputs.sha != ''
-      && needs.assemble-win32-bundle.result == 'success'
-      && needs.smoke-win32-arm64.result == 'success' && needs.smoke-win32-x64.result == 'success'
-    runs-on: ubuntu-latest
-    environment: release-signing
-    timeout-minutes: 15
-    concurrency:
-      group: win32-updater-feed-canary
-      cancel-in-progress: false
-    env:
-      GH_TOKEN: ${{ github.token }}
-      NASTECH_PAYLOAD_TAG: ${{ inputs.tag }}
-      NASTECH_DESKTOP_VARIANT: bundled
-      RELEASE_COMMIT: ${{ needs.validate.outputs.sha }}
-      CLOUDFLARE_R2_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
-      CLOUDFLARE_R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
-      CLOUDFLARE_R2_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
-      CLOUDFLARE_R2_BUCKET: ${{ vars.CLOUDFLARE_R2_BUCKET }}
-      CLOUDFLARE_R2_PUBLIC_URL: ${{ vars.CLOUDFLARE_R2_PUBLIC_URL }}
-    steps:
-      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
-        with:
-          ref: ${{ needs.validate.outputs.sha }}
-      - uses: ./.github/actions/setup-pm
-        with:
-          toolchain: all
-          cache-python: false
-          cache-node: false
-      - name: Retrieve the tested universal bundle
-        shell: bash
-        run: |
-          python -m scripts.releases.handoff fetch --tag "$NASTECH_PAYLOAD_TAG" --commit "$RELEASE_COMMIT" \
-            --name windows-universal --root staged --include 'NastechBundled-*-win.msixbundle'
-      - name: Publish identical tested bytes without rebuilding
-        shell: bash
-        run: |
-          node --input-type=module -e '
-            import identity from "./apps/desktop/product-identity.cjs";
-            import { appIdentity, OUT_OF_STORE_PUBLISHER } from "./scripts/msix-shared.mjs";
-            const build = appIdentity(process.cwd() + "/apps/desktop");
-            console.log(JSON.stringify({identity: identity.msixAppIdWithOrg, publisher: OUT_OF_STORE_PUBLISHER, version: build.version}));
-          ' > staged/expected-identity.json
-          python - <<'PY'
-          import json, os, re
-          from pathlib import Path
-          from scripts.bundles.release_artifacts import main, single
-          expected = json.loads(Path('staged/expected-identity.json').read_text(encoding='utf-8'))
-          bundle = single(Path('staged').glob('NastechBundled-*-win.msixbundle'))
-          # The handoff binds the assembly filename and bytes. Never recompute
-          # its revision against stable tags that can change after native smoke.
-          match = re.fullmatch(r'NastechBundled-(\d+\.\d+\.\d+\.\d+)-win\.msixbundle', bundle.name)
-          if not match:
-              raise ValueError('Missing assembly version in receipt-bound bundle name')
-          version = match[1]
-          if (any(str(int(part)) != part or int(part) > 65535 for part in version.split('.'))
-                  or version != expected['version']):
-              raise ValueError('Assembly version differs from the admitted build identity')
-          # publish-appinstaller compares this version to the baked envelope.
-          main(['publish-appinstaller', '--root', 'staged', '--bundle', str(bundle),
-                '--tag', os.environ['NASTECH_PAYLOAD_TAG'], '--variant', 'bundled',
-                '--identity', expected['identity'], '--publisher', expected['publisher'],
-                '--version', version])
-          PY
-
   # ── macOS updater channel (REAL) ───────────────────────────────────────────
   # Turns the arm64 feed yml (arm64-stable-mac.yml / arm64-canary-mac.yml)
   # into releases/darwin/<channel>/<channel>-mac.yml via
@@ -2771,7 +2696,6 @@ jobs:
         smoke-darwin-arm64,
         smoke-win32-arm64,
         smoke-win32-x64,
-        publish-win32-updater,
         publish-darwin-updater,
         termux-deb
       ]
@@ -3021,7 +2945,6 @@ jobs:
         smoke-darwin-arm64,
         smoke-win32-arm64,
         smoke-win32-x64,
-        publish-win32-updater,
         publish-darwin-updater
       ]
     if: |
@@ -3041,7 +2964,6 @@ jobs:
       && (inputs.skip-tests == true || needs.smoke-darwin-arm64.result == 'success')
       && (inputs.skip-tests == true || needs.smoke-win32-arm64.result == 'success')
       && (inputs.skip-tests == true || needs.smoke-win32-x64.result == 'success')
-      && (inputs.skip-signed == true || needs.publish-win32-updater.result == 'success')
       && (inputs.skip-signed == true || needs.publish-darwin-updater.result == 'success')
     runs-on: ubuntu-latest
     environment: release-signing
