@@ -2931,7 +2931,8 @@ jobs:
     # live as soon as it passes certification. A run whose stable-publish fails leaves a
     # draft no customer sees, never a live build.
     needs: [validate]
-    if: inputs.release-phase == 'publish' && inputs.skip-store != true
+    # Never a canary or commit claim: only stable submits a Store package.
+    if: inputs.release-phase == 'publish' && inputs.skip-store != true && !startsWith(inputs.tag, 'canary.') && !startsWith(inputs.tag, 'commit.')
     # The Store is not a release gate: a failed submission leaves the release publishable
     # and the summary names the Store package for a manual Partner Center upload.
     continue-on-error: true
