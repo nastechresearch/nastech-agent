@@ -6,8 +6,8 @@ Behavior tests: tests/ci/test_required_results.py
 Input: the JSON ``toJSON(needs)`` of the all-checks-pass job on stdin.
 Failures always fail the gate. A skipped or missing update/E2E consumer also
 fails whenever ``detect.outputs`` selects its lane. Other skips additionally
-fail in release mode unless the job is in :data:`EXCLUDED_JOBS` (the deferred
-Desktop E2E). The PR-only checks are steps of ``repo-guards``, a job that runs
+fail in release mode unless the job is in :data:`EXCLUDED_JOBS` (currently
+empty: the deferred Desktop E2E lane was removed with its workflow). The PR-only checks are steps of ``repo-guards``, a job that runs
 on every event, so none of them reaches the gate as a skip. The OSV scan is
 advisory in its findings only — its execution is required.
 
@@ -41,8 +41,9 @@ import urllib.parse
 import urllib.request
 from typing import Any, Callable
 
-# The deferred Desktop E2E: the only skip a strict run tolerates.
-DEFERRED_JOBS = ("e2e-desktop",)
+# No job is deferred: the disabled Desktop E2E lane was removed with its
+# workflow, so a strict run tolerates no skip at all.
+DEFERRED_JOBS: tuple[str, ...] = ()
 EXCLUDED_JOBS = frozenset(DEFERRED_JOBS)
 
 NEEDS_JSON_OUTPUT = "needs-json"
