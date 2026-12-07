@@ -331,12 +331,13 @@ async def check_nastech_update(force: bool = False, profile: Optional[str] = Non
     # caches the result for 24h. ``force`` busts the cache so "Check now" reflects reality.
     status: dict[str, Any] = {}
     try:
+        from nastech_cli.config_backend import ConfigBackendUnavailable
         from nastech_cli.source_check import check_for_updates
 
         with _config_profile_scope(profile):
             status = await asyncio.to_thread(check_for_updates, force=force)
         behind = status.get("behind")
-    except Exception:
+    except (Exception, ConfigBackendUnavailable):  # health: allow BLE001 -- a root outage reports unknown, not a 500 (the outage is a SystemExit)
         _log.exception("Update check failed")
         behind = None
 
