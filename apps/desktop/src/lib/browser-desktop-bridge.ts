@@ -6,7 +6,6 @@ import { BROWSER_BRIDGE_STUBS } from '@/lib/browser-bridge-stubs'
 import { createBrowserClientLogs } from '@/lib/browser-client-logs'
 import { createBrowserClipboardBridge } from '@/lib/browser-clipboard'
 import { createBrowserCloudBridge } from '@/lib/browser-cloud'
-import { offerNastechSignIn } from '@/lib/browser-cloud-open'
 import { createBrowserConnectionBridge } from '@/lib/browser-connection'
 import { createBrowserDesktopPluginsBridge } from '@/lib/browser-desktop-plugins'
 import { createBrowserFilesBridge } from '@/lib/browser-files'
@@ -27,11 +26,10 @@ import { createBrowserUiPreferences } from '@/lib/browser-ui-preferences'
 import { createBrowserUploadsBridge } from '@/lib/browser-uploads'
 import { announceWebappWindow, createBrowserWindowOpener, sessionWindowTarget } from '@/lib/browser-window'
 import { createBrowserZoom } from '@/lib/browser-zoom'
-import { onCloudSignInRefused } from '@/lib/cloud-signin-refusal'
 import { shellCopy } from '@/lib/shell-copy'
 import { failDesktopBoot } from '@/store/boot'
 import { $connection } from '@/store/session'
-import { windowProfileOverride } from '@/store/windows'
+import { secondaryWindowOwnerRoute, windowProfileOverride } from '@/store/windows'
 
 import { resolveGatewayVersion } from '../../electron/gateway-version'
 import { isAllProfilesSessionListRequest, tagRegistrySessionResponse } from '../../electron/profile-session-routing'
@@ -76,11 +74,6 @@ export function installBrowserDesktopBridge(): boolean {
     ? createBrowserSavedConnections({ api, bootstrap })
     : null
 
-  // Any relayed request the user made that meets a refused Nastech login offers the one sign-in prompt.
-  if (relays) {
-    onCloudSignInRefused(offerNastechSignIn)
-  }
-
   const bootstrapFor = (connectionId?: null | string) => relays?.bootstrapFor(connectionId) ?? bootstrap
   const activeConnectionId = () => $connection.get()?.connectionId ?? LOCAL_CONNECTION_ID
 
@@ -111,7 +104,19 @@ export function installBrowserDesktopBridge(): boolean {
   // `local` gateway group.
   const rendererApi = async <T>(request: NastechApiRequest): Promise<T> => {
     if (relays && isAllProfilesSessionListRequest(request.method, request.path)) {
-      return fetchMergedBrowserSessions<T>(request, relays, bootstrapFor)
+      const pinnedSecondary = secondaryWindowOwnerRoute()
+      const pinnedRelayedId =
+        pinnedSecondary && pinnedSecondary.connectionId !== LOCAL_CONNECTION_ID ? pinnedSecondary.connectionId : null
+
+      // A relayed secondary pop-out tab is pinned to one remote gateway and must
+      // not fan session-list reads out to Hub or other saved gateways (HADESK-151),
+      // while still keeping the single-gateway legacy `/api/sessions` fallback.
+      return fetchMergedBrowserSessions<T>(
+        request,
+        relays,
+        bootstrapFor,
+        pinnedRelayedId ? { pinnedConnectionId: pinnedRelayedId } : undefined
+      )
     }
 
     const owner = request.connectionId || LOCAL_CONNECTION_ID
@@ -227,7 +232,14 @@ export function installBrowserDesktopBridge(): boolean {
     notify: async payload => showBrowserNotification(payload),
     // A browser has no idle clock that counts other apps; the reporter falls back to input in this tab.
     presence: {
-      get: async () => ({ system: false, idleSeconds: null, locked: false, suspended: false, seq: 0, sampledAt: Date.now() }),
+      get: async () => ({
+        system: false,
+        idleSeconds: null,
+        locked: false,
+        suspended: false,
+        seq: 0,
+        sampledAt: Date.now()
+      }),
       onChange: () => () => undefined
     },
     onFocusSession: onBrowserFocusSession,

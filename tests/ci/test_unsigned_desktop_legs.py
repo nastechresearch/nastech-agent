@@ -33,6 +33,7 @@ import pytest
 
 from scripts.releases import handoff
 from tests.ci.desktop_release_roles import (
+    CANARY_TAG,
     DOWNLOADABLE_DISPATCHES,
     admitted,
     evaluate,
@@ -49,6 +50,10 @@ from tests.ci.test_desktop_release_tag_admission import _BASH, _child_env
 
 SHA = "a" * 40
 CANARY = "v0.21.5+canary.20261031T130355Z"
+# The legacy direct tag dispatch (a canary claim tag, uploading): the release
+# legs record their row for it signed or unsigned, marked when unsigned.
+TAG_DISPATCH = {"tag": CANARY_TAG, "upload_release": True, "build_commit": "", "channel": "",
+                "release-phase": "", "jobs": DOWNLOADABLE_DISPATCHES["candidate"]["jobs"]}
 pytestmark = pytest.mark.platforms("posix")
 
 # The step that writes apps/desktop/release, and the step that reads it.
@@ -115,7 +120,9 @@ def _guard_holds(guard: str, env_map: dict[str, str]) -> bool:
     text = re.sub(r"\$env:(\w+)", lambda m: repr(env_map.get(m.group(1), "")), guard)
     operand = r"(\([^()]+\)|'[^']*'|\"[^\"]*\"|\S+)"
     text = re.sub(rf"{operand} -notlike {operand}", r"(not _like(\1, \2))", text)
+    text = re.sub(rf"{operand} -like {operand}", r"_like(\1, \2)", text)
     text = re.sub(rf"{operand} -ne {operand}", r"(\1 != \2)", text)
+    text = re.sub(rf"{operand} -eq {operand}", r"(\1 == \2)", text)
     text = re.sub(rf"-not {operand}", r"(not \1)", text)
     text = text.replace("-and", " and ").replace("-or", " or ")
     scope = {"_like": lambda value, pattern: fnmatch.fnmatch(value, pattern.strip("\"'"))}
@@ -288,7 +295,7 @@ def test_every_release_leg_records_its_row_with_an_explicit_signing_state(tmp_pa
     step = stage_step(job)
     platform = "macos" if target.startswith("darwin") else "windows"
     for skip_signed in (True, False):
-        inputs = {**DOWNLOADABLE_DISPATCHES["tag"], "skip-signed": skip_signed}
+        inputs = {**TAG_DISPATCH, "skip-signed": skip_signed}
         assert _step_runs(step, inputs, admitted(needs_of(job))), "this dispatch must stage the leg's bytes"
         commands = _staged_commands(tmp_path, job, step, inputs, packages=True)
         recorded = [line for line in commands if f"record --platform {platform}" in line]
@@ -423,7 +430,7 @@ def test_unsigned_bytes_reach_no_publication_step(dispatch):
                 offenders.append(f"{name} publishes the unsigned {platform} feed")
     assert not offenders, "\n".join(offenders)
 
-    signed_inputs = {**DOWNLOADABLE_DISPATCHES["tag"], "skip-signed": False}
+    signed_inputs = {**TAG_DISPATCH, "skip-signed": False}
     for platform, name in sorted(publishers.items()):
         job = jobs[name]
         assert gate(job["if"], signed_inputs, _needs_results(jobs, job, signed_inputs, smokes)), \

@@ -1,6 +1,9 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 
-import type { DesktopProfileRoute } from './desktop-profile'
+import { unwrapCloudSignInIpc } from '../../shared/src/cloud-signin-ipc'
+
+import type { DesktopDefaultProfileChange, DesktopProfileRoute } from './desktop-profile'
+import type { GatewayServiceBridge, GatewayServiceStatus } from './gateway-service-types'
 import type { HudModifierApi, HudModifierStatus } from './hud-modifier-types'
 import { customWindowControlsEnabled } from './window-controls'
 
@@ -52,17 +55,18 @@ contextBridge.exposeInMainWorld('nastechDesktop', {
       return () => ipcRenderer.removeListener('nastech:ui-preferences:changed', listener)
     }
   },
-  getConnection: (profile, opts) => ipcRenderer.invoke('nastech:connection', profile, opts),
+  getConnection: (profile, opts) => ipcRenderer.invoke('nastech:connection', profile, opts).then(unwrapCloudSignInIpc),
   // Loopback origin that hosts YouTube's player for the file:// renderer.
   getEmbedHostOrigin: () => ipcRenderer.invoke('nastech:embed-host:origin'),
   // Registry-scoped backend resolution: { connectionId, profile } → descriptor.
-  getConnectionFor: payload => ipcRenderer.invoke('nastech:connection:for', payload),
+  getConnectionFor: payload => ipcRenderer.invoke('nastech:connection:for', payload).then(unwrapCloudSignInIpc),
   getProfileRoutes: profiles => ipcRenderer.invoke('nastech:plugin-profile-routes', profiles),
   revalidateConnection: () => ipcRenderer.invoke('nastech:connection:revalidate'),
-  getGatewayWsUrl: profile => ipcRenderer.invoke('nastech:gateway:ws-url', profile),
+  getGatewayWsUrl: profile => ipcRenderer.invoke('nastech:gateway:ws-url', profile).then(unwrapCloudSignInIpc),
   // Registry-scoped fresh WS URL: { connectionId, profile } → result shape of
   // getGatewayWsUrl, minted against that connection's backend.
-  getGatewayWsUrlFor: payload => ipcRenderer.invoke('nastech:gateway:ws-url-for', payload),
+  getGatewayWsUrlFor: payload =>
+    ipcRenderer.invoke('nastech:gateway:ws-url-for', payload).then(unwrapCloudSignInIpc),
   // { connectionId, profile, pluginId, path } → one-use local plugin socket URL, null, or { refused: 'permission' }.
   getPluginWsUrl: payload => ipcRenderer.invoke('nastech:plugin:ws-url', payload),
   // Union agent roster across every registered connection.
@@ -348,8 +352,12 @@ contextBridge.exposeInMainWorld('nastechDesktop', {
   profile: {
     getDefault: () => ipcRenderer.invoke('nastech:profile:default:get'),
     setDefault: (route: DesktopProfileRoute) => ipcRenderer.invoke('nastech:profile:default:set', route),
-    onDefaultChanged: (callback: (route: DesktopProfileRoute | null) => void) => {
-      const listener = (_event: Electron.IpcRendererEvent, route: DesktopProfileRoute | null) => callback(route)
+    onDefaultChanged: (callback: (route: DesktopProfileRoute | null, change?: DesktopDefaultProfileChange) => void) => {
+      const listener = (
+        _event: Electron.IpcRendererEvent,
+        route: DesktopProfileRoute | null,
+        change?: DesktopDefaultProfileChange
+      ) => callback(route, change)
       ipcRenderer.on('nastech:profile:default:changed', listener)
 
       return () => ipcRenderer.removeListener('nastech:profile:default:changed', listener)
@@ -365,7 +373,7 @@ contextBridge.exposeInMainWorld('nastechDesktop', {
   // The handler resolves an expected 404 with a sentinel instead of rejecting
   // (Electron logs a stack for every rejected invoke). Turn it back into the
   // rejection the renderer expects — see electron/api-expected-404.ts.
-  api: request => ipcRenderer.invoke('nastech:api', request).then(unwrapExpectedNotFound),
+  api: request => ipcRenderer.invoke('nastech:api', request).then(unwrapCloudSignInIpc).then(unwrapExpectedNotFound),
   notify: payload => ipcRenderer.invoke('nastech:notify', payload),
   notifySupported: () => ipcRenderer.invoke('nastech:notify:supported'),
   claimStartupLatency: () => ipcRenderer.invoke('nastech:startup-latency:claim'),
@@ -441,6 +449,16 @@ contextBridge.exposeInMainWorld('nastechDesktop', {
       return () => ipcRenderer.removeListener('nastech:minimize-to-tray:changed', listener)
     }
   },
+  gatewayService: {
+    get: () => ipcRenderer.invoke('nastech:gateway-service:get'),
+    set: enabled => ipcRenderer.invoke('nastech:gateway-service:set', enabled),
+    onChanged: callback => {
+      const listener = (_event: unknown, status: GatewayServiceStatus) => callback(status)
+      ipcRenderer.on('nastech:gateway-service:changed', listener)
+
+      return () => ipcRenderer.removeListener('nastech:gateway-service:changed', listener)
+    }
+  } satisfies GatewayServiceBridge,
   setDisableF12: blocked => ipcRenderer.send('nastech:devtools:disable-f12', blocked),
   setF12ShortcutActive: active => ipcRenderer.send('nastech:f12ShortcutActive', Boolean(active)),
   onF12Shortcut: callback => {
@@ -617,6 +635,14 @@ contextBridge.exposeInMainWorld('nastechDesktop', {
     return () => ipcRenderer.removeListener('nastech:deep-link', listener)
   },
   signalDeepLinkReady: () => ipcRenderer.invoke('nastech:deep-link-ready'),
+  // A pop-out's Sign in to Nastech: the main window runs it (electron/cloud-signin-window.ts).
+  requestCloudSignIn: () => ipcRenderer.send('nastech:cloud-signin:request'),
+  onCloudSignInRequested: callback => {
+    const listener = () => callback()
+    ipcRenderer.on('nastech:cloud-signin:start', listener)
+
+    return () => ipcRenderer.removeListener('nastech:cloud-signin:start', listener)
+  },
   probePluginRepo: payload => ipcRenderer.invoke('nastech:plugin:probe', payload),
   installDesktopPlugin: payload => ipcRenderer.invoke('nastech:plugin:installDesktop', payload),
   removeDesktopPlugin: payload => ipcRenderer.invoke('nastech:plugin:removeDesktop', payload),

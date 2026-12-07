@@ -30,6 +30,7 @@ import {
 } from './cloud-gateway-machines'
 import { cloudMachineLink } from './cloud-machines-types'
 import type { NativeTokenSet } from './native-oauth'
+import { canShowInteractiveOauthLogin } from './oauth-rest-request'
 import { createPortalSession } from './portal-session'
 
 export interface NastechCloudRuntimeDeps {
@@ -113,6 +114,7 @@ export function createNastechCloudRuntime(deps: NastechCloudRuntimeDeps) {
 
   const machines = createGatewayCloudMachines({
     localGateway: deps.localGateway,
+    background: () => !canShowInteractiveOauthLogin(),
     rowIdsFor: baseUrl => {
       const url = deps.normalizeUrl(baseUrl)
       const row = deps
@@ -122,7 +124,9 @@ export function createNastechCloudRuntime(deps: NastechCloudRuntimeDeps) {
             cloudMachineLink(entry) !== null && typeof entry.url === 'string' && deps.normalizeUrl(entry.url) === url
         )
 
-      return cloudMachineLink(row)
+      const link = cloudMachineLink(row)
+
+      return link && { ...link, connectionId: String(row?.id ?? '') }
     },
     normalizeBaseUrl: deps.normalizeUrl,
     log: deps.log

@@ -175,8 +175,11 @@ RUN set -eu; \
 # updated.
 COPY --chmod=0755 docker/tini-shim.sh /usr/bin/tini
 
-# Non-root user for runtime; UID can be overridden via NASTECH_UID at runtime
-RUN useradd -u 10000 -m -d /opt/data nastech
+# Non-root user for runtime; UID can be overridden via NASTECH_UID at runtime.
+# stage2-hook.sh reads the build UID from /etc/nastech/build-uid: a restarted
+# container keeps its remapped /etc/passwd, which no longer shows it.
+RUN useradd -u 10000 -m -d /opt/data nastech && \
+    mkdir -p /etc/nastech && id -u nastech > /etc/nastech/build-uid
 
 
 WORKDIR /opt/nastech
