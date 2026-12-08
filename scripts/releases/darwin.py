@@ -65,7 +65,7 @@ def parse_mac_feed(text: str) -> dict[str, Any]:
 _MAC_URL_PATTERN = re.compile(
     # Attempt refs (rc.N-vX.Y.Z) key the stable archive; plain and canary
     # vX.Y.Z[+canary...] tags key the rest.
-    r"^/releases/tag/(?:v|rc\.[1-9]\d*-v)[0-9A-Za-z.+-]+/[0-9A-Za-z._+-]+\.(zip|dmg)$"
+    r"^/releases/tag/(?:v|rc\.[1-9]\d*-v|canary\.20\d{6}T\d{6}Z-v)[0-9A-Za-z.+-]+/[0-9A-Za-z._+-]+\.(zip|dmg)$"
 )
 
 
@@ -91,7 +91,9 @@ def merge_mac_feeds(legs: dict[str, str], tag: str, light: bool = False,
     version identity."""
     import nastech_yaml as yaml  # lazy
 
-    version = tag[1:] if isinstance(tag, str) and tag.startswith("v") else ""
+    from nastech_cli.update_channel import release_version
+
+    version = release_version(tag) or (tag[1:] if isinstance(tag, str) and tag.startswith("v") else "")
     if not is_release_version(version):
         raise ValueError("Invalid macOS release tag")
     selection = _darwin_feed("canary" if published_canary_timestamp(tag) else "stable", light)

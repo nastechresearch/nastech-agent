@@ -354,7 +354,7 @@ PACKAGE_SUFFIXES = (".dmg", ".zip", ".blockmap", ".msix", ".msixbundle", ".deb")
 
 
 def materialize(manifest: dict, root: Path, *, public_base: str, store_only: bool = False,
-                metadata_only: bool = False) -> None:
+                metadata_only: bool = False, only: Iterable[str] | None = None) -> None:
     validate_candidates(manifest, manifest["tag"], manifest["commit"], public_base,
                         archive=manifest["archive"])
     files = manifest.get("files", [])
@@ -366,6 +366,11 @@ def materialize(manifest: dict, root: Path, *, public_base: str, store_only: boo
     selected = [item for item in files if item["path"].startswith("Store-") and item["path"].endswith(".msixbundle")] if store_only else files
     if metadata_only:
         selected = [item for item in selected if not item["path"].endswith(PACKAGE_SUFFIXES)]
+    if only is not None:
+        wanted = set(only)
+        selected = [item for item in selected if item["path"] in wanted]
+        if {item["path"] for item in selected} != wanted:
+            raise ValueError("Requested candidate files are not in the manifest")
     if store_only and len(selected) != 1:
         raise ValueError("Expected one Store candidate")
     from scripts.releases.progress import log
