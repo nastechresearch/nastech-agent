@@ -54,7 +54,7 @@ def stamp_matches(stamp: dict, tag: str, commit: str, *, channel_request: dict |
         return
     from nastech_cli.update_channel import release_version
 
-    expected_base = release_version(tag) or tag.removeprefix("v")
+    expected_base = release_version(tag) or (tag or "").removeprefix("v")
     if (stamp.get("commit") != commit or stamp.get("tag") != tag
             or stamp.get("baseVersion") != expected_base):
         raise ValueError("Built package provenance does not match the release")
@@ -114,7 +114,7 @@ def record(platform: str, arch: str, root: Path, tag: str, commit: str, out: Pat
     row: dict = {"platform": platform, "arch": arch, "tag": tag, "commit": commit}
     from nastech_cli.update_channel import release_version
 
-    tag_version = release_version(tag) or (tag[1:] if tag.startswith("v") else tag)
+    tag_version = release_version(tag) or (tag or "").removeprefix("v")
     if platform == "windows":
         package = single(p for p in root.glob(f"*-win-{arch}.msix") if not p.name.startswith("Store-"))
         if channel_request is None and not package.name.endswith(f"-{tag_version}-win-{arch}.msix"):
