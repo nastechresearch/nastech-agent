@@ -16,7 +16,7 @@ REQUIRED = (
     "validate", "build-win32-x64", "build-win32-arm64", "build-darwin-arm64",
     "build-linux-x64", "build-linux-arm64", "builds-table",
     "smoke-darwin-arm64", "smoke-win32-arm64", "smoke-win32-x64",
-    "publish-win32-updater", "publish-darwin-updater",
+    "publish-win32-updater",
 )
 SMOKES = tuple(name for name in REQUIRED if name.startswith("smoke-"))
 UPDATERS = tuple(name for name in REQUIRED if name.endswith("-updater"))
@@ -55,8 +55,8 @@ def test_skip_tests_admits_only_smoke_skips():
 def test_skip_signed_admits_only_updater_skips():
     skipped = _skipped(UPDATERS)
     require_canary_success(_needs(**skipped), list(REQUIRED), skip_signed=True)
-    with pytest.raises(ValueError, match="publish-darwin-updater=failure"):
-        require_canary_success(_needs(**{**skipped, "publish-darwin-updater": "failure"}),
+    with pytest.raises(ValueError, match="publish-win32-updater=failure"):
+        require_canary_success(_needs(**{**skipped, "publish-win32-updater": "failure"}),
                                list(REQUIRED), skip_signed=True)
     with pytest.raises(ValueError, match="smoke-darwin-arm64=skipped"):
         require_canary_success(_needs(**{**skipped, "smoke-darwin-arm64": "skipped"}),
@@ -127,20 +127,20 @@ def test_admit_transaction_passes_dispatch_flags_to_the_shared_gate(monkeypatch)
     assert set(seen[0][1]) == set(channel_releases.CANARY_NEEDS)
 
 
-def test_workflow_passes_skip_flags_to_both_gates():
+def test_workflow_passes_skip_flags_to_the_gate():
     jobs = nastech_yaml.safe_load(
         (ROOT / ".github/workflows/desktop-bundled-release.yml").read_text())["jobs"]
-    publish = jobs["publish-canary"]
-    step = next(s for s in publish["steps"]
-                if s.get("name") == "Publish the admitted canary and advance its protected head")
+    # Canary publication rides the stable pipeline now; the retired direct
+    # publish-canary gate is gone and builds-table carries the one workflow
+    # canary gate that consumes the dispatch skip flags.
+    assert "publish-canary" not in jobs
     # The post-build commit receipt step is retired: commit receipts are staged
     # by the stage-commit jobs and read back by publish-commit.
     assert not any("commit_build receipt" in s.get("run", "")
                    for s in jobs["commit-builds-summary"]["steps"])
     gate = next(s for s in jobs["builds-table"]["steps"]
                 if s.get("name") == "Preserve release success gate")
-    for step_with_gate in (step, gate):
-        assert step_with_gate["env"]["SKIP_TESTS"] == "${{ inputs.skip-tests }}"
-        assert step_with_gate["env"]["SKIP_SIGNED"] == "${{ inputs.skip-signed }}"
+    assert gate["env"]["SKIP_TESTS"] == "${{ inputs.skip-tests }}"
+    assert gate["env"]["SKIP_SIGNED"] == "${{ inputs.skip-signed }}"
     assert "require_canary_success_env" in gate["run"]
     assert "require_success" not in gate["run"]

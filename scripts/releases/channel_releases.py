@@ -31,8 +31,7 @@ CANARY_NEEDS = ("validate", "build-win32-x64", "build-win32-arm64",
                 "build-darwin-arm64",
                 "build-linux-x64", "build-linux-arm64", "builds-table",
                 "assemble-win32-bundle", "smoke-darwin-arm64",
-                "smoke-win32-arm64", "smoke-win32-x64",
-                "publish-darwin-updater")
+                "smoke-win32-arm64", "smoke-win32-x64")
 
 
 def select_channel(publisher: ChannelPublisher, policy: str) -> str:

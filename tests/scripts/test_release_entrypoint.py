@@ -184,7 +184,7 @@ def test_release_output_names_the_ci_run_and_the_publish_step():
     # The default set names what it leaves out: this fork builds no Store bundle, and it
     # tests no desktop package it cannot sign.
     assert "Not built: windows-store." in text
-    assert "Not tested: linux, smoke, upgrade" in text
+    assert "Not tested: smoke, upgrade" in text
 
     automatic = next_steps({**result, "autopublish": True})
     assert "Autopublish is on" in automatic
@@ -193,7 +193,7 @@ def test_release_output_names_the_ci_run_and_the_publish_step():
     # --only windows,docker: no tests, no macOS, and a partial desktop set never moves the channel.
     windows = next_steps({**result, "lanes": lane_set.select(only=["windows", "docker"])})
     assert "Not built: windows-store, macos-arm64, termux." in windows
-    assert "Not tested: linux, ci, nix, docker-tests, pm-bundle, windows-live, install-e2e, bootstrap-version, smoke, upgrade" in windows
+    assert "Not tested: ci, nix, docker-tests, pm-bundle, windows-live, install-e2e, bootstrap-version, smoke, upgrade" in windows
     assert "partial desktop release" in windows
     assert "\033[" not in windows
     assert "\033[1mNot tested" in next_steps({**result, "lanes": lane_set.select(without=["ci"])}, bold=True)
