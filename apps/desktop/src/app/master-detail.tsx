@@ -2,8 +2,8 @@ import { useStore } from '@nanostores/react'
 import {
   Children,
   type CSSProperties,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type PointerEvent as ReactPointerEvent,
   useEffect,
   useRef,
   useState

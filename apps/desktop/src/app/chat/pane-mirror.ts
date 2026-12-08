@@ -7,7 +7,7 @@
  */
 
 import type { ReadableAtom } from 'nanostores'
-import type { PointerEvent as ReactPointerEvent, ReactElement, ReactNode } from 'react'
+import type { ReactElement, ReactNode, PointerEvent as ReactPointerEvent } from 'react'
 
 import { setTreePaneParked } from '@/components/pane-shell/tree/parked-panes'
 import type { TabActionsMenu } from '@/components/pane-shell/tree/renderer/track-model'

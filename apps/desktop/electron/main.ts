@@ -24,6 +24,8 @@ import {
   clipboard,
   crashReporter,
   dialog,
+  net as electronNet,
+  webContents as electronWebContents,
   globalShortcut,
   ipcMain,
   type IpcMainEvent,
@@ -31,7 +33,6 @@ import {
   Menu,
   type MenuItemConstructorOptions,
   nativeTheme,
-  net as electronNet,
   powerMonitor,
   powerSaveBlocker,
   protocol,
@@ -39,8 +40,7 @@ import {
   screen,
   session,
   shell,
-  systemPreferences,
-  webContents as electronWebContents
+  systemPreferences
 } from 'electron'
 import type { BrowserWindowConstructorOptions, Session } from 'electron'
 
@@ -247,7 +247,7 @@ import { preReadyDockLaunchSteps } from './dock-launch-order'
 import { embedHostOrigin } from './embed-host'
 import { installEmbedReferer } from './embed-referer'
 import { createAmbientClaimArbiter } from './event-dedupe'
-import { type ExternalOpenDeps, openExternalUrl as externalOpen, reportPreOpenStatFailure } from './external-open'
+import { openExternalUrl as externalOpen, type ExternalOpenDeps, reportPreOpenStatFailure } from './external-open'
 import {
   buildTerminalScript,
   resolveTerminalLaunch,
@@ -692,9 +692,9 @@ import {
   bindGeometryPersistence,
   computeWindowOptions,
   debounce,
+  sanitizeWindowState,
   MIN_HEIGHT as WINDOW_MIN_HEIGHT,
   MIN_WIDTH as WINDOW_MIN_WIDTH,
-  sanitizeWindowState,
   windowSize
 } from './window-state'
 import { hiddenWindowsChildOptions } from './windows-child-options'
