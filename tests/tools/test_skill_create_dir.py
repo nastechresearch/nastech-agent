@@ -19,9 +19,6 @@ def isolated_home(tmp_path, monkeypatch):
     (home / "skills").mkdir(parents=True)
     monkeypatch.setenv("NASTECH_HOME", str(home))
 
-    import nastech_constants
-    monkeypatch.setattr(nastech_constants, "_nastech_home_cache", None, raising=False)
-
     from agent import skill_utils as su
     su._external_dirs_cache_clear()
 

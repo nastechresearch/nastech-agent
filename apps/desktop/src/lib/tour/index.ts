@@ -7,7 +7,7 @@
  * - Your own curated tours, via this module:
  *
  * ```ts
- * import { startTour, showTourStep, stopTour } from '@/lib/tour'
+ * import { showTourStep, startTour, stopTour } from '@/lib/tour'
  *
  * startTour([
  *   { selector: '[data-tour="composer"]', title: 'Composer', text: 'Type here.' },

@@ -38,6 +38,14 @@ async def test_claim_pending_read_keeps_the_owner_loop_ticking(tmp_path, monkeyp
             time.sleep(SLOW_S)  # health: allow HX013 -- the slow storage read IS the stall under test
         return real(*args, **kwargs)
     monkeypatch.setattr(SQLiteAdmissionRepository, 'list', slow_list)
+    real_claim = SQLiteAdmissionRepository.claim
+
+    def claim(*args, **kwargs):
+        # Slow only the claim's own reads: the stamp's viewer publish after the commit reads on the
+        # loop by design (under the stream lock), and slowing it made the verdict a ready-queue race.
+        slow.clear()
+        return real_claim(*args, **kwargs)
+    monkeypatch.setattr(SQLiteAdmissionRepository, 'claim', claim)
     gaps = []
 
     async def tick():
@@ -58,7 +66,4 @@ async def test_claim_pending_read_keeps_the_owner_loop_ticking(tmp_path, monkeyp
         db.close()
     assert first['admission_id'] == row.admission_id
     assert claimed and claimed['admission_id'] == row.admission_id and claimed['status'] == 'started'
-    # The read must not block the owner loop: a synchronous-on-loop read would stall for ~SLOW_S.
-    # CI runners can be heavily contended (parallel workers, GC/scheduler pauses), so allow jitter
-    # while still catching the 2s loop-blocking regression this test guards.
-    assert max(gaps) < 1.0, f'owner loop stalled {max(gaps):.2f}s behind the claim read'
+    assert max(gaps) < 0.2, f'owner loop stalled {max(gaps):.2f}s behind the claim read'

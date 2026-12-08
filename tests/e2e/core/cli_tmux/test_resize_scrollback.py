@@ -27,6 +27,7 @@ import pytest
 
 from tests.e2e.core.cli_tmux._classic import require_tmux
 from tests.fakes.fake_llm_provider import FakeLLMServer, Text, write_nastech_home
+from tests.fixtures.child_env import nastech_child_env
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 WORDS = {1: 60, 2: 260, 3: 130}
@@ -37,7 +38,6 @@ def _reply(turn: int) -> str:
     return "\n".join(" ".join(words[j:j + 21]) for j in range(0, len(words), 21))
 
 
-@pytest.mark.live_system_guard_bypass  # failure diagnostics SIGABRT the test's own tmux pane, reparented to init
 def test_resizes_keep_each_transcript_line_once_in_tmux_scrollback(tmp_path: Path) -> None:
     require_tmux()
     sock = f"nastech-e2e-{uuid.uuid4().hex[:8]}"
@@ -99,7 +99,7 @@ def test_resizes_keep_each_transcript_line_once_in_tmux_scrollback(tmp_path: Pat
 
     with llm:
         write_nastech_home(home / ".nastech", llm.base_url)
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("NASTECH_", "TMUX"))}
+        env = nastech_child_env(lambda k: not k.startswith(("NASTECH_", "TMUX")))
         env.update(HOME=str(home), NASTECH_HOME=str(home / ".nastech"), PYTHONPATH=str(REPO_ROOT),
                    TERM="xterm-256color", NASTECH_STATE_DB_GUARD_BYPASS="1", PYTHONFAULTHANDLER="1")
         argv = [sys.executable, "-m", "nastech_cli.main", "chat", "--cli", "--yolo"]
@@ -114,7 +114,7 @@ def test_resizes_keep_each_transcript_line_once_in_tmux_scrollback(tmp_path: Pat
             # text + Enter in one read, which it takes for a pasted newline — the question sits
             # unsent in a two-line draft. The status bar is painted by the running app, in raw mode;
             # its separator after the model differs by layout (glyph `·`, classic `│`), so match the name.
-            wait_for("\U00013103 fake-model", timeout=120)
+            wait_for("\u2624 fake-model", timeout=120)
             time.sleep(2.0)
 
             ask(1)
@@ -139,13 +139,9 @@ def test_resizes_keep_each_transcript_line_once_in_tmux_scrollback(tmp_path: Pat
 
     # A streaming-preview row painted as tmux narrowed may have been re-wrapped or clipped: it is
     # left rather than erased (a stale chrome row is benign, an erased transcript row is lost) —
-    # at most one per mid-stream recovery: the drag's and each step's (#95375). The preview may
-    # render as an ellipsis-prefixed fragment or as a spinner/status chrome row carrying a snippet.
+    # at most one per mid-stream recovery: the drag's and each step's (#95375).
     lines = final.split("\n")
-    stale_preview = [
-        line for line in lines
-        if line.lstrip().startswith("\u2026") or (line.lstrip().startswith("─") and "…" in line)
-    ]
+    stale_preview = [line for line in lines if line.lstrip().startswith("\u2026")]
     assert len(stale_preview) <= 3, final
     words = Counter(re.findall(r"\bt\dw\d{3}\b", "\n".join(ln for ln in lines if ln not in stale_preview)))
     expected = {f"t{t}w{i:03d}" for t, n in WORDS.items() for i in range(n)}

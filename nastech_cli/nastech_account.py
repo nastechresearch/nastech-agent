@@ -12,6 +12,8 @@ from dataclasses import dataclass, field, fields
 from datetime import datetime, timezone, UTC
 from typing import Any, Literal, Optional
 
+from nastech_cli.nastech_billing import BillingLookupFailure, classify_billing_lookup_failure
+
 
 NastechAccountInfoSource = Literal["jwt", "account_api", "inference_key", "none", "error"]
 
@@ -134,6 +136,8 @@ class NastechPortalAccountInfo:
     raw_claims: Optional[dict[str, Any]] = None
     raw_account: Optional[dict[str, Any]] = None
     error: Optional[str] = None
+    # Set with ``source="error"``: whether the failed lookup was a refused credential or an outage.
+    failure: Optional[BillingLookupFailure] = None
     # NAS account tier claim; ``"anonymous"`` is the free tier (no Nastech account behind it).
     account_tier: Optional[str] = None
     # Portal ``managed_tools`` (JWT claim and account API): the portal has enabled connectors for
@@ -219,10 +223,10 @@ def format_usage_window_block_guidance(account_info: Optional[NastechPortalAccou
     action = credits_action(getattr(window, "keep_going_on_credits", None),
                             int(purchased * 1_000_000) if isinstance(purchased, (int, float)) else None)
     if action == USE_CREDITS:
-        return f"Turn on Keep going in /topup to use your credits now: {nastech_portal_billing_url(account_info)}"
+        return f"Turn on Keep going in /billing topup to use your credits now: {nastech_portal_billing_url(account_info)}"
     if action == ADD_CREDITS_AND_KEEP_GOING:
         # With the setting off the gateway refuses whatever the balance, so a top-up alone won't do.
-        return f"Add credits and turn on Keep going in /topup to keep going now: {nastech_portal_billing_url(account_info)}"
+        return f"Add credits and turn on Keep going in /billing topup to keep going now: {nastech_portal_billing_url(account_info)}"
     lines = [f"Add credits to keep going now: {nastech_portal_topup_url(account_info)}"]
     if getattr(window, "auto_top_up_enabled", None) is False:
         lines.append("Turn on auto top-up in the same place so this doesn't stop you next time.")
@@ -363,7 +367,7 @@ def get_nastech_portal_account_info(*, force_fresh: bool = False, min_jwt_ttl_se
 
         state = get_provider_auth_state("nastech") or {}
     except Exception as exc:
-        return _error_info(error=exc, logged_in=False)
+        return _error_info(error=exc, logged_in=False, failure=classify_billing_lookup_failure(exc))
 
     # A guest that has only used connectors holds just a connectors-only token (same claims). With
     # the free tier off a guest is not an account login: the pool and logged-out answers apply.
@@ -490,7 +494,7 @@ def _fresh_account_info(state: dict[str, Any], force_fresh: bool, portal_base_ur
                 _account_info_identity = identity
         return info
     except Exception as exc:
-        return _error_info(error=exc, logged_in=bool(state.get("access_token")),
+        return _error_info(error=exc, logged_in=bool(state.get("access_token")), failure=classify_billing_lookup_failure(exc),
                            portal_base_url=portal_base_url, account_tier=_coerce_str(state.get("account_tier")))
 
 
@@ -550,7 +554,8 @@ def _info_from_oauth_pool(
     try:
         return _info_from_fetched_account(access_token, state, entry_portal_url)
     except Exception as exc:
-        return _error_info(error=exc, logged_in=True, portal_base_url=entry_portal_url,
+        return _error_info(error=exc, logged_in=True, failure=classify_billing_lookup_failure(exc),
+                           portal_base_url=entry_portal_url,
                            account_tier=_coerce_str(state.get("account_tier")))
 
 
@@ -561,11 +566,11 @@ def _info_from_fetched_account(
     payload = _fetch_nastech_account_info(access_token, portal_base_url)
     tier = _coerce_str(state.get("account_tier"))
     if not payload:
-        return _error_info(error="empty_account_response", logged_in=True,
+        return _error_info(error="empty_account_response", logged_in=True, failure=BillingLookupFailure.RETRYABLE,
                            portal_base_url=portal_base_url, account_tier=tier)
     if isinstance(payload.get("error"), str):
         return _error_info(
-            error=payload["error"] or "account_response_error", logged_in=True,
+            error=payload["error"] or "account_response_error", logged_in=True, failure=BillingLookupFailure.RETRYABLE,
             portal_base_url=portal_base_url, raw_account=payload, account_tier=tier,
         )
     return _info_from_account_payload(payload, state=state, portal_base_url=portal_base_url)
@@ -702,7 +707,7 @@ def _subscription_from_payload(value: Any) -> Optional[NastechPortalSubscription
 
 
 def _error_info(
-    *, error: object, logged_in: bool, portal_base_url: Optional[str] = None,
+    *, error: object, logged_in: bool, failure: BillingLookupFailure, portal_base_url: Optional[str] = None,
     raw_account: Optional[dict[str, Any]] = None, account_tier: Optional[str] = None,
 ) -> NastechPortalAccountInfo:
     """A failed-lookup snapshot. ``account_tier`` is carried through when the caller still holds the
@@ -710,7 +715,7 @@ def _error_info(
     than billing or re-login guidance."""
     return NastechPortalAccountInfo(
         logged_in=logged_in, source="error", fresh=False, portal_base_url=portal_base_url,
-        raw_account=raw_account, error=str(error), account_tier=account_tier,
+        raw_account=raw_account, error=str(error), failure=failure, account_tier=account_tier,
     )
 
 

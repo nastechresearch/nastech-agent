@@ -1,15 +1,28 @@
 ---
 sidebar_position: 15
 title: "Nastech Web Dashboard"
-description: "Browser-based administration panel for managing configuration, API keys, MCP servers, messaging pairing, webhooks, the gateway, memory, credentials, sessions, logs, analytics, cron jobs, and skills"
+sidebar_label: "Web Dashboard (Deprecated)"
+description: "Deprecated browser-based administration panel — replaced by the gateway Webapp (nastech webapp) and Nastech Desktop"
 ---
 
 # Nastech Web Dashboard
 
-The web dashboard is a browser-based UI for managing your Nastech Agent installation. Instead of editing YAML files or running CLI commands, you can configure settings, manage API keys, and monitor sessions from a clean web interface.
+:::warning Deprecated — slated for removal
+The standalone web dashboard (`nastech dashboard`) is **deprecated and being removed**. Use the gateway's
+[Webapp](../desktop.md#use-the-desktop-workspace-from-a-browser) (`nastech webapp`) or [Nastech Desktop](../desktop.md)
+instead, and configure remote sign-in with [Webapp Authentication](./webapp-auth.md) (`nastech webapp register` /
+`nastech webapp password`).
+
+To migrate an existing dashboard backend to the gateway, preview the move with
+`nastech gateway migrate --backends --apply --dry-run` (see
+[Moving a dashboard backend to the gateway](#moving-a-dashboard-backend-to-the-gateway)). `nastech serve` is also
+deprecated for hosting chats: the gateway is the supported backend for Nastech Desktop, the Webapp, and the mobile apps.
+:::
+
+The web dashboard is a legacy browser-based UI for managing your Nastech Agent installation.
 
 :::tip
-Hosted-mode auth uses Nastech Portal OAuth; if you also want the dashboard to talk to a real backend, `nastech setup --portal` wires up the model and tool gateway too. See [Nastech Portal](../../integrations/nastech-portal.md).
+For remote sign-in on new setups, use [Webapp Authentication](./webapp-auth.md) (`nastech webapp register`). If you also want Nastech Portal to wire up the model and tool gateway, see [Nastech Portal](../../integrations/nastech-portal.md).
 :::
 
 ## Quick Start
@@ -28,34 +41,33 @@ This starts a local web server and opens `http://127.0.0.1:9119` in your browser
 | `--host` | `127.0.0.1` | Bind address |
 | `--no-open` | — | Don't auto-open the browser |
 | `--insecure` | off | **Deprecated / no-op.** Formerly bypassed auth on a non-loopback bind; it no longer disables authentication — a public bind always requires an auth provider (password or OAuth) |
-| `--isolated` | off | When launched from a named profile (`worker dashboard`), run a dedicated per-profile server instead of routing to the machine dashboard. It lists only that profile; this is not a security boundary (see [Managing multiple profiles](#managing-multiple-profiles)) |
+| `--isolated` | off | When launched from a named agent (`worker dashboard`), run a dedicated per-agent server instead of routing to the machine dashboard. It lists only that agent; this is not a security boundary (see [Managing multiple agents](#managing-multiple-profiles)) |
 
 ```bash
 # Custom port
 nastech dashboard --port 8080
 
-# Bind to all interfaces (use with caution on shared networks)
-nastech dashboard --host 0.0.0.0
-
 # Start without opening browser
 nastech dashboard --no-open
 ```
 
-## Managing multiple profiles
+For remote/non-loopback browser access, use the gateway Webapp (`nastech webapp register` or `nastech webapp password`, followed by `nastech webapp --host 0.0.0.0`) — see [Webapp Authentication](./webapp-auth.md).
+
+## Managing multiple agents {#managing-multiple-profiles}
 
 The dashboard is a **machine-level** management surface: one server manages
-every [profile](../profiles.md) on the machine. A profile switcher in the
-sidebar (visible whenever more than one profile exists) decides which
-profile the management pages read and write — Config, API Keys, Skills,
-MCP, Models, and the Chat tab all follow it. While a profile other than
-the dashboard's own is selected, an amber banner names the managed profile
+every [agent](../profiles.md) on the machine. An agent switcher in the
+sidebar (visible whenever more than one agent exists) decides which
+agent the management pages read and write — Config, API Keys, Skills,
+MCP, Models, and the Chat tab all follow it. While an agent other than
+the dashboard's own is selected, an amber banner names the managed agent
 so the write target is never ambiguous.
 
 The selection lives in the URL (`?profile=<name>`), so deep links like
 `http://127.0.0.1:9119/skills?profile=worker` land with the switcher
 preselected and survive refresh.
 
-Launching the dashboard from a profile alias routes to the machine
+Launching the dashboard from an agent alias routes to the machine
 dashboard instead of starting a second server:
 
 ```bash
@@ -67,39 +79,39 @@ worker dashboard
 A dashboard started this way keeps `worker` as its fallback scope for the
 whole server lifetime: a deep link that omits `?profile=` (for example a
 `/chat?resume=<id>` link) still opens under `worker`, so the embedded chat
-sees that profile's MCP servers, model and skills. An explicit `?profile=`
+sees that agent's MCP servers, model and skills. An explicit `?profile=`
 in the URL always wins.
 
-Pass `--isolated` to opt out and run a dedicated server for that profile
-(the pre-unification behavior). Its profile list, `/api/status` profile
-names, unified session sidebar and the Desktop profile rail (and so its
-SOUL editor) show only the launch profile.
+Pass `--isolated` to opt out and run a dedicated server for that agent
+(the pre-unification behavior). Its agent list, `/api/status` agent
+names, unified session sidebar and the Desktop agent rail (and so its
+SOUL editor) show only the launch agent.
 
 :::warning `--isolated` is not a security boundary
 `--isolated` is a routing and operations convenience, not tenant isolation.
-Every profile under one OS user can read every other profile's files: on
-the dedicated server, routes that take a profile selector, `/api/fs/*` and
-the agent's own terminal and file tools can still reach sibling profiles
-(`~/.nastech/profiles/*`). Different auth per profile's server
+Every agent under one OS user can read every other agent's files: on
+the dedicated server, routes that take an agent selector, `/api/fs/*` and
+the agent's own terminal and file tools can still reach sibling agents
+(`~/.nastech/profiles/*`). Different auth per agent's server
 does not change that. To keep people's data apart (family members,
 customers, teams), run each tenant's Nastech as a **separate OS user** or in
 a **separate container**. See [SECURITY.md](https://github.com/NastechResearch/nastech-agent/blob/main/SECURITY.md) §2.2.
 :::
 
 The **Chat** tab follows the switcher too: a scoped chat spawns its PTY
-child with the selected profile's `NASTECH_HOME`, so the conversation runs
-with that profile's model, skills, memory, and session history. Switching
-profiles starts a fresh terminal session.
+child with the selected agent's `NASTECH_HOME`, so the conversation runs
+with that agent's model, skills, memory, and session history. Switching
+agents starts a fresh terminal session.
 
-Hub actions (skill install/update/uninstall, MCP install, toolset setup)
-run with the target profile's own secret scope — its `.env` and configured
+Hub actions (skill install/update/uninstall, MCP add, toolset setup)
+run with the target agent's own secret scope — its `.env` and configured
 secret sources — not the dashboard process's environment; this includes
-actions targeting the `default` profile from the machine dashboard.
+actions targeting the `default` agent from the machine dashboard.
 
-What stays per-profile and is *not* absorbed by the switcher: gateway
-processes (manage them via `nastech -p <name> gateway …`), each profile's
+What stays per-agent and is *not* absorbed by the switcher: gateway
+processes (manage them via `nastech -p <name> gateway …`), each agent's
 session database, and cron schedulers (the Cron page already aggregates
-across profiles with its own filter).
+across agents with its own filter).
 
 ## Prerequisites
 
@@ -164,9 +176,9 @@ The **Chat** tab embeds the full Nastech TUI (the same interface you get from `n
 
 **Resume an existing session:** from the **Sessions** tab, click the play icon (▶) next to any session. That jumps to `/chat?resume=<id>` and launches the TUI with `--resume`, loading the full history.
 
-**Session switcher (right rail):** the Chat tab carries its own ChatGPT-style conversation list in a thin right rail beside the terminal, so you can swap conversations without leaving the page. The rail stacks the model picker on top and the session list directly below it; the terminal takes up most of the screen. The list shows your most recent sessions for the active profile — title (falling back to a message preview), relative last-active time, message count, and the source channel for non-CLI sessions. Click any row to resume it in place (the terminal respawns with that conversation's history); the active session is highlighted. **New chat** starts a fresh session, and a refresh control re-pulls the list. The rail is read-only for switching — delete, rename, export, and bulk cleanup still live on the **Sessions** tab. On narrow screens it folds into a slide-over panel.
+**Session switcher (right rail):** the Chat tab carries its own ChatGPT-style conversation list in a thin right rail beside the terminal, so you can swap conversations without leaving the page. The rail stacks the model picker on top and the session list directly below it; the terminal takes up most of the screen. The list shows your most recent sessions for the active agent — title (falling back to a message preview), relative last-active time, message count, and the source channel for non-CLI sessions. Click any row to resume it in place (the terminal respawns with that conversation's history); the active session is highlighted. **New chat** starts a fresh session, and a refresh control re-pulls the list. The rail is read-only for switching — delete, rename, export, and bulk cleanup still live on the **Sessions** tab. On narrow screens it folds into a slide-over panel.
 
-**Workspace picker:** a fresh chat starts wherever the dashboard process was launched — useless when you are driving Nastech from a phone and want it in `~/code/foo`. The rail's **workspace** selector lists the same directories the Desktop sidebar knows: your explicit projects (`nastech projects`) and every discovered git repository (session-derived plus the `desktop.repo_scan_roots` scan), most recently active first, with an **Other path…** entry for anything else. The choice is remembered per profile and applies to the next **New chat** (a resumed session keeps its own working directory); the rescan button re-walks the discovery roots on the host, so a repo you just cloned over SSH shows up without a restart. A path that no longer exists is refused with an error instead of silently starting in the launch directory. Backed by `GET /api/chat/workspaces` and the `cwd` parameter of the `/api/pty` WebSocket.
+**Workspace picker:** a fresh chat starts wherever the dashboard process was launched — useless when you are driving Nastech from a phone and want it in `~/code/foo`. The rail's **workspace** selector lists the same directories the Desktop sidebar knows: your explicit projects (`nastech projects`) and every discovered git repository (session-derived plus the `desktop.repo_scan_roots` scan), most recently active first, with an **Other path…** entry for anything else. The choice is remembered per agent and applies to the next **New chat** (a resumed session keeps its own working directory); the rescan button re-walks the discovery roots on the host, so a repo you just cloned over SSH shows up without a restart. A path that no longer exists is refused with an error instead of silently starting in the launch directory. Backed by `GET /api/chat/workspaces` and the `cwd` parameter of the `/api/pty` WebSocket.
 
 **Prerequisites:**
 
@@ -180,7 +192,7 @@ To point [Nastech Desktop](#connecting-nastech-desktop-to-a-remote-backend) at a
 
 ### Connecting Nastech Desktop to a remote backend
 
-Nastech Desktop normally launches its own local backend, but it can also attach to a dashboard running on a remote machine (a VM, a homelab box, etc.) via **Settings → Gateways → Remote gateway**. This is the most common source of "Desktop says the backend is ready but chat never works" reports, because Desktop's readiness check verifies less than the live chat connection actually needs.
+Nastech Desktop normally launches its own local backend, but it can also attach to a dashboard running on a remote machine (a VM, a homelab box, etc.) via **Settings → Machines → Remote machine**. This is the most common source of "Desktop says the backend is ready but chat never works" reports, because Desktop's readiness check verifies less than the live chat connection actually needs.
 
 :::info Prerequisite: a `nastech dashboard` must be running on the remote host
 The "remote backend" Desktop connects to **is** a `nastech dashboard` process running on the remote machine — the same server this page documents. It has to be up and reachable before any of the steps below matter; Desktop attaches to it, it doesn't start it for you. Keep it running under `systemd`/`tmux`/etc. so it survives logout and reboots. The **gateway** (Telegram/Discord/Slack/etc.) is a *separate* long-running process — start it independently if you rely on messaging channels; it is not the thing the desktop app connects to.
@@ -188,12 +200,14 @@ The "remote backend" Desktop connects to **is** a `nastech dashboard` process ru
 
 Desktop's "remote backend is ready" probe only hits `GET /api/status`, which is a public endpoint — it answers as soon as *any* dashboard is running on the host. The live chat connection is a **separate** WebSocket to `/api/ws` (and `/api/pty`), and that socket is gated by two more checks the status probe never touches:
 
-1. **You must be authenticated.** When the dashboard is bound to a non-loopback address it engages its auth gate. Protect it with a username and password (the bundled [username/password provider](#usernamepassword-provider-no-oauth-idp)); Desktop signs in once and reuses the resulting session for the WebSocket via a single-use ticket. Without a configured provider, a non-loopback dashboard **fails closed at startup**.
-2. **The bind host must allow the client and match the Host header.** A loopback bind (`127.0.0.1`) only accepts loopback clients, so a remote machine is rejected at the socket layer regardless of credentials. Bind to a non-loopback address (`--host 0.0.0.0`) so the peer-IP guard lets the remote client through. The remote URL you enter in Desktop must reach the dashboard by the same host it bound to — the DNS-rebinding guard requires the Host header to match.
+1. **You must be authenticated.** When bound to a non-loopback address it engages the sign-in gate (see [Webapp Authentication](./webapp-auth.md)). Desktop signs in once and reuses the resulting session for the WebSocket via a single-use ticket. Without a configured provider, a non-loopback listener **fails closed at startup**.
+2. **The bind host must allow the client and match the Host header.** A loopback bind (`127.0.0.1`) only accepts loopback clients, so a remote machine is rejected at the socket layer regardless of credentials. Bind to a non-loopback address (`--host 0.0.0.0`) so the peer-IP guard lets the remote client through. The remote URL you enter in Desktop must reach the server by the same host it bound to — the DNS-rebinding guard requires the Host header to match.
 
 #### Remote dashboard setup
 
-Set a username and password, then run the dashboard bound to a reachable address. For a `systemd` service:
+For new remote setups, prefer the gateway Webapp (`nastech webapp register` or `nastech webapp password`, followed by `nastech webapp --host 0.0.0.0`) — see [Webapp Authentication](./webapp-auth.md) and [Desktop → Connecting to a remote backend](../desktop.md#connecting-to-a-remote-backend).
+
+If you still run a legacy `nastech dashboard` under `systemd`:
 
 ```ini
 [Service]
@@ -212,15 +226,7 @@ serve your typed `--host`/`--port` with, it refuses with exit 78 and names the o
 backend, or give the service its own dedicated server with `--isolated`. The Desktop app's own
 loopback backends never claim host ownership, so the two can coexist without either flag.
 
-with `~/.nastech/.env` containing:
-
-```bash
-NASTECH_DASHBOARD_BASIC_AUTH_USERNAME=admin
-NASTECH_DASHBOARD_BASIC_AUTH_PASSWORD=choose-a-strong-password
-NASTECH_DASHBOARD_BASIC_AUTH_SECRET=<32+ random bytes; openssl rand -base64 32>
-```
-
-Then in Desktop enter the **Remote URL** (e.g. `http://VM_IP:9119`) and **Sign in** with that username and password. See the [username/password provider](#usernamepassword-provider-no-oauth-idp) section for the full configuration surface.
+Configure a sign-in provider (`nastech webapp password` or `NASTECH_DASHBOARD_BASIC_AUTH_*` in `~/.nastech/.env`), then in Desktop enter the **Remote URL** (e.g. `http://VM_IP:9119`) and **Sign in**. See [Webapp Authentication → Username and password](./webapp-auth.md#username-password) for the full configuration surface.
 
 :::tip Verify the gate is on before retrying Desktop
 From any machine, check that the dashboard advertises the username/password provider:
@@ -236,7 +242,31 @@ curl -s http://VM_IP:9119/api/status | jq '.auth_required, .auth_providers'
 - `auth_required: true` but no `"basic"` provider → the username/password env vars aren't loaded. Fix those first.
 :::
 
-If `/api/status` shows the gate is on with the `"basic"` provider and Desktop *still* fails to connect after signing in, the issue is past basic setup — grab a fresh `desktop.log` (Settings → Gateways → Open logs) plus the dashboard's logs from the same retry window and look for the `/api/ws` close code (4403 = chat WS rejected by the request guard, e.g. Host/peer mismatch; 4401 = the WS ticket didn't authenticate).
+If `/api/status` shows the gate is on with the `"basic"` provider and Desktop *still* fails to connect after signing in, the issue is past basic setup — grab a fresh `desktop.log` (Settings → Machines → Open logs) plus the dashboard's logs from the same retry window and look for the `/api/ws` close code (4403 = chat WS rejected by the request guard, e.g. Host/peer mismatch; 4401 = the WS ticket didn't authenticate).
+
+#### Dashboard chats run in the gateway (`dashboard.sessions`)
+
+By default (`dashboard.sessions: gateway`, or unset) a standalone `nastech serve` / `nastech dashboard` hands each `/api/ws` chat to the gateway that owns the same agent instead of running it in its own process. To keep the old behavior, where serve runs each chat turn itself beside the gateway, set it in `config.yaml`:
+
+```yaml
+dashboard:
+  sessions: legacy   # gateway (default) | legacy (false/off/no also mean legacy); read once when serve starts
+```
+
+On an agent that Nastech Cloud runs (the Portal sets `NASTECH_HOSTING=nastech_cloud`) the default is `legacy`: the dashboard keeps running its own chats, as before, unless that agent's config sets `dashboard.sessions: gateway`.
+
+**Starting the dashboard starts a sessions-only gateway.** With the default, starting `nastech dashboard` or `nastech serve` starts this agent's gateway if none is running. A gateway the dashboard starts this way serves chats only: it does not connect the messaging platforms configured for the agent (Telegram, Discord, Slack and the rest) and does not run scheduled (cron) jobs on their schedule. **Run now** on the Cron page still works through it. It exits on its own once idle after the dashboard stops. If a gateway is already running (an installed gateway service, `nastech gateway run`, or the one Nastech Desktop starts), the dashboard uses it as it is, and if a gateway service is installed but stopped, the dashboard starts that service, which is the full gateway. Starting the full gateway later (an installed gateway service, `nastech gateway run`, Nastech Desktop, or `nastech webapp`) replaces the sessions-only one, so your bots and scheduled jobs come up. Set `dashboard.sessions: legacy` to keep the old behavior, where the dashboard runs chats itself and starts no gateway.
+
+With `gateway`, each `/api/ws` socket is piped to that agent's gateway, which admits and runs every turn, so a turn keeps going when serve restarts or stops (except with `local_runtime.enabled` when serve started the managed local model server, which stops with serve). Serve starts the gateway when it starts and whenever a chat connects and none runs, and keeps it up while serve runs. A gateway you stop yourself stays stopped until a chat connects again; one serve started exits on its own once idle after serve stops. Hosted Bot rooms ride the same piped socket, so serve does not run its own hosted-room service beside the gateway.
+
+- **Cron Run now:** the dashboard's Run now is handed to the gateway too, which runs the job with its live messaging connections. When no gateway answers, it returns `503` naming the relay's reason (the one `session_relay` shows on `GET /api/status`) and runs nothing.
+- **`?profile=`:** a client's `/api/ws?profile=<name>` is honored, so its new chats land in that agent. With `legacy` the in-process path ignores it and they land in serve's own agent.
+- **Unreachable gateway:** the socket closes with code `4513` and a named reason, also shown as `session_relay` on `GET /api/status`. `4514` means the gateway's socket ended without a close frame.
+- **Session maintenance:** while a gateway owns the agent, the Sessions page's bulk delete, **Delete empty** and prune are carried out by that gateway; serve never writes the session store beside it. A backup import still needs the gateway stopped.
+- **Not relayed:** the terminal socket (`/api/console`) still runs in serve's own process.
+- **Hosts where serve may not start a gateway** (an elevated Windows service session, a NixOS / Home Manager install whose gateway is its own unit): while no gateway runs, chats stay in serve's process as with `legacy`, and `session_relay.state` reads `local`.
+- **Older clients:** the old request shapes (a prompt with no submission id, `session.activate`, lazy resumes, old `session.create` options) are rewritten for the gateway, and approval and clarify prompts reach a client that sent one of those old shapes as the request cards it expects. A Desktop app older than v0.23.0 that only watches a session someone else started may not see those prompts; update it.
+- The local backend an older Desktop shell starts for itself always keeps the in-process path.
 
 ### Config
 
@@ -334,14 +364,14 @@ Create and manage scheduled cron jobs that run agent prompts on a recurring sche
 
 ### Profiles
 
-Create and manage [profiles](../profiles.md) — isolated Nastech instances with their own config, skills, and sessions.
+Create and manage [agents](../profiles.md) — isolated Nastech instances with their own config, skills, and sessions.
 
 - **Profile cards** — each shows its model/provider, skill count, gateway state, description, and badges (active, default, alias)
 - **Create** — name + optional clone-from-default / clone-everything / no-bundled-skills, description, and model; the dedicated Profile Builder page (`/profiles/new`) offers the full flow (model, MCPs, skills)
-- **Manage skills & tools** — jumps to the Skills page scoped to that profile (sets the sidebar profile switcher)
-- **Set as active** — flips the sticky default that **future CLI/gateway runs** pick up (same as `nastech profile use`). This does *not* change what the dashboard manages — that's the profile switcher's job
-- **Edit model / description / SOUL** — inline editors writing into that profile
-- **Rename / Delete** — named profiles only
+- **Manage skills & tools** — jumps to the Skills page scoped to that agent (sets the sidebar agent switcher)
+- **Set as active** — flips the sticky default that **future CLI/gateway runs** pick up (same as `nastech profile use`). This does *not* change what the dashboard manages — that's the agent switcher's job
+- **Edit model / description / SOUL** — inline editors writing into that agent
+- **Rename / Delete** — named agents only
 
 ### Skills
 
@@ -367,13 +397,6 @@ block in `config.yaml` that `nastech mcp` reads from.
 - **Test** — connect to a server, list its tools, and disconnect — verifies the connection before the agent depends on it
 - **Remove** — delete a server from the config
 - Secret-shaped env values are redacted in the list view
-
-**Catalog:** browse the Nastech-approved MCP servers (the bundled `optional-mcps/`
-catalog) and install any of them with one click. Entries that need API keys
-prompt for them inline; the values go to `.env`. This is the same catalog
-`nastech mcp catalog` / `nastech mcp install` use.
-
-![MCP admin page — your servers with enable/disable toggles, plus the install catalog](/img/dashboard/admin-mcp.png)
 
 ### Webhooks
 
@@ -405,8 +428,8 @@ onboards Telegram/Discord/etc. users to a paired gateway. Full parity with
 Connect Nastech to any messaging platform from the browser — full parity with
 `nastech setup gateway`. The page lists every supported channel (Telegram,
 Discord, Slack, Matrix, Mattermost, WhatsApp, Signal, BlueBubbles/iMessage,
-Email, SMS/Twilio, DingTalk, Feishu/Lark, WeCom, WeChat, QQ Bot, plus
-the API server and webhook endpoints) with its live connection status; platforms from installed plugins (Yuanbao, Home Assistant, ...) appear too.
+Email, SMS/Twilio, Feishu/Lark, plus
+the API server and webhook endpoints) with its live connection status; platforms from installed plugins (WeChat, QQ Bot, Yuanbao, DingTalk, WeCom, Home Assistant, ...) appear too.
 
 - **Configure** — open a per-platform form with exactly the fields that channel needs (bot token, app token, server URL, allowlist, etc.). Secrets render as password inputs and are stored redacted; leaving a field blank keeps the existing value. Required fields are marked and validated. A "Setup guide" link points to the platform's credential docs.
 - **Enable / disable** — toggle a channel on or off. The credential stays on disk; only the active state changes.
@@ -428,6 +451,7 @@ A consolidated administration panel for installation-wide operations:
 - **Operations** — run `doctor`, a security audit, create a backup, restore from a backup archive, update skills, show the system-prompt size breakdown, generate a support dump, or migrate config for retired settings. Each spawns a background action whose live log streams into the page.
 - **Checkpoints** — see the `/rollback` shadow store size and prune it
 - **Shell hooks** — list configured hooks with their consent + executable status, **create** a hook (event, command, matcher, timeout, with an opt-in consent grant), and remove one. Hooks run arbitrary commands, so the create form carries a security warning and the hook only fires after consent is granted.
+- **Move to a single Nastech** — shown only when an older Nastech server (`nastech dashboard` or `nastech serve`) still serves the selected agent's home, or when the last move needs reporting. See [Moving a dashboard backend to the gateway](#moving-a-dashboard-backend-to-the-gateway).
 
 ![System admin page — host stats and Nastech Portal status](/img/dashboard/admin-system-top.png)
 
@@ -440,7 +464,7 @@ Creating a shell hook (note the consent checkbox and the run-arbitrary-commands 
 ![New shell hook modal](/img/dashboard/admin-hook-create.png)
 
 :::warning Security
-The web dashboard reads and writes your `.env` file, which contains API keys and secrets. It binds to `127.0.0.1` by default — only accessible from your local machine, with no login required. Binding to any non-loopback address (including `0.0.0.0`) engages the [auth gate](#authentication-gated-mode): the server refuses to start until an auth provider (username/password or OAuth) is configured.
+The web dashboard reads and writes your `.env` file, which contains API keys and secrets. It binds to `127.0.0.1` by default — only accessible from your local machine, with no login required. Binding to any non-loopback address (including `0.0.0.0`) engages the [sign-in gate](./webapp-auth.md): the server refuses to start until an auth provider (Nastech Portal OAuth, username/password, or OIDC) is configured.
 :::
 
 ## Reporting dashboard background services
@@ -457,14 +481,329 @@ nastech gateway migrate --backends --dry-run --json   # the same report as JSON
 
 For each backend the report shows its supervisor (systemd unit name, scope and unit file; launchd
 label and plist; Nix-managed; s6 slot; container; Desktop; detached process; or unknown), the
-`NASTECH_HOME` it serves, and its ownership. Backend migration is not available yet. The report never
+`NASTECH_HOME` it serves, and its ownership. The report itself changes nothing; when one of them
+serves this home, the report ends with the command that shows the plan for moving it (see
+[Planning a move to the gateway](#planning-a-move-to-the-gateway-dry-run)). The report never
 stops, restarts or kills anything, never edits or writes a service file, unit, plist or ledger, and opens no network
 connection; it exits 0 even when a scan fails. Normal Nastech startup still runs first, as for any
 `nastech` command: it creates the `NASTECH_HOME` layout and a default `SOUL.md` if missing, records the
 install under `NASTECH_HOME/installs/`, opens `logs/agent.log` and `logs/errors.log`, and prunes
 `cache/scratch`. Running backends are found by what they run, whatever the unit is called; units
 that are enabled but not running are listed only when they are named `nastech-serve*`,
-`nastech-dashboard*` or `nastech-backend*`.
+`nastech-dashboard*` or `nastech-backend*`. On macOS a backend started through the install's `nastech`
+launcher is found too, and its `runs:` line shows the launcher's inline source as
+`'<inline launcher source>'`.
+
+### Planning a move to the gateway (dry run)
+
+```bash
+nastech gateway migrate --backends --apply --dry-run          # the plan and every blocker
+nastech gateway migrate --backends --apply --dry-run --json   # the same plan as JSON
+```
+
+The dry run prints what moving this home's old `nastech dashboard` / `nastech serve` backend onto the
+gateway's Webapp would do. The command itself changes nothing: no file, unit, plist, config, `.env` or
+process. It reads `GET /api/health` and, when sign-in is required, `GET /api/auth/providers` for
+interactive sign-in choices. A failed provider-list read leaves those choices unknown. A backend from Nastech before v2026.7.30 has no `/api/health`: the dry run then
+stops and says to restart that backend with the updated nastech, then run the dry run again. Without
+`--dry-run`, `--apply` makes the move (see
+[Moving a dashboard backend to the gateway](#moving-a-dashboard-backend-to-the-gateway)).
+
+The plan names the old backend (its supervisor, pid and address) and the address the Webapp would
+take: the same bind and port (loopback stays loopback, a wildcard stays a wildcard, one IP address
+stays that address). It says whether sign-in is required, which `NASTECH_DASHBOARD_*` settings would be
+copied into `.env` (names only; values are never printed; one `.env` already sets is not copied, and a
+`.env` line that sets a sign-in setting as a `${VAR}` template reading a VAR from outside the `.env` blocks
+the move when the gateway's service would not start with the value VAR has for the old backend (a gateway
+service not installed yet is judged as `nastech gateway install` would write it: the user manager's
+environment plus the unit's `Environment=` lines, or the LaunchAgent's variables), or when
+the old unit's `env` launcher sets VAR: put the literal value in `.env`, or set VAR where the gateway
+runs), the public URL it would copy into
+`webapp.public_url` (only one the gateway accepts; a refused one is a blocker and is not printed — and
+when an external secret source is enabled under `secrets:`, the planner never reads vault values to
+guess whether it sets `NASTECH_DASHBOARD_PUBLIC_URL`, so it blocks until `webapp.public_url` is set;
+"public" here just means the browser-facing `http://` or `https://` address used for sign-in
+callbacks and Host/Origin checks, so a LAN hostname/IP or a loopback URL such as
+`http://127.0.0.1:9119` works for local or Desktop-only setups without exposing anything to the
+internet), the
+state of the gateway service and the
+Webapp bundle, how many turns are running on the old backend, and the steps in order. To find this
+out it probes the old backend on its address as above and reads `systemctl show` / `launchctl`
+and `/proc`; normal Nastech startup runs first, as for the report. Options: `--address HOST:PORT` (plan
+for one backend when several serve this home), `--keep-webapp-address` (keep an already enabled Webapp
+where it is), `--force-interrupt` (plan the move although a turn is running or a gateway runs outside its
+service), `--json`.
+
+Exit codes: 0 the move could run, or no old backend serves this home; 2 invalid invocation; 3 blocked
+(the blockers are listed, for example a running turn, an address that matches no backend, a bind the
+gateway would refuse, a public URL it would refuse, or the Webapp already enabled on another address);
+6 this kind of backend cannot be migrated automatically (Nix, s6 or another container, a systemd
+system unit, Windows, or a host where the gateway cannot be a service). Exit 6 prints the steps to do
+it by hand, one per line, each `nastech` command naming this home (`nastech -p PROFILE ...`; for the default
+home `nastech -p default ...`, so an agent chosen with `nastech profile use` does not redirect it; under a
+Nastech root other than the standard one they also set it, e.g. `NASTECH_HOME=/srv/team-nastech nastech -p work ...`, or
+`$env:NASTECH_HOME='C:\Teams\nastech'; nastech -p work ...` in PowerShell). They stop the old backend first, then install, start or restart the gateway by the line `nastech
+gateway status` prints (the steps quote it), and end with `nastech webapp --status`. A gateway that has just
+started takes a few seconds to serve the address; until then that prints "The gateway is not running", so
+wait a few seconds and run it again. A by-hand move passes the same checks as an automatic one: an address the gateway
+would refuse, a Webapp already enabled elsewhere, or a `webapp:` block the gateway would still refuse
+after the move blocks it (exit 3) with no steps printed. A named agent whose gateway is another home's (the live host gateway serves it) is not
+planned: the dry run names that gateway and stops. When it cannot tell which gateway serves the agent
+(no service of its own and no running gateway serving it), it blocks and asks you to identify it. For a system unit only one line, `sudo
+systemctl disable --now UNIT`, needs root, and the next one shows the unit is no longer active. For Nix
+and containers the steps say what to change in the Nix configuration or the container definition
+instead (Nix refuses `nastech config set` on a managed install; the image ships the Webapp built). Where
+the gateway cannot be a service, the last step is `nastech gateway run`, for the supervisor you use. A
+stopped system unit counts for this home only when it runs as you (`User=`) and pins no other
+`NASTECH_HOME`, judged by the environment systemd gives it (`Environment=`, then each `EnvironmentFile=`
+in order, the later value winning); when a file it needs cannot be read, the dry run is blocked instead
+of guessing. An `env` launcher in its ExecStart (`/usr/bin/env NASTECH_HOME=/srv/other nastech dashboard`)
+runs after that environment, and `systemctl show` joins its arguments with spaces, so the planner does
+not read values on that line: one that sets or unsets a home variable (`NASTECH_HOME`, `HOME`), uses an
+option that changes the environment as a whole (`-i`, `-S`) or one it does not know, or has a `$` anywhere
+but inside another variable's value (`-u ${DROP}`), blocks the dry run for that unit. Put `NASTECH_HOME` in the unit's `Environment=` instead, or stop and disable that unit by
+hand. A line that sets or unsets only other variables leaves the home to the unit's environment. A `.env`
+sign-in template that reads a variable from outside the `.env` blocks the move when that line sets that
+variable, or has a `-u`, `-C` or `-S` option at all, because the joined line does not show what those
+leave set: put the literal value in `.env`. A backend whose command line cannot be read shows no address, and no step that needs one. On Windows the report names the Task Scheduler task that starts the old backend, or the
+Startup-folder entry whose target and arguments are exactly the backend's command (when more than one
+matches, or a matching entry may not be what started it, the steps say so and ask you to pick). The
+steps end and disable that task (`schtasks /End`, `schtasks /Change ... /DISABLE`) or set the entry
+aside before the gateway is installed; they run as typed in PowerShell or Command Prompt. On macOS a
+LaunchAgent is planned like a systemd user unit.
+
+### Moving a dashboard backend to the gateway {#moving-a-dashboard-backend-to-the-gateway}
+
+```bash
+nastech gateway migrate --backends --apply --dry-run   # the plan and every blocker; changes nothing
+nastech gateway migrate --backends --apply [--yes]     # migrate (asks on a terminal without --yes)
+nastech gateway migrate --backends --restore [--yes]   # undo a finished migration
+nastech gateway migrate --backends --status [--json]   # state of the last or ongoing run
+```
+
+#### What changes in the browser {#what-changes-in-the-browser}
+
+After a move, the old backend's address is served by the gateway's **Webapp**, the browser version of
+Nastech Desktop. The Web Dashboard is not served at that address any more, so its pages are not there:
+Chat, Sessions, Files, Analytics, Models, Logs, Cron, Skills, Plugins, MCP, Channels, Webhooks, Pairing,
+Profiles, Config, Keys and System. The Webapp is a different interface with its own layout.
+
+How you get in afterwards depends on the address (details in
+[What clients notice after the move](#after-the-move)):
+
+- **An address that asks for sign-in** (a wildcard, one IP address, or a public URL): each browser signs
+  in once more at the same address.
+- **A loopback address with no sign-in** (`127.0.0.1`, `::1` or `localhost`): typing or reloading the
+  address shows a notice instead of the Webapp. Run `nastech webapp` on that computer: it opens the Webapp
+  through a one-use link.
+
+The dry run's last lines and the **Move** card with its confirmation say this before anything changes.
+The `nastech update` notice says that the address will serve the Webapp and points at the dry run.
+
+An agent that Nastech Cloud runs (the Portal sets `NASTECH_HOSTING=nastech_cloud`) is never moved: the dry run, `--apply` (also with `--force-interrupt`) and the **Move** card answer "This agent is run by Nastech Cloud, whose Portal uses its dashboard, so it is not moved to the gateway here." and change nothing (exit 6); `--restore` and `--status` work as usual.
+
+#### Keeping or restoring the dashboard {#keeping-or-restoring-the-dashboard}
+
+- **To keep the Web Dashboard at its address, do not move it.** Nothing moves by itself: the move runs
+  only when you run `--apply` or confirm the **Move** card, and `nastech update` only prints a notice.
+- **To undo a finished move**, run `nastech gateway migrate --backends --restore`. It puts back
+  `config.yaml` and `.env` from the backups, the gateway service as it was, and the old backend on its
+  address with the enablement it had. It refuses when one of those files changed after the move (see
+  below). `--restore` undoes a move the command carried out: a move done by hand (the steps the plan
+  prints where it cannot carry out the move itself) has no record to restore from.
+- **After a move, `nastech dashboard` cannot start on the gateway's port**: it names the gateway and exits
+  78. Its message offers `--port <other>` to run it beside the gateway. A dashboard started that way is a
+  server of its own: a second copy of Nastech that runs its own chats, apart from the gateway, and
+  `nastech update` names a running one as an old backend again. The old unit stays stopped and disabled,
+  so such a dashboard needs its own launcher.
+- **`--keep-webapp-address`** and a Webapp already enabled on another address decide where the *Webapp*
+  serves, not whether the dashboard keeps running. With the Webapp already enabled on an address other
+  than the old backend's, the plan stops and names `--keep-webapp-address`; with that option the Webapp
+  stays where it is and the old backend's address stops answering. When the two addresses are the same,
+  the Webapp stays on that address and the Web Dashboard's pages are not served there. Either way the
+  move stops the old backend.
+
+The gateway does not serve the dashboard's pages itself, at the moved address or beside the Webapp.
+
+`--apply` serves the old backend's address from the gateway's Webapp instead: same bind (loopback stays
+loopback, a wildcard stays a wildcard, one IP address stays that address, plus the loopback socket the
+gateway adds beside it for this machine's own clients) and same port. Before changing anything it records
+the current state in `backend_migration.json` in the home, with mode-600 backups of `config.yaml` and
+`.env`. Then it builds the Webapp bundle if it is missing, copies `NASTECH_DASHBOARD_*` sign-in settings
+that exist only in the old unit's environment into `.env` (names are printed, values never), installs the
+gateway as a user service (`nastech gateway install`, which also tries to enable lingering; a launchd agent
+on macOS), stops and disables the old unit (its file is kept; a drop-in `UNIT.d/nastech-migrated.conf` with
+`RestartPreventExitStatus=78` makes a later manual start exit once and stay down), starts the gateway and
+checks every address it now listens on within 300 seconds: `/api/status` answers from the gateway and the
+Webapp page itself is served. A backend you started by hand is stopped by its recorded process ID (only
+while that ID is still the same process); there is nothing to disable. Any failure puts back what the run
+had changed, and only that: the files, the gateway service exactly as it was, and the old unit with the
+same enablement it had (`enabled`, `enabled-runtime`, `static` or `disabled`). The old backend is started
+again only once the gateway no longer listens on its address; otherwise the run stops with manual steps
+(exit 5) rather than run two backends side by side. A run that was interrupted (killed, or the machine
+went down) is rolled back by the next `--apply` or `--restore` before anything else; it never continues
+forward. `--restore` also removes the drop-in.
+
+Nothing is changed (exit 3) while another old backend for this home is running, enabled or (on macOS)
+loaded (also when `--address` picks one of them), when the old unit's enablement could not be put back
+exactly (for example a `linked` unit), when a hand-started backend's start time cannot be read, when
+`config.yaml` or `.env` is a symbolic link (replace it with a copy first), when `backend_migration/` or
+`backend_migration.json` is a symbolic link (also for `--restore` and the rollback of an unfinished run: the
+backups would land outside the home; put a real folder or file in its place), when the gateway's unit or
+LaunchAgent of the same name belongs to another Nastech home, when a legacy `nastech.service` cannot be
+replaced (a system-wide one, or one that serves another home or whose home cannot be read: remove it from the
+home it serves first), when a config backend other than the file one is selected
+(`NASTECH_CONFIG_BACKEND`, for example `remote`: the backups and the undo cover `config.yaml` only; `--apply
+--detach` checks it before it starts the background run), when the
+old backend requires sign-in but its `/api/auth/providers` list cannot be read (the check after the move compares
+it), when an administrator's managed config (`NASTECH_MANAGED_DIR` or `/etc/nastech`) sets a `webapp.*` key
+that would keep the gateway's Webapp off or elsewhere after the move (the gateway applies it last), when a
+hand-started backend was launched by a relative path, a relative Python script or `python -m` and its working
+directory cannot be read (the installed launcher's `python -c` bootstrap is not a script), when a hand-started
+backend's working directory no longer exists or cannot be entered (it is started again there), when the old unit's `nastech-migrated.conf` drop-in (or, on macOS, the plist's
+`.disabled` name) already exists, when the command runs inside
+the gateway's own service (also for the rollback of an unfinished run), or when `backend_migration.json`
+exists but cannot be read or holds a state the engine does not know (move it aside after checking the home by
+hand; the backups are in `backend_migration/`). While a migration is `done`, `--apply` reports nothing to migrate and never
+replaces its backups; `--restore` undoes it. `--restore` refuses (exit 3, the gateway keeps serving) when
+`config.yaml` or `.env` changed after the migration wrote it or a backup cannot be read, since putting the backups
+back would lose those edits; it checks again after you confirm, and prints the steps to restore by hand. The apply writes
+`config.yaml` and `.env` only over the exact bytes it backed up: a file edited in between (the Webapp build can run
+then) stops the move with the edit kept (exit 3 when nothing was written yet, otherwise the `.env` it wrote is put
+back, exit 4). A rollback, `--restore` or the rollback of an interrupted run writes a file back only if it still
+holds the exact bytes the migration wrote, checked right before the write: one edited since (or whose backup is gone) is left as it is with your edits, the old backend stays down and the
+run ends with manual steps (exit 5). The manual steps (also in `--status`) are per file: a file that was put back is
+listed as done, a file kept for its edits is never copied over or removed (the step names its backup and says to
+merge the lines you need by hand before starting the old backend), and a missing backup is never copied. When the rollback cannot prove the gateway is off the old
+address, the old backend stays down and the run ends with manual steps (exit 5). A run that ends
+incomplete before it reached the old backend's stop says the old backend was not stopped, and its steps do
+not enable, start or bootstrap the old backend. A `--detach` run never
+starts a backend you started by hand again (its transient unit would stop it when the run ends): `--restore
+--detach` refuses before it starts a background run (exit 3, under systemd), and a background rollback leaves it down (exit 5) and prints the
+`--restore` command to run from a terminal, which starts it again as it ran.
+On macOS the old backend's LaunchAgent is booted out, disabled (`launchctl disable gui/UID/LABEL`) and its plist
+renamed to `.disabled`, so neither the next login nor a later `launchctl bootstrap` starts it; `--restore` and a
+rollback undo all three.
+After a migration, `nastech update` leaves the stopped old backend stopped, and a second `--apply` says
+there is nothing to migrate.
+
+The plan's "The move also" list (JSON `takes_over`) names what the move stops or replaces besides the old
+backend:
+
+- **A legacy `nastech.service`** (a user unit from a pre-rename install that serves this home) is replaced by
+  the gateway service. Its own `Environment=` and `EnvironmentFile=` lines are kept in a mode-600
+  `nastech-gateway.service.d/nastech-legacy-environment.conf` drop-in (without the ones the gateway unit sets
+  itself: `HOME`, `PATH`, `NASTECH_HOME`, ...), and a private copy of its unit file is kept in
+  `backend_migration/`. Bot tokens and pairings live in the home, so no messaging platform signs in again. A
+  rollback or `--restore` removes the drop-in and puts the unit back, enabled and running as it was.
+- **A gateway of this home running outside its service** is stopped right after the old backend, and the
+  gateway service takes over its chats and bots. One that was started to end itself when idle (the gateway a
+  dashboard or `nastech serve` starts for its own chats, or a chat window's) and has nothing running (no chat,
+  cron job or background work; the gateway is asked, not its state file) needs no consent: stopping it
+  interrupts nobody, and an open chat window reconnects to the gateway service. One with a chat or other work
+  running, one whose activity cannot be read, and one started by hand need consent like a running turn:
+  without `--force-interrupt` it blocks (exit 3), and one that starts, or work that starts on an idle one,
+  after the check holds the old backend's stop (exit 4, nothing stopped). Work that starts while the old
+  backend is being stopped keeps its gateway: the move is rolled back.
+
+The dashboard's **Move** button is not held by what consent clears (running turns, unreadable turn
+activity, a gateway outside its service that is not idle): its confirmation lists what is stopped, and confirming sends the
+move with `--force-interrupt`. Every other blocker still holds the button.
+
+Options: `--address HOST:PORT` (pick one backend when several serve this home), `--keep-webapp-address`
+(retire the old backend but keep an already enabled Webapp where it is), `--force-interrupt` (proceed
+although a turn is running on the old backend, its turn activity cannot be read, or a gateway of this home runs
+outside its service, which is then stopped; without it each
+blocks with exit 3, and a forced move past unreadable activity says so before it starts; a turn that starts,
+or activity that becomes unreadable, after that check and before the old backend is stopped rolls the move back
+with exit 4, the old backend never stopped; so does an old backend whose process changed since the check, for
+example a unit restarted or started meanwhile: run the command again), `--detach` (with
+`--apply` or `--restore`: run in the background, outside the caller's systemd unit; a background run that
+refuses to start is reported by `--status` as `failed` with the reason; where the move is manual steps
+only, such as Windows or a system unit, `--apply --detach` starts nothing and prints them with exit 6; exit 7, JSON `"outcome":
+"unconfirmed"`, when it was started but did not confirm in time), `--expect TOKEN` (change nothing, exit 8
+with JSON `"plan_changed": true`, unless the backend found now is the one whose `expect_token` the
+`--dry-run --json` plan printed; a unit restarting keeps its token, a hand-started process replaced on the
+same port does not), `--json`. Commands the engine prints
+name this agent (`nastech -p NAME ...`). `--status --json`
+includes `manual_steps` when a rollback was incomplete. Only one run (apply, restore, or the rollback of an
+interrupted run) can change a home at a time: a second one started meanwhile exits 3 with "already
+running" and changes nothing (the dashboard's buttons answer 409); `--status` and `--dry-run` never wait for it.
+
+Exit codes: 0 done or nothing to do, 2 invalid invocation, 3 blocked (nothing changed), 4 failed and
+rolled back, 5 rollback incomplete (numbered manual steps printed), 6 this kind of backend cannot be
+migrated automatically (Nix, s6/containers, a systemd system unit, Windows; the steps are printed one
+command per line, and for a system unit only one of them, `sudo systemctl disable --now UNIT`, needs
+root). On Windows the report names the Task Scheduler task or Startup-folder entry that starts the old
+backend, and the steps end and disable that task (`schtasks /End`, `schtasks /Change ... /DISABLE`) or set
+the entry aside before `nastech gateway install`; they run as typed in PowerShell or Command Prompt. Every
+browser signs in once more afterwards.
+
+The dashboard's **System** page offers the same move as a **Move to a single Nastech** card. The card
+appears only when an older server serves the home of the agent the dashboard manages, or when the
+last run needs reporting (rolled back, failed or still running); otherwise the page looks as before. It
+says what was found and what the move changes, shows the blockers in plain words, and asks for a
+confirmation before it starts `nastech -p PROFILE gateway migrate --backends --apply --yes --detach` for
+that agent. The move is bound to the backend and address you confirmed: if the server now finds a
+different one, nothing starts, and the card shows what it found and asks you to confirm again. **Move
+anyway** appears only when the sole blockers are running replies, which the move then interrupts. While
+the move runs, the card follows `--status` across the switch. When the dashboard that served the page
+stops, the same address answers from the gateway and asks you to sign in again (on a loopback address
+with no sign-in it opens only through `nastech webapp`, and the card names that command instead). Before
+you confirm, the card and its confirmation say that the address will serve the Webapp instead of this
+dashboard's pages, and give the `--restore` command that undoes a finished move. A second click, or a
+move started from another window, follows the run already going instead of starting another. When
+nothing confirms that the move started (the start request gets no answer, or the background run does
+not report in time), the card says the outcome is not known and gives the
+`nastech -p PROFILE gateway migrate --backends --status` command. It reports that the move did not start
+only when the run recorded why. After a finished move it gives the `--restore` command for undoing it,
+and for a run whose process died part-way it gives the same command as the way back. Every command the
+card shows names the agent. The card asks the server for the plan once per page load. The server
+answers repeated loads for five minutes from one scan of this machine's processes and units, and
+starting a move or an undo always scans again.
+
+The card uses four routes, which other clients (Nastech Desktop's Web Access banner) use too:
+`GET /api/gateway/migrate/backends/plan`, `POST .../apply`, `POST .../restore` and `GET .../status`.
+Each takes `?profile=NAME` and acts on that agent's home, or on the server's own home without it. A
+agent this server does not have gets a 404 with `"error": "unknown_profile"` and never falls back to
+another home. They need the same sign-in as the dashboard's other routes, and `apply` and `restore`
+count as writes. `apply` and `restore` answer 200 when the background run confirmed it holds the home's
+run lock, and 202 with `"confirmed": false` when nothing confirmed it either way. A run already going or
+unfinished, a home already migrated, and a run that could not be started outside this server
+(`not_started`) get a 409, and so does an `apply` whose `expect` (the plan's opaque `expect_token`) no longer
+matches the server's fresh plan (`plan_changed`, with that plan); the background run gets the same token
+as `--expect` and checks it again before it changes anything. A `running` status also says whether the run's process is still
+`alive`. Commands in the answers name the agent, spelled as the CLI prints them (an agent outside
+the standard root keeps its `NASTECH_HOME=…` pin; plan and status carry the status and restore commands
+as `commands`), and no answer carries a URL's user name or password.
+
+Where the command exits 6, the move is done by hand: [Docker and Compose](../docker.md#moving-a-dashboard-backend-to-the-gateway),
+[Nix](../../getting-started/nix-setup.md#moving-the-backend-to-the-gateway),
+[Windows](../windows-native.md#moving-a-dashboard-backend-to-the-gateway). There `--apply --detach` starts nothing
+either: it prints the same steps and exits 6. When the command exits 3 instead, something blocks the move and it
+prints no steps: fix what it names and run it again. After an update, `nastech update` names an old backend that
+still serves this agent and points at the dry run; it changes nothing itself. A backend still running a Nastech
+older than v2026.7.30 has no `/api/health`, so the dry run stops and says to restart that backend with the updated
+nastech first, then run the dry run again.
+
+#### What clients notice after the move {#after-the-move}
+
+The address stays the same, and so do the sign-in providers, but clients notice these changes, whether the move ran automatically or by hand:
+
+- **An address that asks for sign-in: one more sign-in per browser and app.** On a wildcard address, one IP address
+  or a public URL, the gateway's sign-in cookies are not the old backend's, so each browser and each app connected
+  there signs in once more, with the same username and password or provider.
+- **A loopback address: open the Webapp with `nastech webapp`.** On loopback the old dashboard put a session token in
+  every page it served, with no sign-in. The private loopback Webapp does not: `nastech webapp` hands the browser a
+  one-use link that carries its credential, and reloading or typing the address does not create one. A script or
+  tool that read the token from the page has no credential any more.
+- **A Webapp on one IP address also listens on loopback.** When the old backend listened on one specific IP address,
+  the gateway serves that address and also loopback (`127.0.0.1`, or `::1` for an IPv6 address) on the same port,
+  because the CLI, the TUI and Desktop on this machine attach only over loopback. That port must therefore be free on
+  loopback too. Loopback is reachable only from this machine, so nothing is exposed further.
+- **A dashboard tab left open through the move: reload it.** The tab still runs the old dashboard's page, and its
+  next new chat shows an error. Reload the page: it opens the gateway's Webapp (then sign in, or on loopback open it
+  with `nastech webapp` as above).
 
 ## `/reload` Slash Command
 
@@ -481,17 +820,17 @@ This re-reads `~/.nastech/.env` into the running process's environment. Useful w
 
 The web dashboard exposes a REST API that the frontend consumes. You can also call these endpoints directly for automation:
 
-:::tip Profile-scoped endpoints
+:::tip Agent-scoped endpoints
 The management endpoint families — `/api/config`, `/api/env`, `/api/skills`,
 `/api/tools/toolsets`, `/api/mcp`,
 `/api/model/{info,options,auxiliary,set,recommended-default}`,
 `/api/cron/{delivery-targets,blueprints}`, `/api/audio/voice-config`,
 `/api/ops/debug-share`, `/api/learning/{graph,node}`, and `/api/dashboard/plugins/hub` —
 accept an optional `?profile=<name>` query parameter (or `"profile"` in the
-JSON body for writes) that scopes the read/write to that profile's
-`NASTECH_HOME`. Omitted = the dashboard's own profile. Unknown profile names
+JSON body for writes) that scopes the read/write to that agent's
+`NASTECH_HOME`. Omitted = the dashboard's own agent. Unknown agent names
 return `404`. The `/api/pty` WebSocket accepts the same parameter to spawn
-a chat under the selected profile.
+a chat under the selected agent.
 :::
 
 ### GET /api/status
@@ -505,7 +844,18 @@ The response also carries two advisory resource blocks (they never affect the
   lifecycle ledger. Fields: `pressure` (`ok` / `elevated` / `critical` /
   `unknown`), `gateway_rss_mb`, `system_total_mb`, `system_available_mb`,
   `swap_used_mb`, `sampled_at`, `boot_id`, `last_boot_unclean`,
-  `last_boot_suspected_oom`. Pressure is `elevated` below 128 MiB (or 15%) of
+  `last_boot_suspected_oom`, `last_boot_oom_kill` (`null`, `cgroup` or
+  `host`: the gateway died uncleanly and, between its last heartbeat and this
+  boot, the kernel OOM-killed a process in the gateway's cgroup (`cgroup`) /
+  somewhere on the host (`host`); the counter does not say which process, and
+  `host` also counts any other process on the machine. A systemd unit or
+  container restart recreates the cgroup, so after one this is usually
+  `host`; `cgroup` applies only when the gateway restarts inside a surviving
+  cgroup. Compared only when the last heartbeat is at most 15 minutes old;
+  Linux only), `last_boot_watchdog_exit` (the previous gateway
+  life was ended by a watchdog: either the event-loop liveness watchdog or the
+  shutdown watchdog), `last_boot_memory_starved` (that watchdog kill happened
+  while host memory pressure was `critical`). Pressure is `elevated` below 128 MiB (or 15%) of
   available system memory and `critical` below 64 MiB (or 5%) — the same
   levels at which a subsequent unclean exit would be flagged as a suspected
   OOM kill. Heartbeats older than 150 seconds (or future-dated) keep their
@@ -523,7 +873,7 @@ are coarse (whole MB, whole-percent) since `/api/status` is public.
 
 ### GET /api/chat/workspaces
 
-Directories a fresh Chat-tab session may start in: the profile's projects (with folders) and discovered git repositories (`root`, `label`, `sessions`, `last_active`), plus `default_cwd` (where a chat lands when nothing is picked) and `home`. `?scan=1` rescans `desktop.repo_scan_roots` on the host first. Pair with `/api/pty?cwd=<path>`, which fails closed on a missing directory.
+Directories a fresh Chat-tab session may start in: the agent's projects (with folders) and discovered git repositories (`root`, `label`, `sessions`, `last_active`), plus `default_cwd` (where a chat lands when nothing is picked) and `home`. `?scan=1` rescans `desktop.repo_scan_roots` on the host first. Pair with `/api/pty?cwd=<path>`, which fails closed on a missing directory.
 
 ### GET /api/sessions
 
@@ -543,7 +893,7 @@ Returns a schema describing every config field — type, description, category, 
 
 ### PUT /api/config
 
-Saves a new configuration. Body: `{"config": {...}}`.
+Saves a new configuration. Body: `{"config": {...}}`. The body is deep-merged over the saved file, so a key it leaves out is kept; to remove one, add `"unset"` with its key path, e.g. `{"config": {}, "unset": [["personalities", "poet"]]}`. Only one entry of `personalities` or `agent.personalities` can be unset; any other path refuses the whole request (422). Unset paths are removed before the merge, so unsetting an entry and sending it in `config` replaces it. A key path segment matches a YAML key by its text (`"42"` matches an unquoted `42:`). `GET /api/status` lists those blocks as `config_unset` (empty on a package-managed install); a backend without that field cannot remove keys. On a package-managed install (NixOS) every save is refused with 409, as Nastech does not write that `config.yaml`.
 
 ### GET /api/env
 
@@ -569,16 +919,22 @@ Returns a bounded page of message history, including tool calls and timestamps. 
 
 Full-text search across message content. Query parameter: `q`. Returns matching session IDs with highlighted snippets.
 
+### GET /api/profiles/sessions
+
+The paged session list across agents (or one, with `profile=<name>`), with the same `limit`, `offset`, `archived`, `order`, `min_messages` and source filters as `/api/sessions`. Four filters narrow the rows on the server, so a client pages the matches instead of reading every page: `search` (case-insensitive text in the title, the first-message preview or the id), `active_before` (epoch seconds: rows last active before it), `max_messages` and `exclude_pinned` (drops a row whose delete would remove any pinned session: its own, an earlier or sibling segment of the conversation, or a delegate child). While one is set, `total` counts the matches, and the answer echoes the applied `search` back as `search`.
+
 ### DELETE /api/sessions/\{session_id\}
 
 Deletes a session and its message history. The request must carry the mutation identity
 the client read from `GET /api/sessions/{id}/mutation-snapshot` (`request_id`,
 `expected_revision`, and `expected_generation`); a partial identity is answered `409
 mutation_identity_required`, and a request with none of it (Desktop 0.22.2 and older) `409
-client_upgrade_required` — the backend never applies an edit without the revision fence. The delete is executed by the profile's gateway, so a
+client_upgrade_required` — the backend never applies an edit without the revision fence. The delete is executed by the agent's gateway, so a
 session with a running or queued turn is refused with `409 session_busy` and one whose
 last turn was lost across a gateway restart with `409 unknown_execution` — nothing is
-removed in either case. Deleting a session that has executed turns leaves small
+removed in either case. With `keep_pinned=true` (Desktop's History clean-up sends it) the delete
+is also refused with `409 session_pinned` when any session it would remove is pinned, checked in
+the delete's own transaction. Deleting a session that has executed turns leaves small
 terminal-receipt tombstones in the `state_meta` table (admission and worker identities
 with the user text and history stripped); they let an exact retry of the same delete —
 or of an API run that targeted the deleted session — return the same answer instead of
@@ -587,10 +943,14 @@ indefinitely (a few hundred bytes per executed turn).
 
 ### Bulk maintenance while a gateway owns the store
 
+A pinned session is kept by every sweep: **Delete empty** and prune skip it (and the
+continuations of a pinned chat), as the idle auto-archive does; bulk delete removes exactly the
+ids it names.
+
 `POST /api/sessions/bulk-delete`, `DELETE /api/sessions/empty`, `POST /api/sessions/prune`
 (non-dry-run) and `POST /api/sessions/owner-backfill` rewrite many rows at once and
 bypass the per-session revision fence, so they are **offline maintenance**: they take the
-profile's exclusive `gateway.lock`. While that profile's gateway is running they return
+agent's exclusive `gateway.lock`. While that agent's gateway is running they return
 `409` with `Exclusive maintenance refused: Gateway runtime already owns profile <home>.
 Drain and stop the gateway, then retry.` and change nothing. Stop the gateway
 (`nastech gateway stop`), run the maintenance call, then start it again. `dry_run` prune
@@ -654,8 +1014,8 @@ same auth gate as the rest of `/api/`.
 | `POST /api/mcp/servers/{name}/test` | Connect, list tools, disconnect |
 | `PUT /api/mcp/servers/{name}/enabled` | Enable / disable a server |
 | `DELETE /api/mcp/servers/{name}` | Remove a server |
-| `GET /api/mcp/catalog` | Browse the Nastech-approved MCP catalog |
-| `POST /api/mcp/catalog/install` | Install a catalog entry (with required env) |
+| `GET /api/mcp/catalog` | Removed catalog; kept for older clients, always `{entries: [], diagnostics: []}` |
+| `POST /api/mcp/catalog/install` | Removed catalog; answers 410 pointing at `nastech mcp add` |
 | `GET /api/messaging/platforms` | List every messaging channel with status + per-platform setup fields |
 | `PUT /api/messaging/platforms/{id}` | Configure a channel. Body: `{enabled?, env?, clear_env?}` (env writes to `.env`, enabled to `config.yaml`) |
 | `POST /api/messaging/platforms/{id}/test` | Report whether a channel is configured, enabled, and connected |
@@ -681,6 +1041,11 @@ same auth gate as the rest of `/api/`.
 | `GET /api/nastech/update/check` | Report update availability (commits behind, install method) without applying. For git installs that are behind, also returns a `commits` list (`sha`, `summary`, `author`, `at`) of what's changed. `?force=1` busts the 24h cache (the check goes through the GitHub API, never `git fetch`) |
 | `GET /api/curator` · `PUT .../paused` · `POST .../run` | Skill-curator status + pause/resume + run |
 | `GET /api/portal` | Nastech Portal auth + Tool Gateway routing (read-only) |
+| `GET /api/cloud/machines` · `POST /api/cloud/machines/refresh` | Nastech Cloud machines of this Nastech's own Nastech sign-in (the default agent's: the Nastech sign-in is global, so every `/api/cloud/*` route reads it whichever agent the request names): `{portalBaseUrl, canDisconnect: true, accounts: [{account: {id, userId, label, org, canCreate, canConnect, source: install}, machines: [{id, name, status, dashboardUrl, dashboardGatewayState, isSleeping, asleep, health, accountId, connectionId, missing, disconnected, self}], state, error, listedAt}], self: {machineId}}`. The GET reads cached listings and re-lists any older than 60 s in the background; refresh (body `{accountId?}`) re-lists first, joining a re-list already running for the account. A Nastech sign-in completed on this gateway lists on its own. The Webapp reaches a saved machine through this gateway's relay for every request (a sleeping one wakes on it); a read marked `X-Nastech-Background: 1` (the Webapp's roster poll) answers `409 {error: "machine_asleep"}` instead of waking it. The header means nothing to this gateway's own routes. Each successful listing saves connectable machines as `cloud` connections (a hand-saved row at the same address is adopted: it keeps its kind and label and gains the machine link; the machine this gateway is, `self`, never; machines listed in `disconnectedCloudMachines` are skipped until reconnected or signed out) |
+| `GET /api/cloud/agents` | Nastech Cloud machines of this Nastech's own Nastech sign-in (`?account=`, when given, must name it, else `404 unknown_account`): `{agents, org, account}`, or `{needsOrgSelection, orgs}` (pick with `?org=`). Not signed in → `409 portal_signin_required` |
+| `POST /api/cloud/agents/{id}/start` | Start one machine (`?account=`): `{agent}` with `lastError` / `statusChangedAt`, `200` running or `202` still starting. Portal refusals keep their status and code (`402` carries `minBalanceUsd`) |
+| `POST /api/cloud/agents/{id}/connect` | Reconnect one previously disconnected machine without waking it (`?account=`): clears its `disconnectedCloudMachines` entry and re-saves its connection atomically (re-listing if cached state is cold, errored, or not yet connectable), returning the refreshed `/api/cloud/machines` snapshot (`404 agent_not_found` / `409 not_connectable` / `409 busy` keep suppression intact) |
+| `POST /api/cloud/agents/{id}/token` | A machine pass from the account's sign-in (`?account=`; RFC 8693 exchange; `Cache-Control: no-store`), reused from the relay's pass cache until about 60 s before it expires, so repeat calls cost one portal exchange; body `{rejectedToken}` names a pass the machine just refused, which is re-minted instead of returned. Only for a machine the account's listing names (re-listed once when it does not) → else `404 invalid_target`; a re-list the portal fails is `502`, never `invalid_target`. A portal that does not allow it → `409 exchange_unsupported` |
 | `POST /api/ops/prompt-size` · `/dump` · `/config-migrate` | Diagnostics (backgrounded) |
 | `POST /api/ops/debug-share` | Upload the allowlisted debug summary (no log lines or message text) to a public paste and return the URL (synchronous). Body: `{consent: true, redact?, lines?}`; without `"consent": true` it returns `400` and uploads nothing |
 | `PUT /api/webhooks/{name}/enabled` | Enable / disable a webhook route |
@@ -692,614 +1057,19 @@ same auth gate as the rest of `/api/`.
 | `POST /api/sessions/prune` | Delete ended sessions older than N days |
 | `PUT /api/cron/jobs/{id}` | Edit a cron job's prompt / schedule / name / deliver |
 
-## Authentication (gated mode)
+## Authentication (gated mode) {#authentication-gated-mode}
 
-When the dashboard is bound to a public or non-loopback address — anything other than `127.0.0.1` / `localhost` — Nastech Agent engages an auth gate. Every request must carry a verified session cookie or it's bounced to the login page. Three providers ship in the box:
+Authentication and remote sign-in setup now live on the dedicated **[Webapp Authentication](./webapp-auth.md)** page.
 
-- **[Username/password](#usernamepassword-provider-no-oauth-idp)** — the simplest way to put auth on a self-hosted / on-prem / homelab dashboard. No external identity provider. **Use it only on a trusted network or behind a VPN — not for public-internet exposure.**
-- **[OAuth (Nastech Portal)](#default-provider-nastech-research)** — for hosted deployments and any dashboard reachable over the public internet, and the recommended path for a [remote Nastech Desktop connection](#connecting-nastech-desktop-to-a-remote-backend). Every login is verified against your Nastech account, so this is the provider suitable for internet-facing use.
-- **[Self-hosted OIDC](#self-hosted-oidc-provider)** — for bringing your own identity provider via standard OpenID Connect (Keycloak, Auth0, Okta, Google, GitHub via an OIDC bridge, etc.). No Nastech Portal involved; suitable for public-internet exposure when fronted by a conformant OIDC server.
+Use `nastech webapp` to configure and serve authenticated remote access — do not use `nastech dashboard` for auth setup:
 
-Operator-owned dashboards bound to loopback are unaffected — no auth, no login page.
+- **Nastech Portal OAuth (LAN / Tailscale or HTTPS reverse proxy / tunnel):** `nastech webapp register` — see [Webapp Authentication → Nastech Research](./webapp-auth.md#nastech-research).
+- **Username and password (trusted LAN / VPN only):** `nastech webapp password` — see [Webapp Authentication → Username and password](./webapp-auth.md#username-password).
+- **Self-hosted OIDC (Keycloak, Authentik, Okta, etc.):** see [Webapp Authentication → Self-hosted OIDC](./webapp-auth.md#self-hosted-oidc).
+- **Deployment session token (`NASTECH_DASHBOARD_SESSION_TOKEN`):** see [Webapp Authentication → Deployment session token](./webapp-auth.md#deployment-session-token).
+- **Public URL (`webapp.public_url`), `dashboard.trusted_proxies`, custom `DashboardAuthProvider` plugins, bearer/drain auth, and `/api/peer` passes:** see [Webapp Authentication](./webapp-auth.md).
 
-### When the gate engages
-
-| Flags | Auth gate | Use case |
-|-------|-----------|----------|
-| `nastech dashboard` (default — binds to `127.0.0.1`) | OFF | Local development |
-| `nastech dashboard --host 0.0.0.0` | **ON** | Remote / production — protect with the username/password provider or OAuth |
-
-The gate is on if and only if the bind host is not `127.0.0.1`, `::1`, or `localhost`. Binding to `0.0.0.0` (or any RFC1918 / LAN address) engages the gate. The legacy `--insecure` flag **no longer disables it** — it's accepted for backward compatibility but ignored, with a warning.
-
-:::danger `--insecure` is a no-op — it does not disable auth
-Since the June 2026 hardening, `--insecure` no longer bypasses dashboard authentication: a non-loopback bind always requires an auth provider (the username/password provider or OAuth). If you want an auth-free dashboard, bind to `127.0.0.1` and reach it over an SSH tunnel or Tailscale.
-:::
-
-### Fail-closed semantics
-
-If the gate would engage but **no** `DashboardAuthProvider` is registered (no Nastech plugin, no custom plugin), `nastech dashboard` refuses to bind with an explicit error message. There is no "default-deny but accept everything" fallback — a misconfigured gated dashboard never starts.
-
-When you run `nastech dashboard --host 0.0.0.0` **interactively** (a real terminal) and no provider is configured yet, Nastech doesn't just fail — it offers to set one up on the spot: pick **username & password** (writes `dashboard.basic_auth` to `config.yaml` and you're running in seconds) or **OAuth** (points you at `nastech dashboard register`). Non-interactive callers — Docker/s6, CI, piped runs — skip the prompt and hit the fail-closed error above, so an unattended deploy still never starts without auth.
-
-### Default provider: Nastech Research
-
-The bundled `plugins/dashboard_auth/nastech` plugin is **always installed** and auto-loaded. It auto-registers a `DashboardAuthProvider` named `nastech` when a client ID is configured.
-
-Because every login is verified against Nastech Portal and protected by your Nastech account, **the Nastech provider is the one suitable for exposing a dashboard to the public internet.**
-
-#### Registering a dashboard
-
-To use the Nastech provider you need an OAuth client ID (shape `agent:{id}`). There are two ways to get one:
-
-- **CLI — `nastech dashboard register`.** Run it on the host where the dashboard lives. It resolves your existing Nastech login (run `nastech setup` first if you're not logged in), registers a self-hosted OAuth client with the Portal, and writes `NASTECH_DASHBOARD_OAUTH_CLIENT_ID` into `~/.nastech/.env` for you. Optional flags: `--name` (a human-readable label, otherwise auto-generated) and `--redirect-uri` (a public HTTPS callback URL for an internet-facing host).
-
-  ```bash
-  nastech dashboard register
-  # ✓ Registered dashboard "swift_falcon"
-  # …writes NASTECH_DASHBOARD_OAUTH_CLIENT_ID to ~/.nastech/.env
-  ```
-
-- **GUI — the Local Dashboards page.** Open [`/local-dashboards`](https://portal.nastechresearch.github.io/local-dashboards) in the Nastech Portal to register, name, manage, and revoke self-hosted dashboards from the browser. Copy the resulting `agent:{id}` client ID into `NASTECH_DASHBOARD_OAUTH_CLIENT_ID` (env) or `dashboard.oauth.client_id` (config.yaml). This is also where you revoke a dashboard registered via the CLI.
-
-#### Configuration
-
-The plugin reads from two surfaces, with the environment variable winning when set non-empty:
-
-**`config.yaml`** — the canonical surface:
-
-```yaml
-dashboard:
-  oauth:
-    client_id: agent:01HXYZ…             # required to engage the gate
-    token_leeway: 60                     # optional; seconds of clock-skew tolerance
-```
-
-**Environment variables** — operator overrides:
-
-| Env var | Overrides | Format | Provisioned by |
-|---------|-----------|--------|----------------|
-| `NASTECH_DASHBOARD_OAUTH_CLIENT_ID` | `dashboard.oauth.client_id` | `agent:{instance_id}` | `nastech dashboard register` |
-
-Per the Nastech Agent convention (`~/.nastech/.env` is for API keys / secrets only), **`config.yaml` is the recommended place to set these values** for local dev, on-prem, and any deployment you control directly. The environment-variable path exists so a hosting platform's secret injection can push per-deploy `client_id`s without anyone having to edit `config.yaml` inside the image — that's its primary purpose.
-
-Empty environment values are treated as unset, so a provisioned-but-not-populated platform secret can't accidentally shadow a valid `config.yaml` entry.
-
-`dashboard.oauth.token_leeway` (config.yaml only) is the clock-skew tolerance — in seconds — applied to the Portal access token's `exp`/`nbf`/`iat` claims during JWT verification. The default is `60` (RFC 7519 §4.1.4-4.1.6), so a host whose clock lags the Portal's doesn't fail login; `0` restores strict verification, and an invalid value (unparseable / negative / non-finite) fails closed to `0`. The self-hosted OIDC provider has the equivalent `dashboard.oauth.self_hosted.id_token_leeway` knob.
-
-If neither source provides a client_id, the plugin reports the specific reason and the dashboard's fail-closed bind error tells you exactly what to fix:
-
-```
-Refusing to bind dashboard to 0.0.0.0 — the auth gate engages on
-non-loopback binds, but no auth providers are registered.
-
-Bundled providers reported these issues:
-  • nastech: NASTECH_DASHBOARD_OAUTH_CLIENT_ID is not set (and
-    dashboard.oauth.client_id in config.yaml is empty). …
-
-Configure an auth provider before exposing the dashboard:
-  • Password: set dashboard.basic_auth.username + password_hash in config.yaml
-  • OAuth: run `nastech dashboard register` (Nastech Portal) or install a
-    DashboardAuthProvider plugin.
-There is no unauthenticated public-bind option — to keep it local, bind
-127.0.0.1 and tunnel in (SSH / Tailscale).
-```
-
-#### Worked example: Nastech Research
-
-From a logged-in Nastech install to a Nastech-gated dashboard in three steps.
-
-**1. Log in and register the dashboard.** `nastech dashboard register` uses your existing Nastech login to provision an OAuth client and writes `NASTECH_DASHBOARD_OAUTH_CLIENT_ID` into `~/.nastech/.env` for you:
-
-```bash
-nastech setup            # if you're not already logged into Nastech Portal
-nastech dashboard register
-# ✓ Registered dashboard "swift_falcon"
-# …writes NASTECH_DASHBOARD_OAUTH_CLIENT_ID to ~/.nastech/.env
-```
-
-**2. Run the dashboard on a reachable address.** A non-loopback bind engages the OAuth gate, and the `client_id` just written activates the `nastech` provider:
-
-```bash
-nastech dashboard --host 0.0.0.0 --port 9119 --no-open
-```
-
-**3. Log in.** Open `http://<host>:9119/`, you'll be bounced to `/login`. Click **Sign in with Nastech Research** → authenticate at the Portal → land back on the authenticated dashboard. Verify the gate from any machine:
-
-```bash
-curl -s http://<host>:9119/api/status | jq '.auth_required, .auth_providers'
-# true
-# ["nastech"]
-```
-
-`GET /api/auth/me` then returns the verified session (`provider: nastech`). For an internet-facing host, register with `--redirect-uri https://nastech.example.com/auth/callback` and set `NASTECH_DASHBOARD_PUBLIC_URL` so the OAuth callback resolves to your public URL (see [Public URL override](#public-url-override)).
-
-### Username/password provider (no OAuth IDP)
-
-If you don't want to wire up an OAuth identity provider — a self-hosted "just put a password on my dashboard" deployment — the bundled `plugins/dashboard_auth/basic` plugin registers a `DashboardAuthProvider` named `basic` that authenticates with a **username and password** instead of an OAuth redirect.
-
-It plugs into the same gate as the OAuth provider: the gate engages on a non-loopback bind, the login page renders a credential form for this provider (instead of a "Log in with X" button), and everything downstream of login — session cookies, transparent refresh, WS tickets, logout, the audit log — is identical to the OAuth path. Sessions are HMAC-signed tokens the provider mints itself, so there's **no database and no external IDP**. The signing key is bound to the configured username and password, so changing either ends every existing session; logout revokes that login (and its renewals) via a small `dashboard_auth/basic-revoked-sessions.json` file in the Nastech home. Password hashing uses stdlib `scrypt` (no third-party dependency).
-
-:::warning Use this on trusted networks only — not the public internet
-The username/password provider is intended for self-hosted / on-prem / homelab dashboards on a **trusted network**, or reachable only over a **VPN**. It protects a single shared credential with no external identity provider, MFA, or per-user accounts behind it, so it is **not suitable for exposing a dashboard directly to the public internet**. For an internet-facing dashboard, use the [Nastech Research provider](#default-provider-nastech-research) (or your own [self-hosted OIDC](#self-hosted-oidc-provider) / [custom OAuth](#custom-providers) provider) instead.
-:::
-
-#### Configuration
-
-Like the Nastech provider, it reads from `config.yaml` (canonical) with environment variables winning when set non-empty. It activates only when `username` plus either `password_hash` (preferred) or `password` are configured — otherwise it's a no-op, so OAuth users and loopback operators are unaffected.
-
-**`config.yaml`:**
-
-```yaml
-dashboard:
-  basic_auth:
-    username: admin
-    # Preferred — no plaintext at rest. Compute with:
-    #   python -c "from plugins.dashboard_auth.basic import hash_password; print(hash_password('PW'))"
-    password_hash: "scrypt$16384$8$1$…$…"
-    # ...or a plaintext password (hashed in-memory at load; less safe at rest):
-    # password: "s3cret"
-    secret: "<32+ random bytes, base64 or hex>"  # token-signing key
-    session_ttl_seconds: 43200                    # optional; access-token lifetime (default 12h)
-```
-
-**Environment overrides:**
-
-| Env var | Overrides | Notes |
-|---------|-----------|-------|
-| `NASTECH_DASHBOARD_BASIC_AUTH_USERNAME` | `dashboard.basic_auth.username` | required to activate |
-| `NASTECH_DASHBOARD_BASIC_AUTH_PASSWORD_HASH` | `dashboard.basic_auth.password_hash` | preferred (no plaintext at rest) |
-| `NASTECH_DASHBOARD_BASIC_AUTH_PASSWORD` | `dashboard.basic_auth.password` | plaintext; **wins over a config `password_hash`** so you can rotate via env |
-| `NASTECH_DASHBOARD_BASIC_AUTH_SECRET` | `dashboard.basic_auth.secret` | token-signing key |
-| `NASTECH_DASHBOARD_BASIC_AUTH_TTL_SECONDS` | `dashboard.basic_auth.session_ttl_seconds` | access-token lifetime |
-
-:::caution Set an explicit `secret` for stable sessions
-When `secret` is empty, a random per-process signing key is generated. That's fine for a single process, but it means **every session is invalidated on restart** and sessions **don't span multiple workers**. Set an explicit `secret` for restart-surviving / multi-worker deployments.
-:::
-
-The `/auth/password-login` endpoint is rate-limited per client IP (default 10 attempts/minute → HTTP 429) and returns a single generic `401 Invalid credentials` for both unknown users and wrong passwords, so it can't be used as a username-enumeration oracle.
-
-#### Worked example: username/password
-
-From nothing to a password-gated dashboard on a trusted network in three steps.
-
-**1. Set credentials in `~/.nastech/.env`.** Hash the password so no plaintext sits at rest, and set a stable signing secret so sessions survive restarts:
-
-```bash
-# Compute a scrypt hash of your chosen password:
-HASH=$(python -c "from plugins.dashboard_auth.basic import hash_password; print(hash_password('choose-a-strong-password'))")
-
-cat >> ~/.nastech/.env <<EOF
-NASTECH_DASHBOARD_BASIC_AUTH_USERNAME=admin
-NASTECH_DASHBOARD_BASIC_AUTH_PASSWORD_HASH=$HASH
-NASTECH_DASHBOARD_BASIC_AUTH_SECRET=$(openssl rand -base64 32)
-EOF
-chmod 600 ~/.nastech/.env
-```
-
-**2. Run the dashboard on a reachable address.** A non-loopback bind engages the gate, and the username + hash activate the `basic` provider:
-
-```bash
-nastech dashboard --host 0.0.0.0 --port 9119 --no-open
-```
-
-**3. Log in.** Open `http://<host>:9119/`, you'll be bounced to `/login` — a **credential form** (not a "Sign in with X" button). Enter `admin` / your password → land on the authenticated dashboard. Verify the gate from any machine:
-
-```bash
-curl -s http://<host>:9119/api/status | jq '.auth_required, .auth_providers'
-# true
-# ["basic"]
-```
-
-`GET /api/auth/me` then returns the verified session (`provider: basic`). Keep this behind a VPN — see the warning above; for a public host use the [Nastech Research](#default-provider-nastech-research) or [self-hosted OIDC](#self-hosted-oidc-provider) provider instead.
-
-#### Writing your own password provider
-
-`basic` is just one implementation of an extension point. Any plugin can register a password provider: set `supports_password = True` on your `DashboardAuthProvider` subclass and implement `complete_password_login(*, username, password) -> Session` (raise `InvalidCredentialsError` on rejection, `ProviderError` if your backing store is down). The OAuth `start_login` / `complete_login` methods can be left as `NotImplementedError` stubs for a pure-password provider. This is the path for LDAP-bind, a credentials database, or any other non-redirect auth scheme — the framework handles the form, the route, the cookies, and refresh for you.
-
-### Deployment session-token provider (token-only deployments)
-
-The bundled `plugins/dashboard_auth/session_token` plugin makes the **deployment session token** (`NASTECH_DASHBOARD_SESSION_TOKEN`) a first-class gated-mode credential. This is the shape secret-managed deployments already provision — a single shared token (nix/agenix hands it over as a decrypted file; the Nix modules set `NASTECH_DASHBOARD_SESSION_TOKEN=file:<path>` from `backend.sessionTokenFile`) that Nastech Desktop's remote-gateway **"Session token"** field presents. Without this provider, a non-loopback bind with only a provisioned token hit the fail-closed gate and pushed the operator into basic-auth or OAuth credentials the deployment never asked for.
-
-When the env var is provisioned, the provider registers automatically and `verify_session` constant-time-compares the presented credential against it. Both legs a token-mode client uses run through that seam — REST, where Desktop's "Session token" connection sends the token in the `X-Nastech-Session-Token` header (a bearer token in the `Authorization` header works too and wins when both are sent; only this provider's token works in the dedicated header), and the `/api/ws` `?token=` upgrade credential — so one provisioned token authorizes both. There is **no browser sign-in flow**: `/login` renders a note explaining the credential channel instead of sign-in buttons, and the provider is never offered by the auto-SSO redirect.
-
-:::warning Treat the token like a password
-The provisioned token grants full dashboard access to whoever holds it. Provision it from a secret manager (never a Nix store path), rotate by redeploying the secret — rotation invalidates every saved client copy, which surfaces as "HTTP reachable but the WebSocket fails" in Desktop until the new token is pasted in. There is no per-user identity behind it: for shared or internet-facing deployments prefer the [Nastech Research](#default-provider-nastech-research) or [self-hosted OIDC](#self-hosted-oidc-provider) provider.
-:::
-
-**Activation and opt-out.** Registering is driven by the credential itself: the provider is a no-op until `NASTECH_DASHBOARD_SESSION_TOKEN` is set (env wins; `file:<path>` is read at startup and fails loudly when missing/empty). To keep the token internal-only (loopback SPA use, desktop-spawned backends) while authenticating the gate with basic-auth/OAuth instead, disable the provider:
-
-```yaml
-dashboard:
-  session_token_auth:
-    enabled: false
-```
-
-Verify a token-gated deployment from any machine:
-
-```bash
-curl -s http://<host>:9119/api/status | jq '.auth_required, .auth_providers'
-# true
-# ["session-token"]
-
-curl -s -o /dev/null -w '%{http_code}\n' \
-  -H "Authorization: Bearer $TOKEN" http://<host>:9119/api/auth/me
-# 200
-```
-
-### Self-hosted OIDC provider
-
-If you run your own identity provider, the bundled `plugins/dashboard_auth/self_hosted` plugin authenticates the dashboard against it using **standard OpenID Connect** — no per-IDP code, no Nastech Portal involved. It's verified against and works with any conformant OIDC server:
-
-> **Authentik · Keycloak · Zitadel · Authelia · Auth0 · Okta · Google · …**
-
-Like the Nastech provider, it auto-loads and only registers itself once it's configured, so it's a no-op for loopback dashboards.
-
-#### Configuration
-
-Configure an **issuer** and a **client_id** (a public PKCE client — no client secret). The plugin fetches the IDP's `authorization_endpoint`, `token_endpoint`, and `jwks_uri` from `{issuer}/.well-known/openid-configuration`, so you never hardcode endpoint URLs.
-
-**`config.yaml`** — the canonical surface:
-
-```yaml
-dashboard:
-  oauth:
-    provider: self-hosted
-    self_hosted:
-      issuer: https://auth.example.com/application/o/nastech/   # required
-      client_id: nastech-dashboard                              # required
-      scopes: "openid profile email"                           # optional (this is the default)
-      id_token_leeway: 60                                      # optional; seconds of clock-skew tolerance
-```
-
-**Environment variables** — operator overrides (env wins over `config.yaml` when set non-empty; an empty value is treated as unset):
-
-| Env var | Overrides | Notes |
-|---------|-----------|-------|
-| `NASTECH_DASHBOARD_OIDC_ISSUER` | `dashboard.oauth.self_hosted.issuer` | OIDC issuer URL — required |
-| `NASTECH_DASHBOARD_OIDC_CLIENT_ID` | `dashboard.oauth.self_hosted.client_id` | Public client id — required |
-| `NASTECH_DASHBOARD_OIDC_SCOPES` | `dashboard.oauth.self_hosted.scopes` | Defaults to `openid profile email` |
-
-In your IDP, register a **public** application/client with the authorization-code + PKCE (S256) grant and add the dashboard's callback as an allowed redirect URI. The callback is `<dashboard public URL>/auth/callback` (see [Public URL override](#public-url-override) for how the dashboard derives its public URL behind a proxy).
-
-#### What it verifies
-
-Every account that can sign in acts as you, the machine owner. With a self-hosted login provider, restrict the app to your own account in the provider (for example Okta app assignment, Microsoft Entra "Assignment required", or a Google Workspace app limited to you); otherwise anyone your provider admits gets full access, as before.
-
-The provider verifies the OpenID Connect **ID token** (RS256/ES256) against the discovered `jwks_uri`, with the `iss` and `aud` claims pinned to your configured `issuer` and `client_id`. The time claims (`exp`/`nbf`/`iat`) are verified with a 60-second clock-skew leeway (RFC 7519 §4.1.4-4.1.6), so a dashboard host whose clock lags the IDP's doesn't fail login; tune it with `dashboard.oauth.self_hosted.id_token_leeway` in `config.yaml` (any value below `60` tightens it, `0` restores strict verification, and an invalid value fails closed to `0`). Standard OIDC claims map onto the dashboard session:
-
-| Session field | Claim(s) |
-|---------------|----------|
-| `user_id` | `sub` (required) |
-| `email` | `email` |
-| `display_name` | `name` → `preferred_username` → `nickname` → `email` |
-| `org_id` | `org_id` / `organization`, else joined `groups` |
-
-The ID token is what establishes identity — the access token is treated as opaque (the OIDC spec does not require it to be a JWT). Endpoint URLs are required to be HTTPS (loopback `http://` is allowed for local-dev IDPs), and the discovery document's advertised `issuer` must match your configured one (a trailing-slash difference is tolerated). Refresh tokens, when the IDP issues them, are used for silent re-auth via the standard `refresh_token` grant; logout calls the IDP's RFC 7009 `revocation_endpoint` when advertised.
-
-> **Confidential clients** (those with a `client_secret`) are not supported yet — configure a public + PKCE client, which is the typical choice for a browser-facing dashboard.
-
-#### Worked example: Keycloak
-
-[Keycloak](https://www.keycloak.org/) is one of the easiest self-hosted OIDC servers to stand up for a local test — it runs as a single container in dev mode (in-memory DB) and exposes textbook OIDC discovery. This walkthrough gets you from nothing to a working dashboard login in a few minutes.
-
-**1. Run Keycloak with a pre-configured realm.** Save this realm export as `realm-nastech.json` — it defines a `nastech` realm, a **public PKCE client** (`nastech-dashboard`), and a test user, all imported on boot so there's nothing to click in the admin UI:
-
-```json
-{
-  "realm": "nastech",
-  "enabled": true,
-  "clients": [
-    {
-      "clientId": "nastech-dashboard",
-      "name": "Nastech Agent Dashboard",
-      "enabled": true,
-      "publicClient": true,
-      "standardFlowEnabled": true,
-      "protocol": "openid-connect",
-      "redirectUris": ["http://localhost:9119/auth/callback"],
-      "webOrigins": ["http://localhost:9119"],
-      "attributes": { "pkce.code.challenge.method": "S256" }
-    }
-  ],
-  "users": [
-    {
-      "username": "testuser",
-      "enabled": true,
-      "emailVerified": true,
-      "email": "testuser@example.com",
-      "firstName": "Test",
-      "lastName": "User",
-      "credentials": [
-        { "type": "password", "value": "testpassword", "temporary": false }
-      ]
-    }
-  ]
-}
-```
-
-Start it (Keycloak 26+), mounting that file into the import directory:
-
-```bash
-docker run --rm -p 8080:8080 \
-  -e KC_BOOTSTRAP_ADMIN_USERNAME=admin \
-  -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin \
-  -v "$PWD/realm-nastech.json:/opt/keycloak/data/import/realm-nastech.json:ro" \
-  quay.io/keycloak/keycloak:26.0 \
-  start-dev --import-realm
-```
-
-Once it's up, the realm advertises standard OIDC discovery at
-`http://localhost:8080/realms/nastech/.well-known/openid-configuration` (issuer
-`http://localhost:8080/realms/nastech`). The admin console is at
-`http://localhost:8080/` (`admin` / `admin`).
-
-**2. Point the dashboard at it.** The self-hosted plugin permits a loopback `http://` issuer (HTTPS is required for any non-loopback issuer), so the local Keycloak works as-is:
-
-```bash
-export NASTECH_DASHBOARD_OIDC_ISSUER="http://localhost:8080/realms/nastech"
-export NASTECH_DASHBOARD_OIDC_CLIENT_ID="nastech-dashboard"
-export NASTECH_DASHBOARD_PUBLIC_URL="http://localhost:9119"
-nastech dashboard --host 0.0.0.0 --port 9119 --no-open
-```
-
-`NASTECH_DASHBOARD_PUBLIC_URL` tells the dashboard its OAuth callback is
-`http://localhost:9119/auth/callback` — the redirect URI the realm registered
-above. Binding to `0.0.0.0` (a non-loopback bind) is what
-engages the OAuth gate.
-
-**3. Log in.** Open `http://localhost:9119/`, you'll be bounced to `/login`. Click **Sign in with Self-Hosted OIDC** → authenticate at Keycloak as `testuser` / `testpassword` → land back on the authenticated dashboard. The sidebar shows `Logged in as Test User via self-hosted`, and `GET /api/auth/me` returns the verified session (`provider: self-hosted`, `email: testuser@example.com`).
-
-> If you bind or browse on a different host/port, add that origin's
-> `…/auth/callback` to the client's **Valid redirect URIs** in the Keycloak
-> admin console (Clients → nastech-dashboard → Settings). The same pattern works
-> for Authentik, Zitadel, Authelia, and other OIDC servers — only the issuer
-> URL and client registration UI differ.
-
-### Public URL override
-
-By default, the dashboard reconstructs the OAuth callback URL from the request — `X-Forwarded-Host` + `X-Forwarded-Proto` + `X-Forwarded-Prefix` (when uvicorn is configured with `proxy_headers=True`, which `start_server` enables under the gate). This works out of the box behind a reverse proxy that sets all three headers correctly.
-
-For deploys behind reverse proxies that don't reliably forward those headers (manual nginx setups, on-prem ingresses, custom-domain deploys with partial proxy chains), set `dashboard.public_url` (or `NASTECH_DASHBOARD_PUBLIC_URL`) to the **complete public URL** the dashboard is reached at:
-
-```yaml
-dashboard:
-  public_url: "https://dashboard.example.com/nastech"
-  trusted_proxies:
-    - "172.20.0.5"
-```
-
-When set, the OAuth callback URL becomes `<public_url>/auth/callback` verbatim — `X-Forwarded-Prefix` is ignored on that code path because the operator has explicitly declared the public URL. This is intentional: stacking the prefix on top would double-prefix the common case where the prefix is already baked into `public_url`.
-
-The hostname in `public_url` is also accepted as an **exact** HTTP `Host` and
-WebSocket `Origin` value. This supports a reverse proxy that preserves the
-browser-facing hostname while forwarding to a dashboard bound to
-`127.0.0.1`. Wildcards and suffix matches are not allowed, so an attacker host
-such as `dashboard.example.com.evil.test` remains rejected by the DNS-rebinding
-guard.
-
-Declaring a non-loopback `public_url` always engages the dashboard auth gate,
-even when the backend binds to loopback. Configure a password or OAuth provider
-first; without one, Nastech fails closed at startup. This prevents the local SPA
-session token from becoming a remote authentication mechanism through the
-proxy. Uvicorn also enables proxy-header processing in this mode. Loopback
-proxies are trusted automatically. If the TLS terminator connects from another
-container or host, add its exact IP address to `dashboard.trusted_proxies`, or
-add a bounded CIDR for a dedicated proxy network when the address is dynamic:
-
-```yaml
-dashboard:
-  public_url: "https://dashboard.example.com/nastech"
-  trusted_proxies:
-    - "172.20.0.0/24"
-```
-
-Only listed peers may supply `X-Forwarded-Proto` and `X-Forwarded-For`.
-Nastech always preserves loopback trust and rejects `*`, `0.0.0.0/0`, and
-`::/0`. Trusting a network means every container or machine on that network
-can supply forwarding metadata, so prefer an exact proxy IP or a dedicated
-proxy-only network. Without a trusted-proxy entry, clients behind that proxy
-share its password-login rate limit and native sign-in cap, and auth audit
-events record the proxy's address.
-
-```bash
-# Backend remains reachable only on this machine.
-nastech dashboard --host 127.0.0.1 --port 9119 --no-open
-```
-
-Point the TLS reverse proxy at `http://127.0.0.1:9119` and use
-the same external origin in `dashboard.public_url`.
-
-Tailscale Serve is one example of this deployment shape: it can terminate
-tailnet-only HTTPS on a `https://<machine>.<tailnet>.ts.net` hostname while
-proxying to the loopback dashboard. Use that exact HTTPS origin as
-`dashboard.public_url`. It is still treated as a non-loopback browser-facing
-origin and therefore requires a dashboard auth provider; this does not require
-making the service reachable from the public internet.
-
-Same precedence as the other dashboard settings — env wins over `config.yaml`:
-
-| Surface | Override path | When to use |
-|---------|---------------|-------------|
-| `dashboard.public_url` in `config.yaml` | `NASTECH_DASHBOARD_PUBLIC_URL` | Local dev / on-prem (canonical) |
-| `NASTECH_DASHBOARD_PUBLIC_URL` env var | — | Hosting-platform secrets / CI |
-| (unset) | — | Default — reconstruct from `X-Forwarded-*` headers |
-
-Validation rejects values without `http://` / `https://` scheme, without a host, or containing quote / angle / whitespace / control characters. A malformed value silently falls through to header reconstruction so the login flow keeps working rather than dispatching the user to a hostile URL.
-
-> **Note:** `public_url` overrides the OAuth callback URL only. The `Secure` cookie flag is still controlled by `request.url.scheme`, using `X-Forwarded-Proto` only when the connecting peer is loopback or listed in `trusted_proxies`. Pair an HTTPS `public_url` with TLS termination and a bounded trusted-proxy entry when the proxy is not on loopback.
-
-### OAuth flow
-
-The provider implements the [Nastech Portal OAuth contract v1](https://github.com/NastechResearch/nastech-account-service/blob/main/docs/agent-dashboard-oauth-contract.md) — authorization-code grant with PKCE (S256):
-
-1. User hits `/` without a session cookie → gate redirects to `/login`.
-2. Login page shows a "Continue with Nastech Research" button → `/auth/login?provider=nastech`.
-3. Server stashes PKCE state in a short-lived cookie, redirects user to `https://portal.nastechresearch.github.io/oauth/authorize?…`.
-4. User authenticates with Portal, lands at `/auth/callback?code=…&state=…`.
-5. Server exchanges the code for an access token at `POST /api/oauth/token`, verifies the JWT signature against the Portal's JWKS (`/.well-known/jwks.json`), and sets the `nastech_session_at` cookie.
-6. User is redirected to `/` (or to the original deep-link path via the `next=` query parameter).
-
-Access tokens have a 15-minute TTL. **There is no refresh token in contract v1** — when the token expires, the SPA's fetch wrapper detects the 401 envelope and full-page-navigates back to `/login` to re-run the flow.
-
-### Cookies set
-
-| Name | Lifetime | Notes |
-|------|----------|-------|
-| `nastech_session_at` | Token TTL (15 min) | HttpOnly, SameSite=Lax, Secure-when-HTTPS |
-| `nastech_session_pkce` | 10 min | HttpOnly; holds the PKCE verifier + provider hint during the round trip. SameSite=None + Secure over HTTPS (must survive the cross-site IDP redirect chain — Chromium drops SameSite=Lax cookies set on a 302 in a cross-site chain); SameSite=Lax on loopback HTTP |
-| `nastech_session_rt` | unused in v1 | Reserved for forward-compat; not written when `refresh_token` is empty |
-
-All three are `Path=/`. The session cookies are `SameSite=Lax`; the PKCE cookie is `SameSite=None` when set over HTTPS (see table). The `Secure` flag is set when the dashboard is reached over HTTPS (detected via the request URL scheme — honours `X-Forwarded-Proto` from an upstream TLS terminator under `proxy_headers=True`).
-
-### Logout
-
-The sidebar widget shows `Logged in as <user_id…> via nastech` with a logout icon. Clicking it POSTs `/auth/logout`, which clears all dashboard-auth cookies and redirects back to `/login`.
-
-### Audit log
-
-Every login start, success, failure, and session-verify failure is written as a JSON line to `$NASTECH_HOME/logs/dashboard-auth.log`. Sensitive fields (`access_token`, `refresh_token`, `code`, `code_verifier`, `state`, `Authorization` header) are redacted before logging.
-
-### Custom providers
-
-To plug a non-Nastech OAuth provider (e.g. Google, GitHub, custom OIDC), create a plugin that registers a `DashboardAuthProvider`:
-
-```python
-# ~/.nastech/plugins/dashboard-auth-myidp/__init__.py
-from nastech_cli.dashboard_auth import DashboardAuthProvider, Session, LoginStart
-
-class MyIdPProvider(DashboardAuthProvider):
-    name = "myidp"
-    display_name = "My Identity Provider"
-
-    def start_login(self, *, redirect_uri): ...
-    def complete_login(self, *, code, state, code_verifier, redirect_uri): ...
-    def verify_session(self, *, access_token): ...
-    def refresh_session(self, *, refresh_token): ...
-    def revoke_session(self, *, refresh_token): ...
-
-def register(ctx):
-    ctx.register_dashboard_auth_provider(MyIdPProvider())
-```
-
-The login page lists all registered providers; multiple providers can be stacked and the user picks one at `/login`.
-
-Two optional hooks cover logout for providers whose tokens are not revoked at the IdP: override `revoke_access_session(access_token=...)` when an access token can outlive its refresh token (logout passes the access-token cookie too), and set `refresh_reuse_detection = False` when a used refresh token stays valid, so the gate's 30-second refresh replay cache never serves a rotation that a logout has since revoked.
-
-### Non-interactive (bearer-token) auth
-
-Alongside interactive human login (session cookies + refresh), the `DashboardAuthProvider` ABC supports a **non-interactive, service-to-service** capability via `supports_token = True` + `verify_token(token=...)`. When a provider opts in, an inbound `Authorization: Bearer <token>` is verified and, on success, a `TokenPrincipal` is attached to the request (`request.state.token_principal`) for the endpoints that provider marks token-authable — no cookie, no redirect, no refresh.
-
-The bundled first consumer is the **drain** provider (`plugins/dashboard_auth/drain`): `nastech-account-service` provisions a per-agent secret via `NASTECH_DASHBOARD_DRAIN_SECRET`, and the provider verifies inbound bearer tokens against it with a constant-time compare, registering `/api/gateway/drain` as token-authable. It **fails closed** — a weak/short secret (< 256 bits) is rejected at registration and the endpoint stays disabled; it's a no-op when the env var is unset. Behavioural knobs (`scope`, `min_secret_chars`) live under `dashboard.drain_auth` in `config.yaml`.
-
-Custom providers can implement `supports_token`/`verify_token` the same way to expose their own machine-authable endpoints.
-
-### Peer passes (`/api/peer`)
-
-A provider can also accept **peer passes** (`supports_peer_pass = True` + `verify_peer_pass(token=...)`): short-lived tokens minted for one agent that let another Nastech agent call this agent's API server through the dashboard, without the agent's `API_SERVER_KEY`.
-
-- `/api/peer/<path>` forwards to the gateway API server on loopback and adds the API server key on the way; `/api/peer/p/<profile>/<path>` reaches one profile, named as the API server's `/p/<profile>/` prefix names it (`nastech` is the default profile unless a profile has that name).
-- Each path needs a permission the pass carries.
-  `agents:message` covers what `nastech peer` uses, in the agent's Bot Chat only (the one session every peer message lands in): health, capabilities, finding and creating the Bot Chat, reading it, chat turns (plain and streaming), runs in it (start, status, events, stop).
-  Each turn runs with the agent's tools, terminal included, so a messaging pass lets its holder have the agent carry out tasks.
-  A messaging turn carries only its message (and, for a run, the Bot Chat's session id); choosing the model, the system prompt or the history needs `agents:control`.
-  `agents:control` includes messaging in any session and adds the rest of the user-facing API: run approvals, clarify, steer and resolve-unknown; session listing, fork, messages, model, rename and delete; scheduled jobs, which keep running after the pass expires; models, skills and toolsets; chat completions and responses.
-  Only `agents:control` may set or receive `X-Nastech-Session-Key`, which picks the API server's memory scope.
-- Every chat turn and run is credited to the pass holder: the turn author's id is set to the verified holder, whatever the request body says.
-- Any other path is never forwarded, including `/api/cron/fire`, platform event intake, RoomLink grants and `/health/detailed`.
-- A gateway that is asleep or restarting answers 503 with `Retry-After`. A request the gateway dropped after receiving it answers 502 `peer_gateway_dropped` with no retry hint, because it may have run.
-- Only a peer pass opens `/api/peer`. It is checked apart from `verify_token`, so a pass never authorises another provider's token routes, and a pass without the dashboard scope never opens a dashboard session.
-- `/api/status` reports `peer_access`: the peer-pass contract this agent takes (currently `1`), or `0` when no registered provider takes peer passes. A pass issuer should mint passes only for agents that report it, because an agent without `/api/peer` reads a pass as a dashboard sign-in.
-- Control actions are written to `logs/dashboard-auth.log` as `peer_control` events with the pass holder, and jobs created through the route record the holder as `peer_principal` in their origin.
-
-The bundled Nastech provider verifies peer passes with the same Portal keys and audience as dashboard sign-ins; dashboard sign-ins carry `agent_dashboard:access`, peer passes carry only the peer permissions.
-A Portal token without `agent_dashboard:access`, including one with no `scope` claim at all, never opens a dashboard session.
-
-### Verifying the gate is on
-
-```bash
-# Quick env-var path.
-NASTECH_DASHBOARD_OAUTH_CLIENT_ID=agent:test \
-  nastech dashboard --host 0.0.0.0
-
-# Or the equivalent via config.yaml (recommended for local dev / on-prem):
-#
-#   dashboard:
-#     oauth:
-#       client_id: agent:test
-#
-# then just:
-nastech dashboard --host 0.0.0.0
-
-# Hit /api/status to see the gate state:
-curl -s http://127.0.0.1:9119/api/status | jq '.auth_required, .auth_providers'
-# true
-# ["nastech"]
-```
-
-The dashboard's React StatusPage shows the same fields under "Web server". A sidebar AuthWidget surfaces the current identity once you've signed in.
-
-## Connecting Nastech Desktop to a remote backend
-
-Nastech Desktop can drive a Nastech backend running on another machine (a VPS, a home server, a Mini behind Tailscale). In the app this lives under **Settings → Gateways → Remote gateway**, which asks for a **Remote URL** and a way to **Sign in**. (For the desktop app itself — install, settings, chat — see the [Nastech Desktop](../desktop.md) page.)
-
-You protect the remote dashboard with one of the bundled auth providers, and the desktop app signs in against whichever one the backend advertises. For a backend reachable beyond your own machine — a VPS, a public host, anything internet-facing — the recommended provider is **OAuth (Nastech Portal)** (register it with [`nastech dashboard register`](#registering-a-dashboard) and sign in with *Sign in with Nastech Research*). The bundled [username/password provider](#usernamepassword-provider-no-oauth-idp) is the quickest option when the backend is on a trusted LAN or reachable only over a VPN, but is **not suitable for direct public-internet exposure**. Binding the dashboard to a non-loopback address engages its auth gate; once signed in, Desktop reuses the session for the chat WebSocket automatically — there is no token to copy or paste.
-
-The recipe below uses the username/password path because it's the quickest to stand up on a trusted network; for the OAuth path see [Default provider: Nastech Research](#default-provider-nastech-research).
-
-### On the backend (the remote machine)
-
-```bash
-# 1. Set the dashboard login credentials in ~/.nastech/.env (secrets file, 0600).
-cat >> ~/.nastech/.env <<'EOF'
-NASTECH_DASHBOARD_BASIC_AUTH_USERNAME=admin
-NASTECH_DASHBOARD_BASIC_AUTH_PASSWORD=choose-a-strong-password
-EOF
-# Recommended: a stable signing secret so sessions survive restarts.
-# This runs openssl, so the secret is unique to you.
-echo "NASTECH_DASHBOARD_BASIC_AUTH_SECRET=$(openssl rand -base64 32)" >> ~/.nastech/.env
-chmod 600 ~/.nastech/.env
-
-# 2. Run the dashboard bound to a reachable address. The non-loopback bind
-#    engages the auth gate; the username/password provider handles login.
-nastech dashboard --no-open --host 0.0.0.0 --port 9119
-```
-
-An earlier version of this recipe wrote the secret line inside the quoted heredoc, which stores the text `$(openssl rand -base64 32)` instead of a random value. If `grep BASIC_AUTH_SECRET ~/.nastech/.env` shows that text, replace the line with a freshly generated secret and restart the dashboard.
-
-Prefer no plaintext at rest? Use `NASTECH_DASHBOARD_BASIC_AUTH_PASSWORD_HASH` with a scrypt hash instead — see [Username/password provider](#usernamepassword-provider-no-oauth-idp) for the full surface.
-
-If you run the dashboard as a systemd service, `~/.nastech/.env` is picked up automatically when the unit has `EnvironmentFile=%h/.nastech/.env`, so the credentials are in the environment at boot.
-
-:::warning
-The dashboard reads and writes your `.env` (API keys, secrets) and can run agent commands. The **username/password** setup shown here is for a trusted network — never expose a password-protected dashboard directly to the open internet. Put it behind a VPN. [Tailscale](https://tailscale.com/) is the clean option: bind to the machine's tailscale IP (`--host <tailscale-ip>`) and use `http://<tailscale-ip>:9119` as the Remote URL. Only devices on your tailnet can reach it. To reach a backend over the public internet, use the **OAuth (Nastech Portal)** provider instead.
-:::
-
-### In Nastech Desktop
-
-**Settings → Gateways → Remote gateway:**
-
-- **Remote URL** — `http://<backend-host>:9119` (path prefixes like `/nastech` are supported if you front it with a reverse proxy)
-- **Sign in** — the app detects the username/password gateway and shows a **Sign in** button; click it and enter the credentials from step 1
-- **Save and reconnect** — switches the desktop shell onto the remote backend
-
-The session refreshes automatically and survives restarts when `NASTECH_DASHBOARD_BASIC_AUTH_SECRET` is set on the backend.
-
-### Environment-variable override
-
-Instead of the in-app setting, you can point the desktop at a backend with an env var before launching it. When `NASTECH_DESKTOP_REMOTE_URL` is set, it overrides the saved in-app URL (the Gateway settings panel shows an "env override" badge and disables editing); you still **Sign in** with your username and password from the panel.
-
-| Env var | Value |
-|---------|-------|
-| `NASTECH_DESKTOP_REMOTE_URL` | `http://<backend-host>:9119` |
-
-### Troubleshooting
-
-- **"Remote gateway incomplete"** — you haven't entered a remote URL.
-- **Sign-in fails with 401 / "Invalid credentials"** — the username or password doesn't match the backend's `NASTECH_DASHBOARD_BASIC_AUTH_USERNAME` / `NASTECH_DASHBOARD_BASIC_AUTH_PASSWORD`. The backend returns the same generic error for unknown user and wrong password, so check both. Confirm the gate with `curl -s http://<host>:9119/api/status | jq '.auth_required, .auth_providers'` — it should report `true` and include `"basic"`.
-- **No "Sign in" button — it asks for a session token instead** — the username/password provider isn't active (`/api/status` won't list `"basic"`). Make sure the username and a password (or password hash) are set and the dashboard process loaded them.
-- **Signed out on every restart** — set `NASTECH_DASHBOARD_BASIC_AUTH_SECRET` to a stable value; otherwise the signing key is regenerated per boot.
-- **Connection refused / times out** — the backend bound to `127.0.0.1` (the default) instead of a reachable address, or a firewall/VPN is blocking the port. Bind to `0.0.0.0` or the tailscale IP and open the port to your trusted network.
-
+For connecting Nastech Desktop to a remote machine, see [Desktop → Connecting to a remote backend](../desktop.md#connecting-to-a-remote-backend) and [Webapp Authentication](./webapp-auth.md).
 ## CORS
 
 The web server grants CORS, and accepts browser WebSocket upgrades, only for its own origin: a

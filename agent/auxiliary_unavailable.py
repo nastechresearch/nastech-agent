@@ -4,7 +4,8 @@
 ladder can still fall back (stored token, fallback_chain). Swallowing it at DEBUG left the goal
 loop reporting ``judge error: RuntimeError`` while the real cause was an ``invalid_grant`` refresh
 (#42177). This module remembers the latest failure so the ladder's raise and the goal judge can
-name it, and warns ONCE per distinct message so operators see it without debug logging.
+name it, and logs each distinct message once per level: DEBUG when Nastech was never logged into
+Nastech, WARNING otherwise.
 """
 
 import contextlib
@@ -14,6 +15,8 @@ import time
 from datetime import datetime
 from typing import Any, Optional
 
+from agent.i18n import t
+from nastech_constants import display_nastech_home, get_nastech_home, profile_name_for_home
 from nastech_time import safe_strftime
 
 logger = logging.getLogger(__name__)
@@ -25,10 +28,21 @@ class AuxiliaryClientUnavailable(RuntimeError):
 
 _lock = threading.Lock()
 _last_nastech_detail: Optional[str] = None
-_warned_nastech_details: set[str] = set()
+_logged_nastech_details: set[tuple[str, int]] = set()
 
 
-def _quarantined_nastech_error(exc: BaseException) -> BaseException:
+def _nastech_auth_state() -> Optional[dict]:
+    """Persisted Nastech auth state (``{}`` when there is none), or None when the store could not be read."""
+    from nastech_cli.auth import get_provider_auth_state
+
+    try:
+        return get_provider_auth_state("nastech") or {}
+    except Exception:
+        logger.debug("Could not read the persisted Nastech auth state", exc_info=True)
+        return None
+
+
+def _quarantined_nastech_error(exc: BaseException, state: Optional[dict]) -> BaseException:
     """Prefer the persisted terminal quarantine marker over *exc*; sentence-terminate either message.
 
     The pool rung swallows the real ``invalid_grant`` and wipes the dead tokens, so by the time the
@@ -36,11 +50,11 @@ def _quarantined_nastech_error(exc: BaseException) -> BaseException:
     carries the message and code the user needs (#42177). ``format_auth_error`` appends the
     remediation sentence with a space, so an unterminated message reads "Invalid refresh token Run …".
     """
-    from nastech_cli.auth import AuthError, get_provider_auth_state
+    from nastech_cli.auth import AuthError
     from nastech_cli.auth_nastech import _terminal_quarantine_marker
 
     with contextlib.suppress(Exception):
-        marker = _terminal_quarantine_marker(get_provider_auth_state("nastech") or {})
+        marker = _terminal_quarantine_marker(state or {})
         if marker and marker.get("message"):
             return AuthError(_sentence(marker["message"]), provider="nastech", code=marker.get("code"),
                              relogin_required=True)
@@ -55,7 +69,11 @@ def _sentence(text: object) -> str:
     return str(text).strip().rstrip(".") + "."
 
 
-def pool_cooldown_message(provider_id: str) -> Optional[str]:
+def format_local_reset(epoch: float) -> str:
+    return safe_strftime(datetime.fromtimestamp(epoch).astimezone(), "%Y-%m-%d %H:%M %Z")
+
+
+def pool_cooldown_message(provider_id: str, *, rate_limited_only: bool = False) -> Optional[str]:
     """The "all N credentials … are cooling down" error when the provider's pool is fully benched.
 
     ``resolve_provider_client()`` returns ``None`` both when no credential exists and when every
@@ -63,7 +81,8 @@ def pool_cooldown_message(provider_id: str) -> Optional[str]:
     were found. Run nastech auth add …" — wrong on both counts for a valid OAuth grant that is
     merely rate-limited (#56810). Read the persisted pool state (no seeding, no writes) and name
     the cooldown and its reset time instead; ``None`` when the pool is empty or a credential is
-    usable (the caller keeps the missing-credential diagnostic).
+    usable (the caller keeps the missing-credential diagnostic). *rate_limited_only*: also ``None``
+    unless every live bench is a 429, so an auth or billing bench keeps its own remedy.
     """
     from agent.credential_pool import STATUS_DEAD, PooledCredential, _exhausted_until
     from nastech_cli.auth import read_credential_pool
@@ -73,7 +92,7 @@ def pool_cooldown_message(provider_id: str) -> Optional[str]:
         entries = [PooledCredential.from_dict(provider_id, e)
                    for e in read_credential_pool(provider_id) if isinstance(e, dict)]
     live = [e for e in entries if e.last_status != STATUS_DEAD]
-    if not live:
+    if not live or (rate_limited_only and any(e.last_error_code != 429 for e in live)):
         return None
     now = time.time()
     resets = [until for e in live
@@ -81,7 +100,7 @@ def pool_cooldown_message(provider_id: str) -> Optional[str]:
               if until is not None and until > now]
     if len(resets) != len(live):
         return None
-    when = safe_strftime(datetime.fromtimestamp(min(resets)).astimezone(), "%Y-%m-%d %H:%M %Z")
+    when = format_local_reset(min(resets))
     which = ("its only credential is" if len(live) == 1
              else f"all {len(live)} credentials are")
     return (f"Provider '{provider_id}' is set in config.yaml but {which} cooling down after a "
@@ -188,6 +207,19 @@ class ProviderNotConfiguredError(RuntimeError):
     """
 
 
+def no_provider_message_for_profile() -> Optional[str]:
+    """The no-provider error for a named profile, else ``None`` (the root keeps its own wording).
+
+    Provider selection is per profile by design (logins are shared from the root, the choice of
+    provider is not: #39398), so a bare named profile fails while the root works. The line names
+    the profile and both fixes, pinned with ``-p`` so it never lands on a sticky profile (#88609).
+    """
+    name = profile_name_for_home(get_nastech_home())
+    if not name or name == "default":
+        return None
+    return t("shared.no_provider_for_profile", profile=name, config_path=f"{display_nastech_home()}/config.yaml")
+
+
 def missing_provider_credentials_message(provider_id: str) -> str:
     """The "Provider 'X' is set in config.yaml but …" error for an explicit provider with no credentials.
 
@@ -222,43 +254,44 @@ def missing_provider_credentials_message(provider_id: str) -> str:
             + (f"{remedy}, or {switch}" if remedy else switch.capitalize()))
 
 
-def _nastech_credential_present(exc: BaseException) -> bool:
-    """True when a Nastech credential exists that failed — a coded error (``invalid_grant``, a quarantine
-    marker, ``refresh_failed``) or persisted Nastech auth state. The uncoded "not logged into Nastech Portal"
-    with no stored state is the normal condition for users who never chose Nastech; the auto-route walk
-    hits it on every discovery pass and must not warn (the ladder already logs its own summary).
+def _nastech_credential_present(exc: BaseException, state: Optional[dict]) -> bool:
+    """True unless Nastech was simply never logged into Nastech: no persisted state and an uncoded or
+    missing-login error (``nastech_auth_missing*``, which the resolver raises before any refresh). That
+    is the normal condition for users who never chose Nastech, and the auto-route walk hits it on every
+    discovery pass. An unreadable store (*state* None) counts as present, so it still warns.
     """
-    if getattr(exc, "code", None):
-        return True
-    from nastech_cli.auth import get_provider_auth_state
+    from nastech_cli.auth import _NASTECH_AUTH_MISSING_CODES
 
-    with contextlib.suppress(Exception):
-        return bool(get_provider_auth_state("nastech"))
-    return False
+    code = getattr(exc, "code", None)
+    if code and str(code) not in _NASTECH_AUTH_MISSING_CODES:
+        return True
+    return state is None or bool(state)
 
 
 def record_nastech_credential_failure(exc: BaseException) -> str:
     """Remember *exc* as the latest Nastech credential failure.
 
-    Logged once per distinct message: WARNING when a real credential failed, DEBUG when Nastech was
-    simply never logged into Nastech.
+    Logged once per distinct message and level: DEBUG when Nastech was never logged into Nastech,
+    WARNING otherwise (including an unreadable auth store). Keying on the level too means an earlier
+    DEBUG for the same text never hides a later WARNING.
     """
     from nastech_cli.auth import format_auth_error
 
-    exc = _quarantined_nastech_error(exc)
+    state = _nastech_auth_state()
+    exc = _quarantined_nastech_error(exc, state)
     message = format_auth_error(exc) if isinstance(exc, Exception) else str(exc)
     message = message.strip() or type(exc).__name__
     code = getattr(exc, "code", None)
     if code and str(code) not in message:
         message = f"{message} (code: {code})"
     detail = f"Nastech Portal runtime credentials unavailable: {message}"
+    level = logging.WARNING if _nastech_credential_present(exc, state) else logging.DEBUG
     global _last_nastech_detail
     with _lock:
         _last_nastech_detail = detail
-        first_time = detail not in _warned_nastech_details
-        _warned_nastech_details.add(detail)
+        first_time = (detail, level) not in _logged_nastech_details
+        _logged_nastech_details.add((detail, level))
     if first_time:
-        level = logging.WARNING if _nastech_credential_present(exc) else logging.DEBUG
         logger.log(level, "Auxiliary Nastech client unavailable: %s", detail)
     return detail
 

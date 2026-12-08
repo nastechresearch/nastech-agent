@@ -11,8 +11,8 @@ import {
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { NastechGateway } from '@/nastech'
 import { useIncrementalExternalStoreRuntime } from '@/lib/incremental-external-store-runtime'
+import type { NastechGateway } from '@/nastech'
 import { $notifications, clearNotifications } from '@/store/notifications'
 
 import { assistantMessage, stubThreadEnvironment, stubThreadViewportSize, userMessage } from '../test-utils'

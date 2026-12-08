@@ -19,7 +19,7 @@ def relay(tmp_path, monkeypatch):
     from gateway.run import GatewayRunner
     from nastech_cli.profiles import get_profile_dir
     from nastech_constants import get_nastech_home
-    from tools import approval
+    from approval import gate as approval
 
     (get_nastech_home() / "config.yaml").write_text("approvals:\n  approvers: []\n")
     secondary = get_profile_dir("satellite")
@@ -46,8 +46,8 @@ def relay(tmp_path, monkeypatch):
 
 def _pending(adapter, platform, key):
     from gateway.session_context import clear_session_vars, set_session_vars
-    from tools import approval
-    from tools.approval_gateway_wait import _ApprovalEntry
+    from approval import gate as approval
+    from approval.gateway_wait import _ApprovalEntry
 
     tokens = set_session_vars(user_id="alice", user_name="Alice", session_key=key, platform=platform, chat_type="group")
     try:

@@ -266,7 +266,7 @@ class TestWelcomeRouteCopy:
         from agent import nastech_rate_guard
         from agent.turn_api_call import nastech_rate_limit_guard
 
-        monkeypatch.setattr(nastech_rate_guard, "nastech_rate_limit_remaining", lambda **kw: 600)
+        monkeypatch.setattr(nastech_rate_guard, "active_nastech_cooldown", lambda **kw: nastech_rate_guard.NastechCooldown(time.time() + 600))
         buffered = []
         statuses = []
         agent = SimpleNamespace(
@@ -302,12 +302,13 @@ class TestWelcomeRouteCopy:
             "https://welcome-api.nastechresearch.github.io/v1", monkeypatch
         )
 
-        expected = anon_auth.FREE_TIER_RATE_LIMIT_CHAT.format(reset=anon_auth.friendly_wait(600))
+        expected = anon_auth.free_tier_rate_limit_chat()
         assert verdict.action == "return"
         assert statuses == [f"⏳ {expected}"]
         assert expected in verdict.result["final_response"]
-        assert "/login" in expected
-        assert "Nastech Portal" not in expected
+        # Both ways on are named; no refresh time is promised (the 600 s reset is not in it).
+        assert "/login" in expected and "nastech model" in expected
+        assert "refresh" not in expected and "10 minutes" not in expected
         assert buffered == [f"⏳ {expected} Trying fallback..."]
 
 

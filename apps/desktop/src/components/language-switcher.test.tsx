@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { NastechConfigRecord } from '@/nastech'
 import { type I18nConfigClient, I18nProvider, registerAppLocale } from '@/i18n'
+import type { NastechConfigRecord } from '@/nastech'
 import { stubMenuDomApis, stubResizeObserver } from '@/test/jsdom'
 
 import { LanguageSwitcher } from './language-switcher'
@@ -10,8 +10,12 @@ import { LanguageSwitcher } from './language-switcher'
 stubResizeObserver()
 stubMenuDomApis()
 describe('LanguageSwitcher', () => {
-  afterEach(() => {
+  afterEach(async () => {
     cleanup()
+    // Radix restores focus on the next task, before the jsdom realm is disposed.
+    const { promise, resolve } = Promise.withResolvers<void>()
+    setTimeout(resolve, 0)
+    await promise
     vi.restoreAllMocks()
   })
 

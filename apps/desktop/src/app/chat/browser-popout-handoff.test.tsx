@@ -20,8 +20,8 @@ const TABS_KEY = 'nastech.desktop.previewTabs.v2'
 // Loaded once at collection, outside every test's budget: vi.resetModules() keeps each module's
 // transformed code, so the fresh copy a test imports only re-evaluates it. Without this the first
 // test pays the cold transform of the whole app the shell pulls in and times out on a loaded runner.
-import '@/store/preview'
 import './browser-popout-shell'
+import '@/store/preview'
 
 function tabRow(id: string, url: string) {
   return { id, target: { kind: 'url', label: 'kanban', source: url, url } }

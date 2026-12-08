@@ -40,8 +40,6 @@ def curator_env(tmp_path, monkeypatch):
     monkeypatch.setenv("NASTECH_HOME", str(home))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
-    import nastech_constants
-    importlib.reload(nastech_constants)
     from agent import curator
     importlib.reload(curator)
     yield {"home": home, "curator": curator}

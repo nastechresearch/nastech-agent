@@ -1,8 +1,8 @@
+import { useStore } from '@nanostores/react'
 import { forceRedraw, type Key, useInput } from '@nastech/ink'
 import { sharedControlParams } from '@nastech/shared/gateway-canonical'
 import type { ConfigSetResponse, SharedControlRespondResponse, VoiceRecordResponse } from '@nastech/shared/gateway-types'
 import { applyCompletion } from '@nastech/shared/slash-input'
-import { useStore } from '@nanostores/react'
 import { useEffect, useRef } from 'react'
 
 import { DASHBOARD_TUI_MODE, NATIVE_MODE } from '../config/env.js'

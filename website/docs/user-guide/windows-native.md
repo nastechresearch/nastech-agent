@@ -50,14 +50,18 @@ To diagnose an unexpected short Windows path, use `-ShowResolvedPaths` first.
 
 ### MSIX / App Installer and Microsoft Store
 
-The bundled desktop is separate from the source script. Its MSIX package
-requires **Windows 11 22H2 or later**. Windows 10 source-script support does
-not mean the MSIX package supports Windows 10.
+The bundled desktop is separate from the source script. Both the Microsoft Store
+package and the sideload `.appinstaller` MSIX bundle (x64 and ARM64) require
+**Windows 11 22H2 or later (`10.0.22621.0`)**. Windows 10 source-script support
+does not extend to MSIX packages: on Windows 10 or Windows 11 earlier than 22H2,
+use the [Windows source installer (`install.ps1`)](#quick-install) above or
+[WSL2](./windows-wsl-quickstart.md).
 
-Open the downloaded `.appinstaller` file with Windows App Installer. It installs
-a signed universal bundle and records the update source. The package includes
-Python, Node, supported dependencies, and prebuilt interfaces. It does not clone
-a checkout or build the base runtime on first launch.
+Install from the Microsoft Store, or open the downloaded `.appinstaller` file
+with Windows App Installer. It installs a signed universal bundle and records
+the update source. The package includes Python, Node, supported dependencies,
+and prebuilt interfaces. It does not clone a checkout or build the base runtime
+on first launch.
 
 The MSIX execution aliases expose `nastech`, `nastech-agent`, and `nastech-acp`.
 If another installation shadows an alias, inspect `Get-Command nastech -All`.
@@ -67,7 +71,9 @@ controls the aliases.
 Sideload updates use the app's Update control and Windows App Installer.
 Nastech downloads a local descriptor before teardown and registers automatic
 relaunch. It does not require the `ms-appinstaller:` URL protocol. An unknown
-update-check result is not a claim that the package is current.
+update-check result is not a claim that the package is current. See
+[Bundled desktop updates](../getting-started/updating.md#bundled-desktop-updates)
+for package sizes and update timing.
 
 The Microsoft Store variant uses its Partner Center package identity and Store
 updates. It does not use the sideload feed. `nastech update` inside either
@@ -221,7 +227,8 @@ nastech gateway install
 
 What happens under the hood:
 
-1. `schtasks /Create /TN Nastech_Gateway /XML <file>` — registers a logon-triggered task whose XML principal (`InteractiveToken`, `LeastPrivilege`) runs it at your login with standard (non-elevated) permissions. Registering it asks for UAC once; the task itself never runs elevated.
+1. `schtasks /Create /TN Nastech_Gateway /XML <file>` — registers a logon-triggered task whose XML principal (`InteractiveToken`, `LeastPrivilege`) runs it at your login with standard (non-elevated) permissions. Registering it asks for UAC once.
+   On the built-in Administrator account with Admin Approval Mode on, Task Scheduler still hands the task the full administrator token, and a gateway started by an install or `nastech gateway start` you approved through UAC (or ran from an administrator prompt) inherits it too. A gateway that finds itself elevated while your desktop runs with the normal token restarts itself under the desktop's token, so the Desktop app and every normal window can reach it. With Admin Approval Mode off on that account every window is elevated, so they attach as is. `logs/gateway-exit-diag.log` records each elevated start (`gateway.elevated_start`) and what the gateway did.
 2. If schtasks is blocked by group policy, falls back to writing a small `Nastech_Gateway.vbs` launcher (run hidden via `wscript.exe`) into `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`. Same effect, slightly cruder. A VBScript is used rather than a `cmd.exe` shortcut because a console allocated at logon can receive a close event that kills the gateway before it finishes starting.
    Only one of the two is ever kept: a successful task install removes any Startup-folder entry (including a legacy `Nastech_Gateway.cmd`), the fallback is skipped while a task is still registered, and `nastech update` / `nastech doctor --fix` clean up older installs that have both, since both would launch the gateway at logon.
 3. Spawns the gateway **detached via `pythonw.exe`** — not `python.exe`. `pythonw.exe` has no console attached, which immunizes it against `CTRL_C_EVENT` broadcasts from sibling processes (a real issue that used to kill the gateway when you Ctrl+C'd anything in the same process group).
@@ -246,6 +253,49 @@ Login auto-start is only ever installed on an explicit answer: `nastech gateway 
 
 Services require admin rights to install and tie the gateway's lifecycle to machine boot, not user login. The typical Nastech user wants: log in → gateway available, log out → gateway gone. Scheduled Tasks do exactly that without elevation. If you genuinely want a service, use `nssm` or `sc create` manually — but you probably don't. If you do, name it `Nastech*` or point its binary path inside the Nastech install (`venv\Scripts\nastech.exe`, the checkout, or `gateway-service\`): `nastech update` stops and restarts only services it can positively identify as Nastech-owned through the Service Control Manager, and pauses a Scheduled-Task-launched gateway by PID (Task Scheduler itself is never touched).
 
+## Moving a dashboard backend to the gateway {#moving-a-dashboard-backend-to-the-gateway}
+
+Nastech never sets up `nastech dashboard` or `nastech serve` to start by itself, so a dashboard that runs at sign-in on Windows is a Task Scheduler task or a Startup-folder entry you made. It is a second copy of Nastech beside the gateway: chats started in it run in its own process. The gateway's Webapp can serve its address instead. Automatic migration is not available on Windows: this command exits 6, changes nothing and prints the steps for the backend it found, one command per line, each valid as typed in PowerShell or Command Prompt (with `--detach` too, which starts nothing here). When it exits 3 instead, something blocks the move and it prints no steps: fix what it names and run it again.
+
+```powershell
+nastech gateway migrate --backends --apply
+```
+
+Run them one at a time, in the order printed; lines that start with `#` tell you what to do instead of being run. Every `nastech` command names the agent (`nastech -p default ...` for the default one), so an agent chosen with `nastech profile use` does not redirect it. Under a Nastech root other than the standard one, every `nastech` line also sets it (`$env:NASTECH_HOME='C:\Teams\nastech'; nastech -p work ...`) and the steps start with `# these lines set NASTECH_HOME for this Nastech root: run them in PowerShell, not Command Prompt`: those steps are PowerShell only. For a Task Scheduler task named `Nastech Dashboard` that runs `nastech dashboard --no-open --host 0.0.0.0 --port 9119` in the default agent, they are:
+
+```powershell
+nastech -p default webapp --build-only
+nastech -p default config set webapp.enabled true
+nastech -p default config set webapp.host 0.0.0.0
+nastech -p default config set webapp.port 9119
+schtasks /End /TN "Nastech Dashboard"
+schtasks /Change /TN "Nastech Dashboard" /DISABLE
+nastech -p default gateway status
+# then by what it prints: 'Gateway is not running' (no service installed) -> nastech -p default gateway install; 'No gateway process detected' -> nastech -p default gateway start; 'Gateway process running' or 'Running manually' -> nastech -p default gateway restart
+# the gateway takes a few seconds to serve the address: if the next line prints 'The gateway is not running', wait 5 seconds and run it again
+nastech -p default webapp --status
+```
+
+For a shortcut in the Startup folder, the two `schtasks` lines are replaced by these (Windows tries to open any file left in the Startup folder, even a renamed one, so the shortcut is moved into the Nastech home instead):
+
+```powershell
+taskkill /PID <pid> /T /F
+# this Startup-folder entry starts the same command; if it is what starts this backend at sign-in, move it out of the Startup folder (Windows tries to open any file left there, even a renamed one):
+mkdir "<home>\backend_migration"
+# (an 'already exists' error from mkdir is fine)
+move "<shortcut>.lnk" "<home>\backend_migration\<shortcut>.lnk"
+# to undo later: move "<home>\backend_migration\<shortcut>.lnk" "<shortcut>.lnk"
+```
+
+The printed steps hold the real PID, the Nastech home and the full path of the shortcut.
+
+Pick the gateway line by what `nastech gateway status` prints. Whenever it shows a gateway process running ('Gateway process running' or 'Running manually'), run `nastech -p default gateway restart`, whether or not a Scheduled Task or Startup entry is registered: `nastech gateway start` only reports a gateway that already runs, and a running gateway reads `webapp.*` only when it restarts, so it would never take the port the old backend freed. Only with no gateway process: 'Gateway is not running' (no service installed) means `install`, and 'No gateway process detected' (a task or entry, stopped) means `start`. When `nastech webapp --status` shows the gateway serving the address, open the old address in a browser (the public `https://` one when there is one) and sign in.
+
+- The sign-in stays: a username and password in `config.yaml` (`dashboard.basic_auth`) apply to the Webapp too. When the old backend got sign-in settings from its own environment, the steps name the `NASTECH_DASHBOARD_*` variables to copy into the Nastech `.env` file (never their values).
+- A public address stays only if you copy it. The Webapp builds its sign-in callback on `webapp.public_url` and never reads `NASTECH_DASHBOARD_PUBLIC_URL` or `dashboard.public_url`. The old backend used the first of these that is an `http://` or `https://` URL (a blank or malformed value is skipped): `NASTECH_DASHBOARD_PUBLIC_URL` in the Nastech `.env` file (it overrides the environment), then `NASTECH_DASHBOARD_PUBLIC_URL` in the environment the task or shortcut gave it, then `dashboard.public_url` (`nastech -p default config get dashboard.public_url`). When it had one and `webapp.public_url` is unset, the steps add a line that says to copy it: open `config.yaml` with `nastech -p default config edit` and set `webapp.public_url` under `webapp:` to that address, before the gateway line. The steps never put the address on a command line, because PowerShell expands `$` inside double quotes.
+- When a chat turn is running on the old backend, the command says how many: stopping it interrupts them, so let them finish first.
+- Afterwards the task stays disabled (or the shortcut set aside) across restarts. Started by hand later on the same address, the old `nastech dashboard` finds the port taken and its message names the gateway. See [What clients notice after the move](./features/web-dashboard.md#after-the-move).
+
 ## Data layout
 
 | Path | Contents |
@@ -263,11 +313,13 @@ Windows package removal instead of deleting that root to repair an app.
 
 ## Browser tool
 
-The browser tool (`browser_exec`) is part of Nastech's Python environment.
-For local browsing, Nastech launches the pinned Chromium that PM installs
-(`nastech pm install chromium` if it is missing); set `browser.executable_path`
-to use another Chromium-family binary. Cloud browsers are selected in
-`nastech tools`. A self-contained MSIX includes the browser tools in its payload.
+The browser tool (`browser_exec`) is part of Nastech's Python environment, and
+the self-contained MSIX ships its driver (`browser-harness`) in its payload.
+For local browsing, Nastech launches the pinned Chromium that PM installs on
+first browser use into `%LOCALAPPDATA%\nastech\tools` (gated by
+`security.allow_lazy_installs`, or pre-install with `nastech pm install chromium`);
+set `browser.executable_path` to use another Chromium-family binary. Cloud
+browsers are selected in `nastech tools`.
 
 On Windows ARM64, the pinned Chromium is the x64 build and runs under
 Windows' x64 emulation. This differs from the native ARM64 Python runtime.
@@ -323,7 +375,7 @@ Apps → Installed apps. The CLI refuses to delete package-owned code.
 :::caution User-data deletion
 Before deleting data, stop every Nastech process that uses the selected `NASTECH_HOME` and make a backup.
 Review `nastech uninstall --dry-run` before choosing a data-removal mode.
-Do not recursively delete the default data root to repair one application or profile.
+Do not recursively delete the default data root to repair one application or agent.
 A custom `NASTECH_HOME` can be elsewhere, and package removal does not remove that data.
 :::
 
@@ -351,7 +403,7 @@ You hit a shebang-script invocation that bypassed the `.cmd` shim. Nastech resol
 Your download of `install.ps1` picked up a UTF-8 BOM. The `irm | iex` form strips BOMs automatically; `[scriptblock]::Create((irm ...))` does not. Re-run with the simple `irm | iex` form, or download the script manually and save it without a BOM via `[IO.File]::WriteAllText($path, $text, (New-Object Text.UTF8Encoding $false))`.
 
 **Gateway won't stay running after restart.**
-Check `nastech gateway status` — it merges the schtasks entry, the Startup-folder shortcut (if used), and the live PID. If schtasks is registered but not running, group policy may be blocking `ONLOGON` triggers. Run `schtasks /Query /TN Nastech_Gateway /V /FO LIST` (`Nastech_Gateway_<profile>` for a named profile) to see the task's failure reason. The Startup-folder fallback engages automatically only when `schtasks` itself fails to register the task; there is no environment variable or flag to force it.
+Check `nastech gateway status` — it merges the schtasks entry, the Startup-folder shortcut (if used), and the live PID. If schtasks is registered but not running, group policy may be blocking `ONLOGON` triggers. Run `schtasks /Query /TN Nastech_Gateway /V /FO LIST` (`Nastech_Gateway_<profile>` for a named agent) to see the task's failure reason. The Startup-folder fallback engages automatically only when `schtasks` itself fails to register the task; there is no environment variable or flag to force it.
 
 **`/edit` still does nothing after setting `$env:EDITOR`.**
 You set it in the current process only; close and reopen the shell, or set it at User scope in System Properties → Environment Variables. Verify with `echo $env:EDITOR` in a new PowerShell window.

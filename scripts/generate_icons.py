@@ -116,10 +116,9 @@ except ImportError:
 # on the runtime dependencies without the application package installed
 # (Docker, bundles). tests/scripts/test_icon_flavors.py pins it to the canonical one.
 _CANARY_TAG_RE = re.compile(
-    r"^canary\.(?P<stamp>20\d{6}T\d{6}Z)-v(?P<core>(?:0|[1-9]\d{0,2})\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$"
+    r"^v(?:0|[1-9]\d{0,2})\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)"
+    r"\+canary\.20\d{6}T\d{6}Z$"
 )
-# Commit claims use the same stamped grammar, but retain the SHA badge identity.
-_COMMIT_TAG_RE = re.compile(_CANARY_TAG_RE.pattern.replace("canary", "commit"))
 
 # The nastech dark background (#0d1117) — fixed dark tile/background everywhere.
 DARK_HEX = "#0d1117"

@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 from nastech_constants import get_nastech_home
-from tools.url_safety import _normalize_hostname as _normalize_host
+from utils.url_safety import _normalize_hostname as _normalize_host
 
 logger = logging.getLogger(__name__)
 

@@ -4,8 +4,8 @@
 // fetches a dev server that is bound to THAT machine's loopback and is
 // provably unreachable from here. Run manually:
 //   node --experimental-strip-types electron/preview-reach.e2e.mts <user@host>
-import http from 'node:http'
 import { spawn } from 'node:child_process'
+import http from 'node:http'
 import net from 'node:net'
 
 import { loopbackTarget, PreviewReachRegistry, rewriteToLocalPort } from './preview-reach.ts'

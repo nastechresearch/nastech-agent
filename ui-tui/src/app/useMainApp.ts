@@ -1,3 +1,4 @@
+import { useStore } from '@nanostores/react'
 import {
   forceRedraw,
   type ScrollBoxHandle,
@@ -21,7 +22,6 @@ import type {
   TerminalResizeResponse
 } from '@nastech/shared/gateway-types'
 import { JSON_RPC_METHOD_NOT_FOUND, type ServerRequest } from '@nastech/shared/json-rpc-channel'
-import { useStore } from '@nanostores/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { DASHBOARD_TUI_MODE, NATIVE_MODE, STARTUP_RESUME_ID } from '../config/env.js'
@@ -39,6 +39,7 @@ import { useT } from '../i18n/useT.js'
 import { composerPromptWidth } from '../lib/inputMetrics.js'
 import { appendTranscriptMessage, capTranscriptHistory } from '../lib/messages.js'
 import { DEFAULT_VOICE_RECORD_KEY, isMac, type ParsedVoiceRecordKey } from '../lib/platform.js'
+import { markProgramResumeUserQuit } from '../lib/programResume.js'
 import { createResizeCoalescer } from '../lib/resizeCoalescer.js'
 import { asRpcResult, rpcErrorMessage } from '../lib/rpc.js'
 import { terminalParityHints } from '../lib/terminalParity.js'
@@ -117,7 +118,10 @@ function useDie(gw: GatewayClient, exit: () => void) {
     [exit, exitClose, gw]
   )
 
-  const die = useCallback(() => dieWithCode(0, 'app.die'), [dieWithCode])
+  const die = useCallback(() => {
+    markProgramResumeUserQuit()
+    dieWithCode(0, 'app.die')
+  }, [dieWithCode])
 
   return { die, dieWithCode, exitClose }
 }

@@ -90,6 +90,11 @@ export HOME_SANDBOX="$WORK_ROOT/home"
 step() { printf '\n=== %s ===\n' "$*"; }
 ok()   { printf '  OK %s\n' "$*"; }
 fail() {
+  # An in-app update's build error is only in the handoff log; owed-build.py prints its end
+  # when the update owes the build, and nothing otherwise (see its docstring).
+  # Only the sandbox home this driver selects: a fail() before that must not read the caller's.
+  [ "${NASTECH_HOME:-}" != "${WORK_ROOT:-}/home/.nastech" ] \
+    || python3 -B "$REPO_ROOT/tests/install/e2e-assets/owed-build.py" "$NASTECH_HOME" >&2 || true
   printf 'E2E ASSERTION FAILED: %s\n' "$*" >&2
   # The checked update hands this exact line to the known-failure classifier.
   [ -z "${FAILURE_FILE:-}" ] || printf 'E2E ASSERTION FAILED: %s\n' "$*" > "$FAILURE_FILE"
@@ -183,33 +188,24 @@ find_installed_app() {
   return 1
 }
 
-skip_marker_path() {
-  printf '%s/bootstrap-skip.txt' "$WORK_ROOT"
-}
-
-record_bootstrap_skip() {
-  local reason="$1"
-  mkdir -p "$WORK_ROOT" "$LOG_DIR"
-  printf '%s\n' "$reason" > "$(skip_marker_path)"
-  printf '%s\n' "$reason"
-  [ -z "${GITHUB_OUTPUT:-}" ] || printf 'bootstrap_skip=unavailable\n' >> "$GITHUB_OUTPUT"
-  [ -z "${GITHUB_STEP_SUMMARY:-}" ] || printf 'Skipped desktop-installer leg: %s\n' "$reason" >> "$GITHUB_STEP_SUMMARY"
-}
-
-exit_if_bootstrap_skipped() {
-  local marker
-  marker="$(skip_marker_path)"
-  [ -f "$marker" ] || return 0
-  cat "$marker"
-  [ -z "${GITHUB_OUTPUT:-}" ] || printf 'bootstrap_skip=unavailable\n' >> "$GITHUB_OUTPUT"
-  exit 0
+quit_installed_app() {
+  # Request normal Quit of any running instance of ONLY this installation's
+  # Nastech.app before Playwright owns it. Both the initial dmg bootstrap and
+  # in-app updates (open-app-update / nastech-desktop-app-update) can leave a
+  # self-relaunched instance running against the same NASTECH_HOME; leaving it
+  # alive lets two Nastech.app processes race the gateway lock and
+  # ui-preferences.json during the smoke checkpoint.
+  local app installed_bin
+  app="$(find_installed_app)" || return 0
+  installed_bin="$app/Contents/MacOS/Nastech"
+  osascript -l JavaScript "$ASSETS/mac-quit-installed-app.js" "$installed_bin" \
+    || fail "installed app did not close normally; no smoke launch attempted"
 }
 
 phase_install() {
   # shellcheck disable=SC1090
   . "$STATE"
   arm_redirect
-  exit_if_bootstrap_skipped
   step "installing OLD ($OLD_REF) via the published Nastech-Setup.dmg"
 
   # Pair both historical inputs. Today's downloaded install.sh can call helpers
@@ -225,15 +221,7 @@ phase_install() {
   ok "bootstrap script is unmodified scripts/install.sh from $OLD_REF ($OLD_SHA)"
 
   local dmg="$WORK_ROOT/Nastech-Setup.dmg"
-  if [ ! -f "$dmg" ]; then
-    local http_code
-    http_code="$(curl -sSLo "$dmg" -w '%{http_code}' "$DMG_URL")" || true
-    if [ "$http_code" = "404" ]; then
-      record_bootstrap_skip "SKIP: published bootstrap installer not available at $DMG_URL (HTTP 404); cannot test desktop-installer@latest path in this environment."
-      exit 0
-    fi
-    [ "$http_code" = "200" ] || fail "failed to download Nastech-Setup.dmg from $DMG_URL (HTTP $http_code)"
-  fi
+  [ -f "$dmg" ] || curl -fsSL -o "$dmg" "$DMG_URL"
   [ "$(stat -f%z "$dmg")" -gt 1000000 ] || fail "dmg download too small: $(stat -f%z "$dmg") bytes"
   # curl'd files carry no quarantine attr, but belt and braces on a runner.
   xattr -dr com.apple.quarantine "$dmg" 2>/dev/null || true
@@ -286,24 +274,7 @@ phase_install() {
   ok "installed app: $(find_installed_app)"
   # The bootstrap can leave its launched app running. Preserve that handoff,
   # then request normal Quit of only this installed binary before smoke owns it.
-  local installed_bin
-  installed_bin="$(find_installed_app)/Contents/MacOS/Nastech"
-  osascript -l JavaScript -e 'ObjC.import("AppKit"); function run(args) {
-    const apps = $.NSWorkspace.sharedWorkspace.runningApplications;
-    for (let i = 0; i < apps.count; i++) {
-      const app = apps.objectAtIndex(i);
-      if (app.executableURL && ObjC.unwrap(app.executableURL.path) === args[0]) {
-        if (!app.terminate) throw new Error("normal Quit refused");
-        // AppKit updates `terminated` only from the run loop, and delay()
-        // does not run it, so poll by spinning the run loop instead.
-        const deadline = Date.now() + 120000;
-        while (!app.terminated && Date.now() < deadline) {
-          $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.2));
-        }
-        if (!app.terminated) throw new Error("installed app did not quit normally");
-      }
-    }
-  }' "$installed_bin" || fail "installed app did not close normally; no smoke launch attempted"
+  quit_installed_app
   # One journey mock from the first checkpoint on, as installer-script-e2e.sh does: the gateway
   # this checkpoint starts is detached, survives this step, and keeps the provider URL it read
   # at boot; phase_update's mock_start rebinds that URL's port. Without it the smoke starts a
@@ -332,83 +303,16 @@ run_playwright_update() {
   [ "$rc" -eq 0 ] || fail "app-driven update exited $rc; transcript above"
 }
 
-checkout_lock_held() {
-  local lock="$1"
-  [ -e "$lock" ] || return 1
-  python3 - "$lock" <<'PY'
-import fcntl
-import os
-import sys
-
-path = sys.argv[1]
-try:
-    with open(path, "r+b") as fh:
-        try:
-            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise SystemExit(0)
-        except OSError:
-            raise SystemExit(0)
-        try:
-            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
-        except OSError:
-            pass
-    raise SystemExit(1)
-except FileNotFoundError:
-    raise SystemExit(1)
-except PermissionError:
-    raise SystemExit(0)
-except OSError:
-    raise SystemExit(0)
-PY
-}
-
-wait_for_update_quiescence() {
-  local timeout="${1:-600}" marker lock gitdir
-  marker="$NASTECH_HOME/.nastech-update-in-progress"
-  deadline=$((SECONDS + timeout))
-  while [ "$SECONDS" -lt "$deadline" ]; do
-    lock=""
-    if [ -d "$INSTALL_DIR/.git" ] || [ -f "$INSTALL_DIR/.git" ]; then
-      gitdir="$(git -C "$INSTALL_DIR" rev-parse --git-common-dir 2>/dev/null || true)"
-      if [ -n "$gitdir" ]; then
-        # --git-common-dir is relative to the -C directory (normally ".git"). Left relative,
-        # the probe reads a lock under the harness CWD, not the installed checkout: a build
-        # or completion holding the real lock then looks quiescent and `nastech desktop`
-        # exits 2 during launch capture. Anchor it exactly as update_lock.checkout_lock_path.
-        case "$gitdir" in /*) ;; *) gitdir="$INSTALL_DIR/$gitdir" ;; esac
-        lock="$gitdir/nastech-update.lock"
-      fi
-    fi
-    [ -n "$lock" ] || lock="$INSTALL_DIR/.nastech-update.lock"
-    local marker_busy=0 lock_busy=0
-    [ -e "$marker" ] && marker_busy=1
-    checkout_lock_held "$lock" && lock_busy=1
-    if [ "$marker_busy" -eq 0 ] && [ "$lock_busy" -eq 0 ]; then
-      return 0
-    fi
-    sleep 10
-  done
-  printf 'update quiescence wait timed out (marker=%s lock=%s path=%s)\n' \
-    "$([ -e "$marker" ] && echo present || echo absent)" \
-    "$(checkout_lock_held "${lock:-/nonexistent}" >/dev/null 2>&1 && echo held || echo free)" \
-    "${lock:-}" >&2
-  return 1
-}
-
 phase_update() {
   # shellcheck disable=SC1090
   . "$STATE"
   arm_redirect
-  exit_if_bootstrap_skipped
   local pin_nastech
   pin_nastech="$(source_nastech "$INSTALL_DIR")" || fail "no installed command to record the update channel"
   source_build_env pin_source_main_channel "$pin_nastech" || fail "could not record the main update channel"
   # Snapshot every plugin tree BEFORE the upgrade moves anything: fixtures
   # seeded here must survive through the verify after the update lands.
   preserve_before_upgrade
-  step "waiting for any prior update or desktop install to finish"
-  wait_for_update_quiescence 600 || fail "timed out waiting for prior update/build activity to clear before $UPDATE_METHOD"
   step "advancing served main to $TARGET_LABEL ($TARGET_SHA)"
   git -C "$SERVE_REPO" update-ref refs/heads/main "$TARGET_SHA"
   ok "serve.git main = $TARGET_SHA"
@@ -433,7 +337,6 @@ phase_update() {
       printf '  CLI update invocation:'
       printf ' %q' "${update_cmd[@]}"
       printf '\n'
-      wait_for_update_quiescence 600 || fail "timed out waiting for update/build activity to clear before nastech update"
       local rc=0
       (cd "$INSTALL_DIR" && source_build_env "${update_cmd[@]}" < /dev/null 2>&1 | ts_prefix > "$LOG_DIR/update.log") || rc=$?
       log_group "nastech update transcript" "$LOG_DIR/update.log"
@@ -481,7 +384,6 @@ PYEOF
       nastech="$(source_nastech "$INSTALL_DIR")" || fail "no installed desktop command"
       local spec="$WORK_ROOT/launch-spec.json"
       local rc=0
-      wait_for_update_quiescence 600 || fail "timed out waiting for update/build activity to clear before nastech desktop capture"
       if [ "$nastech" = "$INSTALL_DIR/.nastech/bin/nastech" ]; then
         # PM launchers use -I, which ignores PYTHONPATH/sitecustomize. Inject
         # the capture hook into the installed launcher's isolated command.
@@ -545,6 +447,7 @@ PYEOF
     || fail "nastech --version failed after update"
   ok "nastech --version works post-update"
   preserve_after_upgrade
+  quit_installed_app
   desktop_checkpoint new "$TARGET_SHA" "$UPDATE_METHOD"
   step "PASS: $OLD_REF -> $TARGET_LABEL via $UPDATE_METHOD"
 }
@@ -553,7 +456,6 @@ PYEOF
 # known-failures.cjs matches the exact start commit, method pair, assertion
 # and fresh bootstrap-installer.log signatures (tests/install/KNOWN_FAILURES.md).
 phase_checked_update() {
-  exit_if_bootstrap_skipped
   local nastech_logs="$HOME_SANDBOX/.nastech/logs" rc=0 error receipt
   rm -f "$WORK_ROOT/known-failure.json" "$LOG_DIR/known-failure.json" "$WORK_ROOT/update-failure.txt"
   # Only evidence produced by this update attempt can match an exception.

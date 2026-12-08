@@ -1,16 +1,16 @@
-import { LOCAL_CONNECTION_ID } from '@nastech/shared'
 import { useStore } from '@nanostores/react'
+import { LOCAL_CONNECTION_ID } from '@nastech/shared'
 import { useMemo } from 'react'
 
 import { $apiRequestScope } from '@/api/client'
 import type { DesktopConnectionsRegistry } from '@/global'
-import type { SessionInfo } from '@/nastech'
 import { isBrowserHostedDesktop } from '@/lib/platform'
 import { resolveProfileColor } from '@/lib/profile-color'
+import type { SessionInfo } from '@/nastech'
 import { $connectionsRegistry } from '@/store/connection-registry-state'
 import { $primaryGatewayRoute } from '@/store/gateway-primary-route'
 import { $sidebarShowArchived } from '@/store/layout'
-import { $profileColors, $profiles, normalizeProfileKey } from '@/store/profile'
+import { $profileColors, $profiles, defaultAgentDisplayName, normalizeProfileKey } from '@/store/profile'
 import { $sessionProfilesFailed, $sessionsLoadError, isSessionProfileUnread } from '@/store/session'
 
 import type { SidebarSessionGroup } from './projects/workspace-groups'
@@ -71,7 +71,9 @@ function ownerGroup(
 
   return {
     id: JSON.stringify([connectionId, profile]),
-    label: connectionId ? `${gateway?.label || connectionId} · ${profile}` : profile,
+    label: connectionId
+      ? `${gateway?.label || connectionId} · ${defaultAgentDisplayName(profile)}`
+      : defaultAgentDisplayName(profile),
     connectionId,
     profile,
     mode: 'profile',
@@ -95,7 +97,7 @@ export function scopeGatewaySessionGroups(groups: SidebarSessionGroup[], scope: 
   return groups.map(group => ({
     ...group,
     id: JSON.stringify([scope, group.id]),
-    label: mixed ? group.label : group.profile!
+    label: mixed ? group.label : defaultAgentDisplayName(group.profile!)
   }))
 }
 

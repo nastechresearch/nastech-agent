@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { JsonRpcGatewayError } from '@nastech/shared'
 import { renderHook } from '@testing-library/react'
 import { act } from 'react'

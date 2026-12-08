@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 
-import { getSkills, type ProfileScope, profileScopeKey } from '@/nastech'
 import { normalize } from '@/lib/text'
+import { getSkills, type ProfileScope, profileScopeKey } from '@/nastech'
 import type { OfficialSkillInfo, SkillInfo } from '@/types/nastech'
 
 import { asText, includesQuery } from '../../settings/helpers'
@@ -19,8 +19,9 @@ export const SKILLS_QUERY_KEY = ['skills-list'] as const
  *  still match). */
 export const skillsQueryKey = (profile: ProfileScope) => [...SKILLS_QUERY_KEY, profileScopeKey(profile)]
 
-export function useSkillsQuery(profile: ProfileScope) {
+export function useSkillsQuery(profile: ProfileScope, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: skillsQueryKey(profile),
     queryFn: () => getSkills(profile),
     staleTime: 0

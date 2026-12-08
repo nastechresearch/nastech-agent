@@ -1,7 +1,7 @@
 """v5 signals: which disabled built-in tools models reach for, and when an install first adopts a feature.
 
 ``nastech.tool_unavailable.count`` is counted where the agent validates the calls a model emitted: a
-name Nastech ships (``toolsets.BUILTIN_TOOL_NAMES``) that this session did not enable. Any other name
+name Nastech ships (``tools.toolsets.BUILTIN_TOOL_NAMES``) that this session did not enable. Any other name
 stays the v4 ``unknown_tool`` quality issue only, so a plugin, MCP or hallucinated name never leaves.
 
 ``nastech.feature_adoption.count`` rides on counters the subscriber already records: the first counter

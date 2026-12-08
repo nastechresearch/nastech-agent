@@ -52,7 +52,7 @@ def _build_inspection_agent(platform: str) -> Any:
     """
     from run_agent import AIAgent
     from nastech_cli.config import load_config
-    from nastech_cli.tools_config import _get_platform_tools
+    from tools.toolsets import _get_platform_tools
     from agent.skill_utils import parse_config_string_list
 
     cfg = load_config()

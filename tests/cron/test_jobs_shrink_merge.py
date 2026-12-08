@@ -25,10 +25,8 @@ def nastech_env(tmp_path, monkeypatch):
     monkeypatch.setenv("NASTECH_HOME", str(home))
 
     import importlib
-    import nastech_constants
     import cron.jobs
 
-    importlib.reload(nastech_constants)
     importlib.reload(cron.jobs)
     return home
 

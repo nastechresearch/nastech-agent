@@ -10,9 +10,12 @@ from __future__ import annotations
 
 import json
 import logging
+import platform
 import time
 from pathlib import Path
 from typing import Any
+
+from nastech_cli.config_backend import ConfigBackendUnavailable
 
 from . import shared_metrics_contract as contract
 from .shared_metrics_contract import _bucket, _norm
@@ -42,8 +45,6 @@ def _sub(config: Any, key: str) -> Any:
 
 
 def _safe(reader, default: str) -> str:
-    from nastech_cli.config_backend import ConfigBackendUnavailable
-
     try:
         return reader()
     except (Exception, ConfigBackendUnavailable):  # health: allow BLE001 -- every field is optional (the outage is a SystemExit)
@@ -61,6 +62,14 @@ def _project_root() -> Path:
     from nastech_cli.config import get_project_root
 
     return get_project_root()
+
+
+def client_os_name() -> str:
+    """``platform.system()``, except Android: Termux's Python reports ``Linux``, so the fleet could
+    not tell phones from Linux servers. CPython's own Android build reports ``Android`` already."""
+    from nastech_platform.host.runtime import is_termux
+
+    return "Android" if is_termux() else platform.system()
 
 
 def detect_client_install_method() -> str:
@@ -189,6 +198,17 @@ def local_model_provider_used(config: dict[str, Any]) -> str:
     if isinstance(auxiliary, dict):
         slots += [s for s in auxiliary.values() if isinstance(s, dict) and _aux_slot_routes_itself(s)]
     return "yes" if any(_slot_is_local(slot) for slot in slots) else "no"
+
+
+def install_hosting() -> str:
+    """``nastech_cloud`` when the hosting platform says so (``NASTECH_HOSTING``), else ``self_hosted``.
+    The variable's raw value is never recorded."""
+    import os
+
+    # Set by the hosting platform as container env (like NASTECH_ENVIRONMENT_HINT): a fact about the
+    # machine, not a user setting, and config.yaml travels with a profile when it moves hosts.
+    value = _norm(os.environ.get("NASTECH_HOSTING"))  # health: allow HX002 -- host-set machine fact, see above
+    return value if value in contract.HOSTINGS else "self_hosted"
 
 
 def _root_release_channel() -> str:

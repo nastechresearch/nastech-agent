@@ -136,7 +136,7 @@ def _former_attribute(name: str) -> Any:
     if name in _FORWARDED:
         return getattr(_acp, name)
     if name == "nastech_subprocess_env":
-        from tools.environments.local import nastech_subprocess_env  # lazy: nastech_cli.config may still be importing
+        from terminal_backends.local import nastech_subprocess_env  # lazy: nastech_cli.config may still be importing
 
         return nastech_subprocess_env
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

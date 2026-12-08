@@ -27,10 +27,15 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   'nastech.desktop.backdrop.v1',
   'nastech.desktop.chat-text-scale.v1',
   'nastech.desktop.interfaceMode.v1',
+  'nastech.desktop.portalAccent.v1',
+  'nastech.desktop.portalArtwork.v1',
+  'nastech.desktop.portalDensity.v1',
+  'nastech.desktop.portalReadingWidth.v1',
   'nastech.desktop.textDirection',
   'nastech.desktop.translucency.v2',
   'nastech.desktop.user-bubble-transparency.v1',
   // Sessions sidebar and profile rail.
+  'nastech.desktop.agentShell.v1',
   'nastech.desktop.agentsGroupedByWorkspace',
   'nastech.desktop.profileColors',
   'nastech.desktop.profileOrder',
@@ -49,6 +54,7 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   'nastech.desktop.sidebarSortKey',
   // Status bar.
   'nastech.desktop.statusbarHidden.v2',
+  'nastech.desktop.statusbarOrder.v1',
   'nastech.desktop.statusbarVisible.v2',
   // Transcript and tools.
   'nastech.desktop.hideThreadTimeline',
@@ -69,6 +75,7 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   // Guidance: what the user already skipped, saw or dismissed does not come
   // back in every new browser or origin (#145600).
   'nastech-onboarding-skipped-v1',
+  'nastech.desktop.guidance.v1',
   'nastech.desktop.tips.last.v1',
   'nastech.desktop.tips.next.v1',
   'nastech.desktop.tips.retired.v1',

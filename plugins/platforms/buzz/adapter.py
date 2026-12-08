@@ -395,7 +395,7 @@ async def _exec_buzz(
     input_text: Optional[str] = None, timeout: float = _CLI_TIMEOUT,
 ) -> tuple[int, str, str]:
     """Run the buzz CLI (argv, never a shell) -> ``(rc, stdout, stderr)``. Key travels via env only."""
-    from tools.environments.local import nastech_subprocess_env
+    from terminal_backends.local import nastech_subprocess_env
     env = nastech_subprocess_env()  # a third-party CLI: its own key only, never Nastech' credentials
     env["HOME"] = env["NASTECH_REAL_HOME"]  # its own config and credentials file live under the user's HOME
     env["BUZZ_RELAY_URL"] = relay_url
@@ -1363,7 +1363,7 @@ class BuzzAdapter(BuzzCursorMixin, BasePlatformAdapter):
                 size = int(fields.get("size", ""))
                 parsed = urlsplit(url)
                 parsed_hostname = parsed.hostname
-                parsed.port  # access validates malformed/non-numeric ports
+                _ = parsed.port  # access validates malformed/non-numeric ports
             except (TypeError, ValueError):
                 rejected += 1
                 continue

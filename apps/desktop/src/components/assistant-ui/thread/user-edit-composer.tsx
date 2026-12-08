@@ -3,11 +3,11 @@ import { ComposerPrimitive, useAui, useAuiState } from '@assistant-ui/react'
 import { useStore } from '@nanostores/react'
 import {
   type ClipboardEvent,
+  type DragEvent as ReactDragEvent,
   type FC,
   type FocusEvent,
   type FormEvent,
   type KeyboardEvent,
-  type DragEvent as ReactDragEvent,
   useCallback,
   useEffect,
   useMemo,
@@ -57,8 +57,8 @@ import { chipTypedUrlOnSpace, linkifyUrls } from '@/app/chat/composer/url-refs'
 import { type DropFailure, dropWarning } from '@/app/chat/hooks/drop-warning'
 import {
   extractDroppedFiles,
-  NASTECH_PATHS_MIME,
   isImagePath,
+  NASTECH_PATHS_MIME,
   partitionDroppedFiles,
   stageDroppedFilePath
 } from '@/app/chat/hooks/use-composer-actions'
@@ -69,10 +69,10 @@ import {
   StopGlyph,
   USER_ACTION_ICON_BUTTON_CLASS,
   USER_ACTION_ICON_SIZE,
-  USER_BUBBLE_BASE_CLASS
+  USER_BUBBLE_BASE_CLASS,
+  userBubbleDragClass
 } from '@/components/assistant-ui/thread/user-message'
 import { Codicon } from '@/components/ui/codicon'
-import type { NastechGateway } from '@/nastech'
 import { useI18n } from '@/i18n'
 import { attachmentDisplayText, attachmentId, pathLabel } from '@/lib/chat-runtime'
 import { sanitizeComposerInput } from '@/lib/composer-input-sanitize'
@@ -81,6 +81,7 @@ import { triggerHaptic } from '@/lib/haptics'
 import { Loader2Icon } from '@/lib/icons'
 import { $touchPointer } from '@/lib/touch-interaction'
 import { cn } from '@/lib/utils'
+import type { NastechGateway } from '@/nastech'
 import type { ComposerAttachment } from '@/store/composer'
 import { notify, notifyError, readableError } from '@/store/notifications'
 import { $terminalBackend } from '@/store/session'
@@ -88,6 +89,7 @@ import { ambientRequestFor } from '@/store/session-gone-latch'
 import { isSessionRemote, requestForOwnedSession } from '@/store/session-states'
 import { useForcedTextDirection } from '@/store/text-direction'
 import { notifyThreadEditClose } from '@/store/thread-scroll'
+import { isSecondaryWindow } from '@/store/windows'
 
 interface UserEditComposerProps {
   cwd: string | null
@@ -226,7 +228,7 @@ export const UserEditComposer: FC<UserEditComposerProps> = ({ cwd, gateway, sess
     [aui, rememberInitialDraft]
   )
 
-  // eslint-disable-next-line no-restricted-syntax -- legitimate non-atom ref write (see eslint rule comment)
+  // eslint-disable-next-line nastech-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
     draftRef.current = draft
 
@@ -898,6 +900,7 @@ export const UserEditComposer: FC<UserEditComposerProps> = ({ cwd, gateway, sess
           <div
             className={cn(
               USER_BUBBLE_BASE_CLASS,
+              userBubbleDragClass(isSecondaryWindow()),
               'ui-prompt-input__container relative border-(--ui-stroke-secondary) data-[expanded=true]:min-h-20',
               COMPOSER_DROP_FADE_CLASS,
               dragActive && COMPOSER_DROP_ACTIVE_CLASS

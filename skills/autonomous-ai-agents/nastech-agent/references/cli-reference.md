@@ -66,11 +66,11 @@ nastech bundles              Skill bundles (one /<name> alias loads several skil
 
 ```
 nastech mcp add NAME (--url or --command) | remove | list | test NAME
-nastech mcp catalog | install NAME     Curated catalog install
+nastech mcp add NAME --url URL --auth oauth   Remote server with OAuth sign-in
 nastech mcp configure NAME             Toggle tool selection
 nastech mcp-serve                      Run Nastech as an MCP server (mcp-serve plugin)
 ```
-Details (transport, tool discovery, catalog): `references/native-mcp.md`.
+Details (transport, tool discovery): `references/native-mcp.md`.
 
 ### Gateway (Messaging Platforms)
 

@@ -142,7 +142,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to bundle (vX.Y.Z or vX.Y.Z+canary.YYYYMMDDTHHMMSSZ). Must exist on the repo.'
+        description: 'Release tag to bundle (vX.Y.Z or canary.YYYYMMDDTHHMMSSZ-vX.Y.Z). Must exist on the repo.'
         required: false
         type: string
         default: ''
@@ -425,11 +425,11 @@ jobs:
               python -m scripts.releases.stable verify
               exit 0
               ;;
-            '') [[ "$TAG" == *+canary.* ]] || { echo 'Use Stable Release for stable tags' >&2; exit 1; } ;;
+            '') [[ "$TAG" == canary.* ]] || { echo 'Use Stable Release for stable tags' >&2; exit 1; } ;;
             *) echo 'Unknown release phase' >&2; exit 1 ;;
           esac
           case "$TAG" in
-            v[0-9]*.[0-9]*.[0-9]*+canary.20[0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z)
+            canary.20[0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z-v[0-9]*.[0-9]*.[0-9]*)
               echo "canary tag: $TAG"
               ;;
             v[0-9]*.[0-9]*.[0-9]*)
@@ -441,7 +441,7 @@ jobs:
               fi
               ;;
             *)
-              echo "::error::'$TAG' is not a release tag (vX.Y.Z or vX.Y.Z+canary.YYYYMMDDTHHMMSSZ)"
+              echo "::error::'$TAG' is not a release tag (vX.Y.Z or canary.YYYYMMDDTHHMMSSZ-vX.Y.Z)"
               exit 1
               ;;
           esac
@@ -464,11 +464,11 @@ jobs:
           }
           echo "tag-object=$TAG_OBJECT" >> "$GITHUB_OUTPUT"
           case "$TAG" in
-            *+canary.*)
+            canary.*)
               echo "channel=canary" >> "$GITHUB_OUTPUT"
               python - "$TAG" >> "$GITHUB_OUTPUT" <<'PY'
           import datetime as dt, sys
-          instant = dt.datetime.strptime(sys.argv[1].split("+canary.", 1)[1], "%Y%m%dT%H%M%SZ").replace(tzinfo=dt.UTC)
+          instant = dt.datetime.strptime(sys.argv[1].split(".", 1)[1].split("-", 1)[0], "%Y%m%dT%H%M%SZ").replace(tzinfo=dt.UTC)
           print(f"release-epoch={int(instant.timestamp())}")
           PY
               ;;
@@ -501,6 +501,7 @@ jobs:
           - label: win32-x64
             runner: windows-latest
     env: &win32-env
+      GH_TOKEN: ${{ github.token }}
       CHANNEL_BUILD: ${{ needs.validate.outputs.channel-build }}
       NASTECH_DESKTOP_VARIANT: bundled
       NASTECH_PAYLOAD_TAG: ${{ inputs.tag }}
@@ -772,11 +773,41 @@ jobs:
             --best-effort
 
       - name: Audit bundle architecture
+        # A wedged runner must fail this step, not hold the release for the
+        # job's whole budget: measured 2026-10-29, the step sat 'running' for
+        # 113 minutes on a tree that audits in 14 seconds locally.
+        timeout-minutes: 25
         shell: bash
         run: |
           MATRIX_LABEL="${{ matrix.target.label }}"
           node apps/desktop/scripts/audit-bundle-arch.mjs \
             --arch="${MATRIX_LABEL##*-}" --root=apps/desktop/release
+
+      - name: Record artifact sizes
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          root = pathlib.Path("apps/desktop/release")
+          suffixes = {".dmg", ".zip", ".exe", ".msix", ".appimage", ".deb", ".blockmap"}
+          rows = [
+              {"name": p.name, "bytes": p.stat().st_size}
+              for p in sorted(root.rglob("*"))
+              if p.is_file() and p.suffix.lower() in suffixes
+          ]
+          pathlib.Path("bundle-artifact-sizes.json").write_text(json.dumps(rows, indent=2))
+          for row in rows:
+              print(f"{row['bytes'] / 1048576:8.1f} MB  {row['name']}")
+          PY
+      - name: Upload artifact sizes
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: bundle-sizes-${{ matrix.target.label }}
+          path: bundle-artifact-sizes.json
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Record and stage channel windows packages
         if: needs.validate.outputs.channel-build != ''
@@ -1113,6 +1144,7 @@ jobs:
           - label: darwin-arm64
             runner: macos-15
     env: &darwin-env
+      GH_TOKEN: ${{ github.token }}
       CHANNEL_BUILD: ${{ needs.validate.outputs.channel-build }}
       NASTECH_DESKTOP_VARIANT: bundled
       NASTECH_PAYLOAD_TAG: ${{ inputs.tag }}
@@ -1213,7 +1245,7 @@ jobs:
       # Commit artifacts are downloadable too. Require signing for them,
       # candidates, and published tags before building any payload.
       - name: Require signing credentials when publishing
-        if: inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != ''
+        if: inputs.skip-signed != true && (inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != '')
         shell: bash
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}
@@ -1239,7 +1271,7 @@ jobs:
         # notarytool takes a FILE PATH for --key; raw .p8 content in argv
         # dies with `Invalid option: ***`. The build step must NOT re-declare
         # APPLE_API_KEY in its env: step env shadows GITHUB_ENV.
-        if: inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != ''
+        if: inputs.skip-signed != true && (inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != '')
         shell: bash
         env:
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
@@ -1357,6 +1389,15 @@ jobs:
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
         run: |
+          # Build-only dispatches carry no Apple credentials. electron-builder
+          # treats a present-but-empty CSC_LINK as a certificate path, resolves
+          # '' to this project directory, and dies with "<dir> not a file"
+          # before packaging; keep the signing vars out of its environment.
+          if [ -z "$CSC_LINK" ]; then
+            echo "::notice::no signing certificate configured; building unsigned"
+            unset CSC_LINK CSC_KEY_PASSWORD
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+          fi
           # Sign + notarize of a bundled-payload app runs long (Apple scans
           # every Mach-O) — raise the fd limit and let DEBUG show progress.
           ulimit -n 16384 2>/dev/null || true
@@ -1374,11 +1415,37 @@ jobs:
           node apps/desktop/scripts/audit-bundle-arch.mjs \
             --arch="${MATRIX_LABEL##*-}" --root=apps/desktop/release
 
+      - name: Record artifact sizes
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          root = pathlib.Path("apps/desktop/release")
+          suffixes = {".dmg", ".zip", ".exe", ".msix", ".appimage", ".deb", ".blockmap"}
+          rows = [
+              {"name": p.name, "bytes": p.stat().st_size}
+              for p in sorted(root.rglob("*"))
+              if p.is_file() and p.suffix.lower() in suffixes
+          ]
+          pathlib.Path("bundle-artifact-sizes.json").write_text(json.dumps(rows, indent=2))
+          for row in rows:
+              print(f"{row['bytes'] / 1048576:8.1f} MB  {row['name']}")
+          PY
+      - name: Upload artifact sizes
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: bundle-sizes-${{ matrix.target.label }}
+          path: bundle-artifact-sizes.json
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Verify the build is signed and notarized
         # The backstop against a silent unsigned publish: assess the packed
         # app against the real Gatekeeper policy (requires a Developer ID
         # signature AND a stapled notarization ticket to pass offline).
-        if: inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != ''
+        if: inputs.skip-signed != true && (inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != '')
         shell: bash
         run: |
           shopt -s nullglob
@@ -1726,6 +1793,32 @@ jobs:
           node apps/desktop/scripts/audit-bundle-arch.mjs \
             --arch="${MATRIX_LABEL##*-}" --root=apps/desktop/release
 
+      - name: Record artifact sizes
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          root = pathlib.Path("apps/desktop/release")
+          suffixes = {".dmg", ".zip", ".exe", ".msix", ".appimage", ".deb", ".blockmap"}
+          rows = [
+              {"name": p.name, "bytes": p.stat().st_size}
+              for p in sorted(root.rglob("*"))
+              if p.is_file() and p.suffix.lower() in suffixes
+          ]
+          pathlib.Path("bundle-artifact-sizes.json").write_text(json.dumps(rows, indent=2))
+          for row in rows:
+              print(f"{row['bytes'] / 1048576:8.1f} MB  {row['name']}")
+          PY
+      - name: Upload artifact sizes
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: bundle-sizes-${{ matrix.target.label }}
+          path: bundle-artifact-sizes.json
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Audit the glibc floor
         shell: bash
         run: |
@@ -1823,6 +1916,7 @@ jobs:
     # row marked ``signed: false`` that is still provenance-bound by its stamp.
     if: >-
       !cancelled() && inputs.release-phase == 'candidate'
+      && inputs.skip-signed != true
       && needs.validate.result == 'success' && needs.validate.outputs.sha != ''
       && needs.validate.outputs.darwin-arm64 == 'true'
       && needs.build-darwin-arm64.result == 'success'
@@ -2333,7 +2427,10 @@ jobs:
         id: pm
         uses: ./.github/actions/setup-pm
         with:
-          toolchain: python
+          # scripts/termux/build.py builds the TUI with a bare `node`, and every
+          # workspace pins engines >=26 while this image ships 22: install the
+          # locked Node beside Python or node-deps.mjs refuses the run.
+          toolchain: all
           # scripts/termux/build.py installs and builds the TUI on this host with pnpm.
           packages: pnpm
           archive-inputs: true
@@ -2399,7 +2496,7 @@ jobs:
           fi
           printf '%s\n' "$TERMUX_APT_GPG_KEY" > "$RUNNER_TEMP/termux-apt-gpg.asc"
 
-      - name: Stage the APT repo handoff to R2
+      - name: Stage the APT repo and publish the feed release
         if: inputs.build_commit == '' && inputs.release-phase == 'candidate' && !startsWith(inputs.tag, 'commit.') && !startsWith(inputs.tag, 'channel.')
         shell: bash
         env:
@@ -2409,6 +2506,7 @@ jobs:
           RELEASE_COMMIT: ${{ needs.validate.outputs.sha }}
           # Passphrase-protected signing keys only; unset for bare keys.
           TERMUX_APT_GPG_PASSPHRASE: ${{ secrets.TERMUX_APT_GPG_PASSPHRASE }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
         run: |
           # stage_apt_repo.py builds dists/<suite>/ + pool/ under --out and
           # signs Release/InRelease with the key file. Exit 3 (unsigned
@@ -2421,31 +2519,88 @@ jobs:
             --suite "nastech-$CHANNEL" --pool-subdir "$RELEASE_CLAIM_TAG" \
             --gpg-key-file "$RUNNER_TEMP/termux-apt-gpg.asc"
 
+          # A release asset name is one path component, so the feed is published
+          # FLAT: dists/<suite>/ and pool/ cannot exist as assets. Flattening
+          # rewrites every path the signed Release describes, so the flat Release
+          # is rebuilt and RE-SIGNED with the same key -- an unsigned feed would
+          # need `[trusted=yes]` to install, which throws the signature away.
+          python3 -m scripts.termux.release_apt flatten \
+            --staged termux-build/apt --out termux-build/apt-flat \
+            --gpg-key-file "$RUNNER_TEMP/termux-apt-gpg.asc"
+
           debs=(termux-build/deb/*.deb)
           test "${#debs[@]}" -eq 1
           version=$(dpkg-deb --field "${debs[0]}" Version)
           digest=$(python3 -c 'from pm.lock import termux_docker_digest; print(termux_docker_digest())')
+          # Both apt proofs mount the FLAT tree, so what CI verifies is the bytes
+          # a phone downloads and not the staged layout a phone never sees.
           docker run --rm --platform linux/arm64 --user 1000:1000 --network none \
-            -v "$PWD/termux-build/apt:/apt:ro" \
+            -v "$PWD/termux-build/apt-flat:/apt:ro" \
             -v "$PWD/scripts/termux/check_apt.sh:/tmp/check-apt.sh:ro" \
             -v "$PWD/scripts/termux/validate_installed.py:/tmp/validate_installed.py:ro" \
-            "termux/termux-docker@$digest" bash /tmp/check-apt.sh "nastech-$CHANNEL" "$version"
+            "termux/termux-docker@$digest" bash /tmp/check-apt.sh "nastech-$CHANNEL" "$version" file:/apt
           if [ -n "$PREVIOUS_TAG" ]; then
             previous=(termux-build/previous/deb/*.deb)
             test "${#previous[@]}" -eq 1
             docker run --rm --platform linux/arm64 --user 1000:1000 --network none \
-              -v "$PWD/termux-build/apt:/apt:ro" \
+              -v "$PWD/termux-build/apt-flat:/apt:ro" \
               -v "$PWD/${previous[0]}:/previous.deb:ro" \
               -v "$PWD/scripts/termux/check_apt.sh:/tmp/check-apt.sh:ro" \
               -v "$PWD/scripts/termux/validate_installed.py:/tmp/validate_installed.py:ro" \
-              "termux/termux-docker@$digest" bash /tmp/check-apt.sh "nastech-$CHANNEL" "$version"
+              "termux/termux-docker@$digest" bash /tmp/check-apt.sh "nastech-$CHANNEL" "$version" file:/apt
           fi
 
           python -m scripts.bundles.release_artifacts record --platform termux --arch aarch64 \
             --root termux-build --tag "$NASTECH_PAYLOAD_TAG" --commit "$RELEASE_COMMIT" \
             --out termux-build/metadata-termux-aarch64.json
+          # A candidate still hands its staged tree to the tag archive, because
+          # the sequencer's `advance_termux_apt` reads the signed index from
+          # there; a claim ref is written by exactly one run, so the immutable
+          # put round-trips. The published feed itself never comes from R2.
           python -m scripts.releases.handoff stage --tag "${NASTECH_ARCHIVE_TAG:-$NASTECH_PAYLOAD_TAG}" --commit "$RELEASE_COMMIT" \
             --name termux --root termux-build --include 'deb/*.deb' --include 'apt/**/*' --include 'metadata-*.json'
+
+          # The feed is this channel's own fixed-tag release. apt needs a base URL
+          # that does not move, and a mutable index cannot live in an object store
+          # that promises "same key, same bytes" -- which is the 412 that killed
+          # the R2 publish for every canary re-dispatched under one tag.
+          report=$(python3 -m scripts.termux.release_apt publish \
+            --repo-dir termux-build/apt-flat --repository "$GITHUB_REPOSITORY" --channel "$CHANNEL")
+          echo "$report"
+          feed_tag=$(printf '%s' "$report" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag"])')
+          feed="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$feed_tag"
+
+          # Read the public feed back before calling the publish good. A REPLACED
+          # asset keeps serving the previous bytes for a while (measured on this
+          # repository) while a name published for the first time is visible at
+          # once, so only the fixed-name index lags -- and a lagging index still
+          # names packages that exist, which is why waiting here is correctness
+          # and not a retry of a failure.
+          for f in key.asc Packages Packages.gz Release InRelease; do
+            deadline=$((SECONDS + 600))
+            until curl --fail --silent --show-error --location "$feed/./$f" \
+                   -o "$RUNNER_TEMP/public-$f" &&
+                  cmp -s "termux-build/apt-flat/$f" "$RUNNER_TEMP/public-$f"; do
+              if [ "$SECONDS" -ge "$deadline" ]; then
+                echo "::error::$feed/./$f still serves different bytes after 600s"
+                exit 1
+              fi
+              sleep 15
+            done
+          done
+
+          # Every package the published index advertises has to answer: an index
+          # naming a file the tag does not hold is the exact failure this
+          # migration exists to end.
+          while IFS= read -r name; do
+            curl --fail --silent --show-error --location --head "$feed/./$name" -o /dev/null
+          done < <(sed -n 's/^Filename: //p' "$RUNNER_TEMP/public-Packages")
+
+          docker run --rm --platform linux/arm64 --user 1000:1000 \
+            -v "$PWD/termux-build/apt-flat:/apt:ro" \
+            -v "$GITHUB_WORKSPACE/scripts/termux/check_apt.sh:/tmp/check-apt.sh:ro" \
+            -v "$GITHUB_WORKSPACE/scripts/termux/validate_installed.py:/tmp/validate_installed.py:ro" \
+            "termux/termux-docker@$digest" bash /tmp/check-apt.sh "nastech-$CHANNEL" "$version" "$feed"
 
   termux-deb-commit:
     name: Build the termux .deb (aarch64, commit)

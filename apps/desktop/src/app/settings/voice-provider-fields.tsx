@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { useI18n } from '@/i18n'
 import {
   getElevenLabsVoices,
   getNastechConfigSchema,
@@ -8,7 +9,6 @@ import {
   profileScopeKey,
   saveNastechConfigRecord
 } from '@/nastech'
-import { useI18n } from '@/i18n'
 import { notifyError } from '@/store/notifications'
 import type { NastechConfigRecord } from '@/types/nastech'
 
@@ -79,7 +79,7 @@ export function VoiceProviderFields({
   const [baseline, setBaseline] = useState<NastechConfigRecord | null>(null)
   const seeded = useRef(false)
 
-  // eslint-disable-next-line no-restricted-syntax -- one-shot config seed flag, not an atom mirror
+  // eslint-disable-next-line nastech-desktop/no-atom-mirrored-ref -- one-shot config seed flag, not an atom mirror
   useEffect(() => {
     if (loadedConfig && !seeded.current) {
       seeded.current = true

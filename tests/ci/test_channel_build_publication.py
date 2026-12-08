@@ -9,24 +9,20 @@ from pathlib import Path
 import shlex
 import subprocess
 import sys
-import xml.etree.ElementTree as ET
 import zipfile
 
 import nastech_yaml
 import pytest
+from defusedxml import ElementTree as SafeET
 
 from nastech_cli.release_channels import canonical_json
 from scripts.releases import channel_publish, desktop_targets, handoff, r2
 from scripts.releases.channels import preview_identity
 from scripts.releases.versioning import tag_record
 from tests.ci.desktop_release_roles import (
-    CANARY_TAG, DOWNLOADABLE_DISPATCHES, admitted, channel_publisher, commit_summary, gate, native_builds,
-    needs_of, stage_step, universal_assembler,
+    DOWNLOADABLE_DISPATCHES, admitted, channel_publisher, commit_summary, gate, native_builds, needs_of, stage_step,
+    universal_assembler,
 )
-
-# The legacy direct tag dispatch, expressed in the current dispatch set.
-TAG_DISPATCH = {**DOWNLOADABLE_DISPATCHES["candidate"], "tag": CANARY_TAG, "upload_release": True,
-                "release-phase": ""}
 from tests.ci.test_desktop_release_tag_admission import _seed_repo, _git, _workflow
 from tests.scripts.test_release_r2 import r2_server
 
@@ -108,7 +104,7 @@ def test_channel_handoff_binds_full_request_and_feed_bytes(tmp_path, r2_server, 
     needs = {name: {"result": "success"} for name in channel_publish.REQUIRED_JOBS}
     manifest, feeds = channel_publish.assemble(request, fetched, needs=needs)
     assert {(p["platform"], p["arch"]) for p in manifest["packages"]} == set(desktop_targets.TARGETS)
-    xml = ET.parse(next(p for p in feeds if p.suffix == ".appinstaller")).getroot()
+    xml = SafeET.parse(next(p for p in feeds if p.suffix == ".appinstaller")).getroot()
     assert xml.find("{*}UpdateSettings") is None
     assert xml.find("{*}MainBundle").get("Name") == request["identity"]["msixAppIdWithOrg"]
     feed = nastech_yaml.safe_load(next(p for p in feeds if p.suffix == ".yml").read_text(encoding="utf-8"))
@@ -485,7 +481,7 @@ def test_pinned_xml_retains_legacy_automatic_policy(tmp_path):
         write_appinstaller(out, identity="Fixture.App", publisher="CN=Fixture", version="0.0.7.0",
                            self_uri="https://archive.example/build/stable.appinstaller",
                            artifact_uri="https://archive.example/build/app.msixbundle", update_policy=policy)
-        xml = ET.parse(out).getroot()
+        xml = SafeET.parse(out).getroot()
         assert (xml.find("{*}UpdateSettings/{*}OnLaunch") is not None) == (policy == "automatic")
         assert xml.find("{*}UpdateSettings/{*}ForceUpdateFromAnyVersion") is None
 
@@ -510,9 +506,8 @@ def test_tag_and_commit_staging_never_runs_for_a_pinned_channel_build():
         # it must stand down for a pinned channel build and run otherwise.
         assert not gate(step.get("if", "true"), DOWNLOADABLE_DISPATCHES["channel"], channel, job_if=False), (
             f"{name}: {step['name']!r} stages tag/commit receipts for a channel build")
-        dispatches = {**DOWNLOADABLE_DISPATCHES, "tag": TAG_DISPATCH}
-        for dispatch in ("tag", "candidate", "commit"):
-            assert gate(step.get("if", "true"), dispatches[dispatch], admitted(["validate"]),
+        for dispatch in ("candidate", "commit"):
+            assert gate(step.get("if", "true"), DOWNLOADABLE_DISPATCHES[dispatch], admitted(["validate"]),
                         job_if=False), (name, dispatch)
         # The pinned-request stage is the one that runs instead.
         pinned = stage_step(jobs[name], channel=True)

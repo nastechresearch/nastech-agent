@@ -27,8 +27,6 @@ def curator_env(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("NASTECH_HOME", str(home))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
-    import nastech_constants
-    importlib.reload(nastech_constants)
     from agent import curator
     importlib.reload(curator)
     from nastech_cli import update_cmd_maint

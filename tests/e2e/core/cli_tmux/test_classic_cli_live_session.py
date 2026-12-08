@@ -187,7 +187,7 @@ def test_classic_cli_live_session_runs_every_turn_in_the_gateway(tmp_path: Path)
         (ch.work / "notes.txt").write_text("fixture line one\nfixture line two\n", encoding="utf-8")
         (ch.work / "other.md").write_text("# other fixture\n", encoding="utf-8")
         try:
-            s.step("startup", pane.launch, ["\U00013103 fake-model"], timeout=120, quiet=3.0)
+            s.step("startup", pane.launch, ["\u2624 fake-model"], timeout=120, quiet=3.0)
             s.step("markdown", lambda: pane.submit("LIVE01 show markdown"), ["LIVE01 end."])
             s.step("approval_modal", lambda: pane.submit("LIVE02 run a command"), ["Dangerous Command"], quiet=1.5)
             s.step("approve_once", lambda: pane.keys("Enter"), ["LIVE02 done"])
@@ -233,8 +233,10 @@ def test_classic_cli_live_session_runs_every_turn_in_the_gateway(tmp_path: Path)
             if piped.returncode != 0 or "LIVE01 end." not in piped.stdout:
                 s.failures.append(f"chat -q piped: exit={piped.returncode}\n{piped.stdout[-1500:]}\n{piped.stderr[-1500:]}")
         finally:
-            pane.kill()
-            ch.reap()
+            try:
+                pane.kill()
+            finally:
+                ch.reap()
 
     print("step timings (s):", s.timings)
     assert not s.failures, (f"{len(s.failures)}/{s.steps} steps failed:\n\n" + "\n\n".join(s.failures[:5])

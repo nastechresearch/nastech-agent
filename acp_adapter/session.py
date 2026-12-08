@@ -596,7 +596,7 @@ class SessionManager:
         from agent.skill_utils import parse_config_string_list
         from nastech_cli.config import load_config
         from nastech_cli.runtime_provider import resolve_runtime_provider
-        from nastech_cli.tools_config import _get_platform_tools, enabled_mcp_server_names
+        from tools.toolsets import _get_platform_tools, enabled_mcp_server_names
         from nastech_constants import resolve_reasoning_config
 
         config = load_config()

@@ -39,8 +39,6 @@ _NON_MIRROR_DIRS = {
     "fakes", "fixtures", "install", "integration", "manual",
     "monitoring", "perf_guards", "scripts", "secret_sources",
     "security", "skills", "verify", "website", "computer_use",
-    # SSH/process-registry backend suites; their source lives under tools/.
-    "terminal_backends",
 }
 
 # Root-level modules whose tests sit directly in tests/ (no package to mirror).

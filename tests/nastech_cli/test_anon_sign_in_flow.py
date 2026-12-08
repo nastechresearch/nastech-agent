@@ -222,6 +222,32 @@ def test_already_signed_in_short_circuits_before_any_network_unless_replacing(po
     gen.close()
 
 
+def _quarantined_account() -> dict:
+    """A signed-in account after the Portal refused its refresh (the real quarantine writer)."""
+    from nastech_cli.auth import AuthError
+    from nastech_cli.auth_nastech import _quarantine_nastech_oauth_state
+    state = {"auth_method": "oauth_device_code", "portal_base_url": PORTAL, "client_id": "nastech-cli",
+             "access_token": "dead-at", "refresh_token": "dead-rt", "expires_at": "2026-01-01T00:00:00+00:00"}
+    _quarantine_nastech_oauth_state(
+        state, AuthError("Invalid refresh token", provider="nastech", code="invalid_grant", relogin_required=True),
+        reason="runtime_access_refresh_failure")
+    return state
+
+
+def test_an_account_whose_grant_was_refused_signs_in_again(portal):
+    from nastech_cli.auth import _save_auth_store, _save_provider_state
+    store = _load_auth_store()
+    _save_provider_state(store, "nastech", _quarantined_account())
+    _save_auth_store(store)
+    portal.calls.clear()
+
+    states = _drain()
+
+    assert [s.kind for s in states] == ["code", "waiting", "completed"]
+    saved = _load_auth_store()["providers"]["nastech"]
+    assert saved["refresh_token"] and "last_auth_error" not in saved
+
+
 def test_cancelling_before_the_wait_persists_nothing(portal):
     _seed_free_tier()
     before = _auth_bytes()
@@ -314,7 +340,7 @@ def test_a_token_without_a_scope_keeps_the_requested_scope(portal, free_account,
                         lambda state, **kw: (saved.append(state), real_persist(state, **kw))[1])
 
     assert _drain()[-1].kind == "completed"
-    assert saved[0]["scope"] == PROVIDER_REGISTRY["nastech"].scope
+    assert saved[0]["scope"] == auth_nastech.nastech_install_scope(PROVIDER_REGISTRY["nastech"].scope)
 
 
 def test_the_ca_bundle_is_honoured_for_the_whole_sign_in(portal, free_account, monkeypatch):

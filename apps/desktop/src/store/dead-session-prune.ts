@@ -20,8 +20,8 @@
  * the id is deferred to a later pass instead of being dropped.
  */
 
-import { getSession } from '@/nastech'
 import { mapPool } from '@/lib/pool'
+import { getSession } from '@/nastech'
 import { clearSessionDraft, isFreshDraftScope, stashedDraftScopes } from '@/store/composer'
 import { dropInterruptedSends, interruptedSendScopes } from '@/store/composer-outbox'
 import { $queuedPromptsBySession, clearQueuedPrompts } from '@/store/composer-queue'
@@ -143,13 +143,15 @@ function collectCandidates(): string[] {
   }
 
   for (const scope of stashedDraftScopes()) {
-    if (!covered.has(scope)) {
+    if (!covered.has(scope) && !isFreshDraftScope(scope)) {
       candidates.add(scope)
     }
   }
 
+  // A new chat's queue is keyed by its fresh draft scope, never a session id (its first message
+  // waits there while the profile's backend restarts).
   for (const key of Object.keys($queuedPromptsBySession.get())) {
-    if (!covered.has(key)) {
+    if (!covered.has(key) && !isFreshDraftScope(key)) {
       candidates.add(key)
     }
   }

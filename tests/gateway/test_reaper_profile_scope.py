@@ -9,7 +9,7 @@ from nastech_constants import (
     reset_nastech_home_override,
     set_nastech_home_override,
 )
-from tools.process_registry import process_registry
+from terminal_backends.process_registry import process_registry
 
 
 class _RunningAgent:

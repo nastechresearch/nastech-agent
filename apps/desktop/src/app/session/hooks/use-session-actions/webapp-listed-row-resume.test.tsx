@@ -2,9 +2,9 @@ import { act, cleanup, render } from '@testing-library/react'
 import { useEffect, useRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getLatestSessionMessages, type SessionInfo } from '@/nastech'
 import { installBrowserDesktopBridge } from '@/lib/browser-desktop-bridge'
 import { createClientSessionState } from '@/lib/chat-runtime'
+import { getLatestSessionMessages, type SessionInfo } from '@/nastech'
 import * as gateways from '@/store/gateway'
 import { $activeGatewayProfile, $showAllProfiles } from '@/store/profile'
 import { _resetSessionOwnerHintsForTests, setConnection, setSessions } from '@/store/session'
@@ -167,7 +167,11 @@ describe('a Webapp tab resuming a row its sidebar listed', () => {
       'session.resume',
       expect.objectContaining({ profile: 'work', session_id: 'work-chat' })
     )
-    expect(getLatestSessionMessages).toHaveBeenCalledWith('work-chat', { connectionId: 'local', profile: 'work' })
+    expect(getLatestSessionMessages).toHaveBeenCalledWith(
+      'work-chat',
+      { connectionId: 'local', profile: 'work' },
+      { handoff: 'consume' }
+    )
     expect(sockets).toHaveLength(0)
     expect($activeGatewayProfile.get()).toBe('work')
 
@@ -191,7 +195,11 @@ describe('a Webapp tab resuming a row its sidebar listed', () => {
       'session.resume',
       expect.objectContaining({ profile: 'work', session_id: 'work-chat' })
     )
-    expect(getLatestSessionMessages).toHaveBeenCalledWith('work-chat', { connectionId: 'local', profile: 'work' })
+    expect(getLatestSessionMessages).toHaveBeenCalledWith(
+      'work-chat',
+      { connectionId: 'local', profile: 'work' },
+      { handoff: 'consume' }
+    )
     expect(sockets).toHaveLength(0)
   })
 })

@@ -48,12 +48,12 @@ change-detector tests; plugins that touch core files; third-party products in th
 standalone plugin repo).
 
 **Before you call it a bug,** verify the claim AND the intent (`git log -p -S "<symbol>"`): the
-isolation is often the design, an absence can be load-bearing,
+isolation is often the design (profiles are islands on purpose), an absence can be load-bearing,
 and a fix that cannot point to the line where the bug manifests has an unverified premise.
 
 **Security:** `SECURITY.md` is the scope authority. A §3.1 finding goes private (GitHub Security
-Advisories), never into a public issue, PR, commit or comment; §3.2 hardening is ordinary public
-work. Name the §2 boundary crossed, with a repro on `main`.
+Advisories or a GitHub Security Advisory), never into a public issue, PR, commit or comment; §3.2
+hardening is ordinary public work. Name the §2 boundary crossed, with a repro on `main`.
 
 **Footprint ladder** (take the highest rung that solves it): extend existing code → CLI command +
 skill → service-gated tool (`check_fn` answers reachability/opt-in, never per-session surface) →
@@ -62,8 +62,8 @@ otherwise).
 
 ## Development Environment
 
-`source ./activate` provisions and activates the PM environment; pick an isolated
-`NASTECH_HOME`/`NASTECH_RUNTIME_DIR` (`website/docs/reference/package-management.md#developer-workflow`). Tests need the separate test
+`source ./activate` (`activate.fish`, `activate.ps1`) provisions and activates the PM environment; pick an isolated `NASTECH_HOME`/`NASTECH_RUNTIME_DIR` first
+(`website/docs/reference/package-management.md#developer-workflow`). Tests need the separate test
 environment in `CONTRIBUTING.md`. **`python scripts/check`** (`just check`) runs every blocking
 lint check CI runs, with CI's pinned tools; `--install-hook pre-push` runs it on every push (re-run
 after pulling to refresh the hook). `just` lists every developer command (lefthook calls the same
@@ -78,8 +78,6 @@ The filesystem is canonical. Load-bearing entry points:
 ```
 nastech-agent/
 ├── run_agent.py          # AIAgent facade; the turn loop lives in agent/turn_*.py
-├── model_tools.py        # Tool orchestration, handle_function_call(); discovery in tools/registry.py
-├── toolsets.py           # TOOLSETS dict, _NASTECH_CORE_TOOLS
 ├── cli.py                # NastechCLI (REPL, slash dispatch) + nastech_cli/cli_*_mixin.py
 ├── persistence/          # storage interface and its sqlite/ backend
 ├── nastech_constants.py   # get_nastech_home(), display_nastech_home() — profile-aware paths
@@ -96,10 +94,11 @@ all profile-aware via `get_nastech_home()`.
 A topic that outgrows its file becomes a folder: `<stem>/__init__.py` is the **facade** (its
 docstring names each module's job, `__all__` is the surface, PEP 562 `__getattr__` only for a
 measured startup cost or import hazard it names; no behaviour; `tools/connectors/` is the model),
-`<stem>/<topic>.py` holds the code. Flat `<stem>_<topic>.py` siblings stay until touched; add none
-unless an area AGENTS.md still prescribes one. A family folder keeps its ABC/Protocol, one module
-per variant and a name → variant table (`tools/environments/`, its table still in
-`terminal_tool_backends.py`). Tool folders register from `tool.py`; tests mirror folders.
+`<stem>/<topic>.py` holds the code. Flat `<stem>_<topic>.py` siblings (`gateway/run.py`,
+`cron/scheduler.py`) stay until touched; add none unless an area AGENTS.md still prescribes one
+(`tui_gateway` RPC methods, `tools/` backends). A family folder keeps its ABC/Protocol, one module
+per variant and a name → variant table (`terminal_backends/`, its table still in
+`backends.py`). Tool folders register from `tool.py`; tests mirror folders.
 
 - **Find code by topic:** `search_files` for `def name` in `<stem>/` and `<stem>_*.py`, not the facade.
 - **Imports go at module top:** topic modules import one another, never the facade; a cycle means
@@ -142,7 +141,7 @@ per variant and a name → variant table (`tools/environments/`, its table still
 - **A new config key or slash command ships with its docs** (`tests/ci/test_docs_drift.py`).
 - **Commits and PRs:** rebase onto `main` before merging (a squash from a stale branch silently
   reverts newer fixes); 1–2 invariant tests per fix, proven red on the base.
-- **Tests:** `scripts/run_tests.sh`, never bare `pytest`; behaviour contracts, never
+- **Tests:** always `scripts/run_tests.sh`, never bare `pytest`; behaviour contracts, never
   change-detectors or source-reading tests; host-specific behaviour is tested on that host with
   `@pytest.mark.platforms(...)`, never by faking `sys.platform`; tests never write to `~/.nastech/`.
 
@@ -154,7 +153,7 @@ per variant and a name → variant table (`tools/environments/`, its table still
 | `cli.py`, `nastech_cli/` | `nastech_cli/AGENTS.md` | CLI mixins, slash registry, config system, skins, `nastech update`, profiles / multiplex |
 | `gateway/` | `gateway/AGENTS.md` | adapters, message guards, streaming, notifications, token locks, § Profile scope |
 | `plugins/platforms/` new adapter | `gateway/platforms/ADDING_A_PLATFORM.md` | step-by-step adapter guide |
-| `tools/`, `toolsets.py`, `model_tools.py` | `tools/AGENTS.md` | adding tools, registry, toolsets, delegation, session-scoped surface tools |
+| `tools/` | `tools/AGENTS.md` | adding tools, registry, toolsets, delegation, session-scoped surface tools |
 | `plugins/`, `nastech_cli/plugins*.py` | `plugins/AGENTS.md` | plugin kinds, native compat contract, in-tree policy, boundary lint |
 | `plugin-catalog/` | `plugin-catalog/README.md` | catalog admission rules (mirrored in the developer guide; keep identical) |
 | `tui_gateway/`, `ui-tui/` | `tui_gateway/AGENTS.md` | process model, JSON-RPC transport, slash flow |
@@ -169,8 +168,3 @@ per variant and a name → variant table (`tools/environments/`, its table still
 | `providers/` | `providers/README.md` | `ProviderProfile` registry and ABC |
 
 PR workflow: `CONTRIBUTING.md` (maintainers: the `nastech-agent-dev` skill, not shipped here).
-
-## Release Gate Knowledge
-
-Before rc/gate/release work, load `100ways` + `100wayskills`, then read
-`docs/agent-knowledge/README.md` and its linked files. Review-first: no auto merge/tag/release.

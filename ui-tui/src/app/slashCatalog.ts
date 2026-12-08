@@ -1,5 +1,5 @@
-import type { CommandsCatalogResponse } from '@nastech/shared/gateway-types'
 import { useStore } from '@nanostores/react'
+import type { CommandsCatalogResponse } from '@nastech/shared/gateway-types'
 import { atom } from 'nanostores'
 import { useEffect } from 'react'
 
@@ -24,7 +24,9 @@ export const loadSlashCatalog = (rpc: GatewayRpc, sid: null | string, setCatalog
       setCatalog({
         canon: r.canon ?? {},
         categories: r.categories ?? [],
+        commands: r.commands ?? {},
         pairs: r.pairs,
+        retired: r.retired ?? {},
         skillCount: r.skill_count ?? 0,
         sub: r.sub ?? {}
       })

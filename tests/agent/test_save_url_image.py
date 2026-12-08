@@ -84,15 +84,9 @@ def http_server(tmp_path, monkeypatch):
     """
     monkeypatch.setenv("NASTECH_HOME", str(tmp_path / ".nastech"))
     monkeypatch.setenv("NASTECH_ALLOW_PRIVATE_URLS", "1")
-    from tools import url_safety
+    from utils import url_safety
     url_safety._reset_allow_private_cache()
     (tmp_path / ".nastech").mkdir()
-
-    # Force the constants/image cache helpers to re-read NASTECH_HOME.
-    import sys
-    for mod in list(sys.modules):
-        if mod.startswith("nastech_constants") or mod.startswith("agent.image_gen_provider"):
-            sys.modules.pop(mod, None)
 
     httpd = socketserver.TCPServer(("127.0.0.1", 0), _TinyImageHandler)
     port = httpd.server_address[1]

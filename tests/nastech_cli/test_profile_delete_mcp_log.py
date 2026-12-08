@@ -8,7 +8,7 @@ import pytest
 from nastech_cli import profiles
 from nastech_cli.mcp_config import _probe_single_server
 from nastech_constants import reset_nastech_home_override, set_nastech_home_override
-from tools import mcp_tool_config
+from tools.mcp import transport as mcp_tool_config
 
 
 @pytest.mark.platforms("windows")

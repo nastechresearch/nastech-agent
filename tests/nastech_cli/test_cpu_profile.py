@@ -7,12 +7,13 @@ import sys
 from pathlib import Path
 
 import pytest
+from tests.fixtures.child_env import nastech_child_env
 
 REPO = Path(__file__).resolve().parents[2]
 
 
 def _run(args: list[str], nastech_home: Path, **extra_env: str) -> subprocess.CompletedProcess:
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("NASTECH_", "TERMUX_"))}
+    env = nastech_child_env(lambda k: not k.startswith(("NASTECH_", "TERMUX_")))
     env.update({"NASTECH_HOME": str(nastech_home), "PYTHONPATH": str(REPO), **extra_env})
     return subprocess.run(
         [sys.executable, *args], cwd=REPO, env=env, capture_output=True, text=True, timeout=120, check=False)

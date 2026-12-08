@@ -22,8 +22,6 @@ def nastech_env(tmp_path, monkeypatch):
 
     import importlib
 
-    import nastech_constants
-    importlib.reload(nastech_constants)
     import cron.jobs
     importlib.reload(cron.jobs)
     import cron.scheduler

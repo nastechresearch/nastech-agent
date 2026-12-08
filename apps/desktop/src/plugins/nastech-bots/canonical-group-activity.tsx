@@ -4,7 +4,7 @@ import { Fragment, type MouseEvent, useMemo, useRef } from 'react'
 import type { CanonicalGroupEvent } from './canonical-group-history'
 import type { CanonicalRoomMember } from './canonical-groups'
 import { RoomBotAvatar } from './group-room-avatar'
-import { focusThread, isBusyStatus, memberOutcomes, memberStatus, type MemberStatus, type RoomCycle, roomCycle, type RoomLogEvent, type RoomMemberActivity } from './group-room-status'
+import { focusThread, isBusyStatus, memberOutcomes, type MemberStatus, memberStatus, type RoomCycle, roomCycle, type RoomLogEvent, type RoomMemberActivity } from './group-room-status'
 import { MemberStatusChip, ROOM_AVATAR_SIZE, RoomCycleFooter, type RoomStatusLabels, RoomTypingRow } from './group-room-ui'
 
 /** `groups.state` driver fields that say who is answering. */
@@ -189,7 +189,7 @@ export function CanonicalGroupNotices({ readError, error, journalError, notice, 
   onRefresh: () => void
   onJournalReload: () => void
 }) {
-  return <div className="px-4"><div className="mx-auto w-full max-w-3xl">
+  return <div className="px-4"><div className="mx-auto w-full max-w-[var(--portal-conversation-column,48rem)]" data-room-notices="">
     {readError && <div className="py-1.5 text-xs text-destructive" role="alert">{readError}<Button onClick={onRefresh}>{labels.refresh}</Button></div>}
     {error && <div className="py-1.5 text-xs text-destructive" role="alert">{error}</div>}
     {journalError && <div className="py-1.5 text-xs text-destructive" role="alert">

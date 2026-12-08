@@ -8,8 +8,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from tools.environments.ssh import SSHEnvironment
-from tools.environments import ssh as ssh_env
+from terminal_backends.ssh import SSHEnvironment
+from terminal_backends import ssh as ssh_env
 
 # A real sshd to run against: scripts/ci/start_test_sshd.sh starts a throwaway one
 # and prints these (the remote-backends CI lane exports them). NASTECH_TEST_* rather
@@ -38,7 +38,7 @@ def _cleanup(task_id="ssh_test"):
     # the raw task id: cleaning the raw id was a no-op that let one test's env leak
     # into the next.
     from tools.terminal_tool import _resolve_container_task_id
-    from tools.terminal_tool_lifecycle import cleanup_vm
+    from terminal_backends.lifecycle import cleanup_vm
     cleanup_vm(_resolve_container_task_id(task_id))
 
 
@@ -46,13 +46,13 @@ class TestBuildSSHCommand:
 
     @pytest.fixture(autouse=True)
     def _mock_connection(self, monkeypatch):
-        monkeypatch.setattr("tools.environments.ssh.subprocess.run",
+        monkeypatch.setattr("terminal_backends.ssh.subprocess.run",
                             lambda *a, **k: subprocess.CompletedProcess([], 0))
-        monkeypatch.setattr("tools.environments.ssh.subprocess.Popen",
+        monkeypatch.setattr("terminal_backends.ssh.subprocess.Popen",
                             lambda *a, **k: MagicMock(stdout=iter([]),
                                                       stderr=iter([]),
                                                       stdin=MagicMock()))
-        monkeypatch.setattr("tools.environments.base.time.sleep", lambda _: None)
+        monkeypatch.setattr("terminal_backends.environment.time.sleep", lambda _: None)
 
     @pytest.mark.platforms("posix")
     def test_base_flags(self, monkeypatch):
@@ -62,7 +62,9 @@ class TestBuildSSHCommand:
         env = SSHEnvironment(host="h", user="u")
         cmd = " ".join(env._build_ssh_command())
         for flag in ("ControlMaster=auto", "ControlPersist=300",
-                      "BatchMode=yes", "StrictHostKeyChecking=accept-new"):
+                      "BatchMode=yes", "StrictHostKeyChecking=accept-new",
+                      # A silent peer drops the master instead of hanging every command.
+                      "ServerAliveInterval=15", "ServerAliveCountMax=3"):
             assert flag in cmd
 
     def test_controlmaster_gated_off_on_windows(self, monkeypatch):
@@ -79,6 +81,7 @@ class TestBuildSSHCommand:
         # just without connection pooling.
         assert "BatchMode=yes" in cmd
         assert "StrictHostKeyChecking=accept-new" in cmd
+        assert "ServerAliveInterval=15" in cmd
         assert env._build_ssh_command()[-1] == "u@h"
 
 
@@ -100,7 +103,7 @@ class TestBuildSSHCommand:
     def test_run_bash_forwards_passthrough_by_sendenv_never_in_remote_argv(self, monkeypatch):
         """#14091: allowlisted names travel as ``-o SendEnv=NAME`` with values only in the ssh client env;
         provider credentials on the allowlist stay behind; a .env value fills an unset shell var."""
-        from tools import env_passthrough
+        from terminal_backends import env_passthrough
 
         env = SSHEnvironment(host="h", user="u")
         monkeypatch.setenv("NEXTCLOUD_URL", "https://next.example")
@@ -121,7 +124,7 @@ class TestBuildSSHCommand:
         assert "sk-must-not-forward" not in remote_text
 
     def test_run_bash_without_passthrough_inherits_env_unchanged(self, monkeypatch):
-        from tools import env_passthrough
+        from terminal_backends import env_passthrough
 
         monkeypatch.setattr(env_passthrough, "get_all_passthrough", lambda: frozenset())
         captured = self._capture_run_bash(monkeypatch, SSHEnvironment(host="h", user="u"))
@@ -141,13 +144,13 @@ class TestControlSocketPath:
 
     @pytest.fixture(autouse=True)
     def _mock_connection(self, monkeypatch):
-        monkeypatch.setattr("tools.environments.ssh.subprocess.run",
+        monkeypatch.setattr("terminal_backends.ssh.subprocess.run",
                             lambda *a, **k: subprocess.CompletedProcess([], 0))
-        monkeypatch.setattr("tools.environments.ssh.subprocess.Popen",
+        monkeypatch.setattr("terminal_backends.ssh.subprocess.Popen",
                             lambda *a, **k: MagicMock(stdout=iter([]),
                                                       stderr=iter([]),
                                                       stdin=MagicMock()))
-        monkeypatch.setattr("tools.environments.base.time.sleep", lambda _: None)
+        monkeypatch.setattr("terminal_backends.environment.time.sleep", lambda _: None)
 
     # SSH appends ``.XXXXXXXXXXXXXXXX`` (17 bytes) to the ControlPath in
     # ControlMaster mode; the macOS sun_path field is 104 bytes including
@@ -167,10 +170,10 @@ class TestControlSocketPath:
         path that fits once SSH appends its ControlMaster suffix
         (issues #11840, #133436)."""
         monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)
-        monkeypatch.setattr("tools.environments.ssh.tempfile.gettempdir",
+        monkeypatch.setattr("terminal_backends.ssh.tempfile.gettempdir",
                             lambda: fake_tmp)
         # Path arithmetic only: never create the control dir on the test host.
-        monkeypatch.setattr("tools.environments.ssh.ensure_owned_private_dir", os.fspath)
+        monkeypatch.setattr("terminal_backends.ssh.ensure_owned_private_dir", os.fspath)
 
         env = SSHEnvironment(
             host="9373:9b91:4480:558d:708e:e601:24e8:d8d0",
@@ -215,7 +218,7 @@ class TestTerminalToolConfig:
     def test_ssh_persistent_reaches_the_environment(self, monkeypatch, setting, expected):
         """terminal.persistent_shell (bridged to TERMINAL_PERSISTENT_SHELL) reaches SSHEnvironment."""
         from tools.terminal_tool import _get_env_config
-        from tools.terminal_tool_lifecycle import _create_configured_env
+        from terminal_backends.lifecycle import _create_configured_env
         _setup_ssh_env(monkeypatch, persistent=True)
         monkeypatch.delenv("TERMINAL_SSH_PERSISTENT")
         if setting is None:
@@ -435,7 +438,7 @@ class TestRealSSHBackend:
     def test_passthrough_env_reaches_remote_via_sendenv(self, monkeypatch):
         """#14091 end to end: the name rides SendEnv, the value the ssh client env, and the
         test sshd's ``AcceptEnv NASTECH_RB_*`` hands it to the remote shell."""
-        from tools import env_passthrough
+        from terminal_backends import env_passthrough
 
         monkeypatch.setenv("NASTECH_RB_PASS", "through-sendenv")
         monkeypatch.setenv("NASTECH_RB_PRIVATE", "stays-local")

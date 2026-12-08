@@ -15,8 +15,8 @@ async def probe():
     from nastech_cli import web_server
     from nastech_cli.dashboard_auth.ws_tickets import mint_ticket
     from tests.gateway.fixtures.local_recovery_probe import rpc
-    from tools.delegate_tool_child_run import _register_child
-    from tools.delegate_tool_registry import _close_subagent_steering, _unregister_subagent
+    from agent.subagents.child_run import _register_child
+    from agent.subagents.registry import _close_subagent_steering, _unregister_subagent
     from websockets.asyncio.client import connect
 
     home = Path(os.environ['NASTECH_HOME'])

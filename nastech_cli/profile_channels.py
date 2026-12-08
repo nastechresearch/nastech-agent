@@ -30,7 +30,7 @@ from typing import Dict, Iterable, List, Optional, Set, Tuple
 logger = logging.getLogger(__name__)
 
 # Historical env prefixes that do not match a platform's config id. They SUPPLEMENT the canonical
-# ``<PLATFORM>_`` prefix (``WECOM_DM_POLICY`` and ``SMS_WEBHOOK_PORT`` are wecom / sms keys too).
+# ``<PLATFORM>_`` prefix (``SMS_WEBHOOK_PORT`` is an sms key too).
 _PLATFORM_ENV_PREFIX_ALIASES: dict[str, tuple[str, ...]] = {
     "email": ("EMAIL_",),
     "qqbot": ("QQ_",),
@@ -207,6 +207,24 @@ def _policy_env_keys(source_dir: Optional[Path] = None) -> set[str]:
     return names
 
 
+def non_exclusive_platforms(home: Optional[Path], names: Iterable[str]) -> frozenset[str]:
+    """The *names* that declare ``credential_exclusive=False`` in ``home``'s plugin scope (ambient when
+    ``None``): every profile may hold that credential and the multiplexer never parks it. Resolves only
+    *names*, never the whole registry, so a check imports no unrelated adapter. A parked profile's
+    plugins are never discovered here (#123386), so it declares none."""
+    from nastech_cli.profiles import profile_is_parked
+    wanted = set(names)
+    if not wanted or (home is not None and profile_is_parked(home)):
+        return frozenset()
+    with _plugin_scope(home):
+        with contextlib.suppress(Exception):
+            from nastech_cli.plugins import discover_plugins
+            discover_plugins()  # idempotent per profile scope
+        from gateway.platform_registry import platform_registry
+        return frozenset(name for name in wanted
+                         if not getattr(platform_registry.get(name), "credential_exclusive", True))
+
+
 _CREDENTIAL_SUFFIXES = (
     "_TOKEN", "_SECRET", "_KEY", "_PASSWORD", "_APP_ID", "_CLIENT_ID", "_BOT_ID", "_ACCOUNT_SID",
     "_SERVICE_ACCOUNT_JSON", "_PROJECT_ID",
@@ -320,7 +338,7 @@ class ChannelKeyIndex:
         self._prefixes: list[tuple[str, str]] = sorted(
             ((prefix, pid) for pid in self.platforms
              for prefix in dict.fromkeys((*platform_env_prefixes(pid), *self.shared.get(pid, ())))),
-            key=lambda item: -len(item[0]),  # longest prefix wins: WECOM_CALLBACK_ before WECOM_
+            key=lambda item: -len(item[0]),  # longest prefix wins: a longer platform prefix before its shorter sibling
         )
 
     def platform_for(self, key: str) -> Optional[str]:
@@ -447,56 +465,6 @@ def strip_channel_settings(profile_dir: Path, *, include_state: bool, source_dir
         if dropped:
             stripped["state"] = dropped
     return stripped
-
-
-def non_exclusive_platforms(home: Optional[Path], names: Iterable[str]) -> frozenset[str]:
-    """The *names* that declare ``credential_exclusive=False`` in ``home``'s plugin scope (ambient when
-    ``None``): every profile may hold that credential and the multiplexer never parks it. Resolves only
-    *names*, never the whole registry, so a check imports no unrelated adapter. A parked profile's
-    plugins are never discovered here (#123386), so it declares none."""
-    from nastech_cli.profiles import profile_is_parked
-    wanted = set(names)
-    if not wanted or (home is not None and profile_is_parked(home)):
-        return frozenset()
-    with _plugin_scope(home):
-        with contextlib.suppress(Exception):
-            from nastech_cli.plugins import discover_plugins
-            discover_plugins()  # idempotent per profile scope
-        from gateway.platform_registry import platform_registry
-        return frozenset(name for name in wanted
-                         if not getattr(platform_registry.get(name), "credential_exclusive", True))
-
-
-def strip_clone_only_config(config_path: Path) -> None:
-    """Strip clone-only keys from a freshly copied config: the multiplex flag (belongs to the
-    default profile; a clone keeping it would start its own multiplexer) and per-install
-    update-channel records (root-owned; a clone keeping them asserts channels for checkouts
-    it does not own, and doctor warns on them)."""
-    from nastech_cli.config_backend import config_exists
-
-    if not config_exists(config_path):
-        return
-    with contextlib.suppress(Exception):  # creation must not fail over an unreadable copy
-        from nastech_cli.config import atomic_config_replace, read_user_config_raw
-        cfg = read_user_config_raw(config_path)
-        gateway = cfg.get("gateway") if isinstance(cfg.get("gateway"), dict) else {}
-        changed = False
-        if "multiplex_profiles" in cfg or "multiplex_profiles" in gateway:
-            cfg.pop("multiplex_profiles", None)
-            gateway.pop("multiplex_profiles", None)
-            if not gateway and "gateway" in cfg:
-                cfg.pop("gateway")
-            changed = True
-        update = cfg.get("update")
-        if isinstance(update, dict) and "installs" in update:
-            update.pop("installs", None)
-            if not update:
-                cfg.pop("update", None)
-            changed = True
-        if changed:
-            # Deleting keys is deliberate, so use the replace writer (the plain writer refuses
-            # omissions); the clone's comments still survive the round-trip.
-            atomic_config_replace(config_path, cfg)
 
 
 def channel_platforms_configured(profile_dir: Path) -> list[str]:

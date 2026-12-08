@@ -106,6 +106,7 @@ jobs:
     outputs:
       smoke-passed: ${{ steps.verdict.outputs.passed == 'true' && 'true' || 'false' }}
     env: &smoke-env
+      GH_TOKEN: ${{ github.token }}
       RELEASE_COMMIT: ${{ inputs.sha }}
       RELEASE_TAG: ${{ inputs.tag }}
       ARCHIVE_TAG: ${{ inputs.archive-tag }}
@@ -181,7 +182,7 @@ jobs:
             args=(--commit-build "$RELEASE_COMMIT")
           fi
           if [ -n "${CHANNEL_BUILD:-}" ]; then args=(--channel-request "$SMOKE_ROOT/request.json"); fi
-          python -m scripts.releases.handoff fetch --public-base "$PUBLIC_BASE" "${args[@]}" \
+          python -m scripts.releases.handoff fetch "${args[@]}" \
             --name "$name" --root "$SMOKE_ROOT/download" --include "$pattern" 2>&1 | tee "$SMOKE_ROOT/out/fetch.log"
           python - "$name" "$pattern" <<'PY'
           import fnmatch, json, os, sys

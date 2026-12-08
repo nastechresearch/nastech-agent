@@ -126,6 +126,14 @@ def _looks_like_credential(name: str) -> bool:
     return any(name.endswith(suf) for suf in _CREDENTIAL_SUFFIXES)
 
 
+# Families a config bridge writes straight into ``os.environ`` (importing ``gateway.run`` or
+# ``cli`` runs the launch dotenv load, which mirrors config.yaml's ``terminal:`` section, ~25
+# ``TERMINAL_*`` keys incl. ``TERMINAL_DOCKER_ENV`` values; ``apply_media_policy_env`` writes
+# ``NASTECH_MEDIA_*``). No monkeypatch records those writes, so blank the whole family by prefix:
+# a hand list missed ``TERMINAL_DOCKER_IMAGE_PINNED`` and leaked it into later files' tests.
+_BRIDGED_ENV_PREFIXES = ("NASTECH_BRIDGED_", "TERMINAL_", "NASTECH_MEDIA_")
+
+
 # NASTECH_* vars that change test behavior by being set. Unset all of these
 # unconditionally — individual tests that need them set do so explicitly.
 _NASTECH_BEHAVIORAL_VARS = frozenset({
@@ -199,6 +207,7 @@ _NASTECH_BEHAVIORAL_VARS = frozenset({
     # lineage marker must not make parent-state tests run as delegated
     # children; tests that exercise child behavior set it explicitly.
     "NASTECH_DELEGATED_CHILD_CONTEXT",
+    "NASTECH_TURN_LINEAGE",
     "NASTECH_TENANT",
     # Honcho host selection changes which nested config block wins. A local
     # shell override leaked "myhost" into the full suite and flipped 20
@@ -212,18 +221,19 @@ _NASTECH_BEHAVIORAL_VARS = frozenset({
     # these, so production tests must not see them either.
     "NASTECH_DASHBOARD_OAUTH_CLIENT_ID",
     "NASTECH_DASHBOARD_PORTAL_URL",
-    "TERMINAL_CWD",
-    "TERMINAL_ENV",
-    "TERMINAL_VERCEL_RUNTIME",
-    "TERMINAL_CONTAINER_CPU",
-    "TERMINAL_CONTAINER_DISK",
-    "TERMINAL_CONTAINER_MEMORY",
-    "TERMINAL_CONTAINER_PERSISTENT",
-    "TERMINAL_DOCKER_PERSIST_ACROSS_PROCESSES",
-    "TERMINAL_DOCKER_ORPHAN_REAPER",
-    "TERMINAL_DOCKER_RUN_AS_HOST_USER",
+    "NASTECH_CONFIG_BACKEND",
+    "NASTECH_CONFIG_REMOTE_URL",
+    "NASTECH_CONFIG_INSTANCE_ID",
+    "NASTECH_SERVE_HEADLESS",
+    "NASTECH_LANGUAGE",
+    "NASTECH_SINGLE_QUERY_SESSION",
     "BROWSER_CDP_URL",
     "CAMOFOX_URL",
+    # Proxy routing. A test that loads a .env writes the proxy it names straight into
+    # os.environ (env_loader overrides), so a later test's loopback daemon/websocket
+    # would dial the proxy host and hit the network fence instead of 127.0.0.1.
+    "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy",
+    "ALL_PROXY", "all_proxy", "NO_PROXY", "no_proxy",
     # Platform allowlists — not credentials, but if set from any source
     # (user shell, earlier leaky test, CI env), they change gateway auth
     # behavior and flake button-authorization tests.

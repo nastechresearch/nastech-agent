@@ -13,6 +13,7 @@ import sys
 before = set(sys.modules)
 import nastech_platform.host.facts
 import nastech_platform.host.gpu_adapters
+import nastech_platform.host.cuda_driver
 import nastech_platform.host.runtime
 import nastech_platform.host.products
 import nastech_platform.host.summary

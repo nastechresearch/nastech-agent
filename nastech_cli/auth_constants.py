@@ -121,6 +121,8 @@ DEFAULT_NASTECH_CLIENT_ID = "nastech-cli"
 WELCOME_CLAIM_FLAG = "welcome_claim"
 NASTECH_INFERENCE_INVOKE_SCOPE = "inference:invoke"
 NASTECH_BILLING_MANAGE_SCOPE = "billing:manage"
+# Lets a ``nastech-cli`` login open, create and start Nastech Cloud machines (``nastech_cli/cloud_agents``).
+NASTECH_CLOUD_AGENTS_MANAGE_SCOPE = "cloud_agents:manage"
 DEFAULT_NASTECH_SCOPE = NASTECH_INFERENCE_INVOKE_SCOPE
 NASTECH_DEVICE_CODE_SOURCE = "device_code"
 NASTECH_AUTH_PATH_INVOKE_JWT = "invoke_jwt"
@@ -175,6 +177,8 @@ ACTUAL_LOCAL_NOAUTH_PLACEHOLDER = "dummy-actual-local-api-key"
 # Upstream rate-limit / usage-quota exhaustion (HTTP 429): transient, re-authenticating cannot resolve
 # it, so it must stay distinct from missing/expired-credential errors.
 CODEX_RATE_LIMITED_CODE = "codex_rate_limited"
+# The same for an Anthropic key the credential pool benched after a 429 (one model, or the whole seat).
+MODEL_RATE_LIMITED_CODE = "model_rate_limited"
 
 
 class AuthError(RuntimeError):

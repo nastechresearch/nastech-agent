@@ -3,8 +3,8 @@ import { useEffect, useRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { NastechConnection } from '@/global'
-import { getLatestSessionMessages, type SessionInfo } from '@/nastech'
 import { createClientSessionState } from '@/lib/chat-runtime'
+import { getLatestSessionMessages, type SessionInfo } from '@/nastech'
 import * as gateways from '@/store/gateway'
 import { $activeGatewayProfile, $showAllProfiles } from '@/store/profile'
 import { _resetSessionOwnerHintsForTests, getSessionOwnerHint, setConnection, setSessions } from '@/store/session'
@@ -151,7 +151,11 @@ describe('untagged resume ambient owner', () => {
         'session.resume',
         expect.objectContaining({ session_id: 'stored' })
       )
-      expect(getLatestSessionMessages).toHaveBeenCalledWith('stored', { connectionId, profile: 'default' })
+      expect(getLatestSessionMessages).toHaveBeenCalledWith(
+        'stored',
+        { connectionId, profile: 'default' },
+        { handoff: 'consume' }
+      )
       await gateways.ensureGatewayForAgent('home', 'default')
       await requestForOwnedSession('runtime', ambientRequest, 'prompt.submit', {
         session_id: 'runtime',
@@ -213,7 +217,7 @@ describe('untagged resume ambient owner', () => {
         undefined
       )
       expect(agentRequest).not.toHaveBeenCalled()
-      expect(getLatestSessionMessages).toHaveBeenCalledWith('stored', 'default')
+      expect(getLatestSessionMessages).toHaveBeenCalledWith('stored', 'default', { handoff: 'consume' })
       expect(primary.request).toHaveBeenCalledWith('session.resume', expect.objectContaining({ session_id: 'stored' }))
     }
   )

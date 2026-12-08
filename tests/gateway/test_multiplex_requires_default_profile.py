@@ -70,7 +70,7 @@ async def test_verdict_precedes_replacing_a_running_gateway(tmp_path, monkeypatc
 
 def test_cloned_profile_does_not_inherit_the_multiplex_flag(tmp_path, monkeypatch):
     import nastech_yaml as yaml
-    from nastech_cli.profile_channels import strip_clone_only_config as _strip_multiplex_flag
+    from nastech_cli.profiles import _strip_multiplex_flag
 
     nested = tmp_path / 'nested.yaml'
     nested.write_text('model: {default: m}\ngateway:\n  multiplex_profiles: true\n  service_install_choice: skip\n')

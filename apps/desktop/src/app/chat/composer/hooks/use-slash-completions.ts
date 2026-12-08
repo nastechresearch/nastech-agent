@@ -2,8 +2,7 @@ import type { Unstable_TriggerAdapter, Unstable_TriggerItem } from '@assistant-u
 import { useStore } from '@nanostores/react'
 import { useCallback, useEffect, useMemo } from 'react'
 
-import type { NastechGateway } from '@/nastech'
-import { useI18n } from '@/i18n'
+import { translateNow, useI18n } from '@/i18n'
 import { sessionTitle } from '@/lib/chat-runtime'
 import {
   type CommandsCatalogLike,
@@ -19,8 +18,10 @@ import {
 } from '@/lib/desktop-slash-commands'
 import { $slashCompletionsEpoch, cachedSlashCompletion, hasCachedSlashCompletion } from '@/lib/slash-completion-cache'
 import { normalize } from '@/lib/text'
+import type { NastechGateway } from '@/nastech'
 import { onboardingChatStore } from '@/store/onboarding-session'
 import { $sessions } from '@/store/session'
+import { $setupGuideOnboarding } from '@/store/shell-policy'
 
 import { completionOwner, completionOwnerKey, requestCompletion } from './completion-route'
 import type { CompletionEntry, CompletionPayload } from './use-live-completion-adapter'
@@ -110,12 +111,12 @@ export function useSlashCompletions(options: {
       requestCompletion<CommandsCatalogLike>(gateway, owner, 'commands.catalog', sessionParams)
     )
       .then(catalog => {
-        filterDesktopCommandsCatalog(catalog)
+        filterDesktopCommandsCatalog(catalog, sessionId)
       })
       .catch(() => {
         // Next keystroke retries; don't block the composer on a warm-up miss.
       })
-  }, [gateway, epoch, keysFor, sessionParams])
+  }, [gateway, epoch, keysFor, sessionId, sessionParams])
 
   const fetcher = useCallback(
     async (query: string): Promise<CompletionPayload> => {
@@ -167,7 +168,7 @@ export function useSlashCompletions(options: {
           text: `/resume ${session.id}`,
           display: sessionTitle(session),
           meta: (session.preview ?? '').trim(),
-          group: 'Sessions'
+          group: translateNow('sidebar.sessions')
         }))
 
         // Trailing "more" affordance (Cursor-style): picking it opens the full
@@ -175,9 +176,9 @@ export function useSlashCompletions(options: {
         // submitting it (Enter) still opens the overlay if the action is skipped.
         items.push({
           text: '/resume',
-          display: 'Browse all sessions…',
+          display: translateNow('composer.browseAllSessions'),
           meta: '',
-          group: 'Sessions',
+          group: translateNow('sidebar.sessions'),
           action: 'session-picker'
         })
 
@@ -191,7 +192,8 @@ export function useSlashCompletions(options: {
           const catalog = filterDesktopCommandsCatalog(
             await cachedSlashCompletion(catalogKey, () =>
               requestCompletion<CommandsCatalogLike>(gateway, owner, 'commands.catalog', sessionParams)
-            )
+            ),
+            sessionId
           )
 
           // Prefer the categorized layout so the popover renders section headers
@@ -305,7 +307,7 @@ export function useSlashCompletions(options: {
         return { items: [], query }
       }
     },
-    [gateway, skinThemes, activeSkin, keysFor, sessionParams]
+    [gateway, skinThemes, activeSkin, keysFor, sessionId, sessionParams]
   )
 
   const toItem = useCallback((entry: CompletionEntry, index: number): Unstable_TriggerItem => {
@@ -357,6 +359,7 @@ export function useSlashCompletions(options: {
   const live = useLiveCompletionAdapter({ enabled, epoch: `${epoch}:${locale}`, fetcher, isCached, toItem })
   // Slash commands come after setup: none in the onboarding chat until its run ends.
   const off = useStore(useMemo(() => onboardingChatStore(sessionId ?? null), [sessionId]))
+  const setupGuide = useStore($setupGuideOnboarding)
 
-  return off ? { adapter: null, loading: false } : live
+  return off && !setupGuide ? { adapter: null, loading: false } : live
 }

@@ -14,7 +14,6 @@ from __future__ import annotations
 import fcntl
 import os
 import re
-import shutil
 import signal
 import sqlite3
 import struct
@@ -28,6 +27,7 @@ from typing import Callable
 
 from tests.e2e.core.terminal._vt import Screen
 from tests.fakes.fake_llm_provider import FakeLLMServer, write_nastech_home
+from tests.fixtures.child_env import nastech_child_env, prebuilt_tui_env
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 
@@ -138,7 +138,7 @@ class PtyNastech:
         self._lock = threading.Lock()
         (root / "tmp").mkdir(parents=True, exist_ok=True)
         (root / "work").mkdir(parents=True, exist_ok=True)
-        env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL") if k in os.environ}
+        env = nastech_child_env(("PATH", "LANG", "LC_ALL"))
         env.update(
             HOME=str(self.home), NASTECH_HOME=str(self.nastech_home), PYTHONPATH=str(REPO_ROOT),
             TMPDIR=str(root / "tmp"), TERM="xterm-256color", COLORTERM="truecolor",
@@ -150,10 +150,7 @@ class PtyNastech:
             # store, so it rebuilds from source and lazily downloads python/node/pnpm before the UI
             # can take the terminal (on CI that download stalled past wait_ready's 120s).
             from tests.e2e.core.tui_pty._helpers import private_tui_dir
-            env["NASTECH_TUI_DIR"] = str(private_tui_dir(root))
-            node = shutil.which("node")
-            if node:  # the runner's node, so the launcher never lazily installs one into the sandbox
-                env["NASTECH_NODE"] = node
+            env.update(prebuilt_tui_env(private_tui_dir(root)))
         master, slave = os.openpty()
         self._set_winsize(master, rows, cols)
         self.master = master

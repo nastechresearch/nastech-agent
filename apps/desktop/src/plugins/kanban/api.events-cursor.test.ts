@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { type PluginRestOptions, type PluginStorage, queryClient } from '@nastech/plugin-sdk'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

@@ -30,8 +30,8 @@ def voice_config(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("NASTECH_HOME", str(home))
-    for name in ("nastech_cli.config", "tools.transcription_tools", "tools.tts_tool",
-                 "tools.voice_client_config"):
+    for name in ("nastech_cli.config", "speech.transcription.transcriber", "tools.tts_tool",
+                 "speech.voice.client_config"):
         if name in sys.modules:
             importlib.reload(sys.modules[name])
 

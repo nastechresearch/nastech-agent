@@ -64,7 +64,7 @@ def _tick_failing(job, tmp_path, deliveries, error="boom unrelated", *, settle=F
          patch("cron.scheduler_delivery._resolve_origin", return_value=None), \
          patch("nastech_cli.env_loader.load_nastech_dotenv"), \
          patch("nastech_cli.env_loader.reset_secret_source_cache"), \
-         patch("tools.mcp_tool_discovery.discover_mcp_tools", return_value=[]), \
+         patch("tools.mcp.manager.discover_mcp_tools", return_value=[]), \
          patch("nastech_cli.runtime_provider.resolve_runtime_provider",
                return_value={
                    "api_key": "test-key",

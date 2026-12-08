@@ -5,7 +5,7 @@ description: "What to do when Nastech says another process holds an old copy of 
 
 # Session storage recovery
 
-Nastech keeps every conversation in one SQLite file per profile, `state.db`, with two
+Nastech keeps every conversation in one SQLite file per agent, `state.db`, with two
 sidecar files SQLite manages itself: `state.db-wal` (the write-ahead log) and `state.db-shm`.
 Several Nastech processes can share that file safely — the gateway, the Desktop app, the
 dashboard, cron, and CLI commands all write through SQLite's own locking.
@@ -22,7 +22,7 @@ refusal exists precisely so nothing gets lost.
 
 ## The fix in three steps
 
-1. **Quit every Nastech process on that profile.** Desktop app, gateway, dashboard, cron:
+1. **Quit every Nastech process on that agent.** Desktop app, gateway, dashboard, cron:
 
    ```bash
    nastech gateway stop          # add -p <profile> for a named profile

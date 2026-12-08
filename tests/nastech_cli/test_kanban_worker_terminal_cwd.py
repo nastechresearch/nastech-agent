@@ -40,8 +40,6 @@ def _make_task(kb, *, assignee: str = "w"):
 def _capture_spawn_env(kb, monkeypatch, workspace: str) -> dict:
     from nastech_cli import kanban_db_dispatch as kbd
 
-    monkeypatch.setattr(kbd, "_resolve_nastech_argv", lambda: ["nastech"])
-
     captured: dict = {}
 
     class FakeProc:

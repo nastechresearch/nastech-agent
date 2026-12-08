@@ -6,7 +6,7 @@ import pytest
 
 from agent.secret_scope import current_secret_scope, current_secret_scope_home, get_secret, set_multiplex_active
 from nastech_constants import get_nastech_home, get_nastech_home_override
-from tools.terminal_scope import get_terminal_scope
+from terminal_backends.terminal_scope import get_terminal_scope
 from tui_gateway import launch_profile_policy as policy
 
 

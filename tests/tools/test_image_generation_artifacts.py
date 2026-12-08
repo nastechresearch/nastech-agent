@@ -42,7 +42,7 @@ def test_postprocess_adds_agent_visible_image_for_active_ssh_env(monkeypatch, tm
 
 def test_concurrent_image_results_preserve_shared_remote_sync_state(monkeypatch, tmp_path):
     from tools import image_generation_tool
-    from tools.environments import file_sync
+    from terminal_backends import file_sync
 
     nastech_home = tmp_path / ".nastech"
     image_dir = nastech_home / "cache" / "images"

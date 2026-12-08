@@ -1,6 +1,7 @@
 import { useStore } from '@nanostores/react'
 import { replaceEqualDeep, useQuery } from '@tanstack/react-query'
 
+import { queryClient } from '@/lib/query-client'
 import {
   getNastechConfigRecord,
   peekConfigReadOrigin,
@@ -8,7 +9,6 @@ import {
   profileScopeKey,
   retainConfigReadOrigin
 } from '@/nastech'
-import { queryClient } from '@/lib/query-client'
 import { $activeConnectionId } from '@/store/connections'
 import type { NastechConfigRecord } from '@/types/nastech'
 
@@ -63,7 +63,7 @@ export const nastechConfigKey = (
 // `profile` scopes both the query key and the fetch. Omitting it still targets
 // the app-wide active profile (`profileScoped(undefined)` fallback), but the
 // cache slot is the active gateway's — not the bare root key.
-export const useNastechConfigRecord = (profile?: ProfileScope) => {
+export const useNastechConfigRecord = (profile?: ProfileScope, enabled = true) => {
   // Reactive read, not a store getter: under the React Compiler a value with
   // no reactive inputs is computed once per component instance, so a
   // getter-based key would freeze on the first gateway and keep serving its
@@ -71,8 +71,8 @@ export const useNastechConfigRecord = (profile?: ProfileScope) => {
   const connectionId = useStore($activeConnectionId)
 
   const query = useQuery({
+    enabled,
     queryKey: nastechConfigKey(profile, connectionId),
-    // null/undefined both mean "no override" → fetch with undefined so
     // capabilityScoped falls back to the app-wide active profile (passing null
     // would wrongly target the primary backend).
     queryFn: () => {

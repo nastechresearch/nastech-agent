@@ -2,14 +2,16 @@ import { useStore } from '@nanostores/react'
 import { useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { getMemoryStatus } from '@/nastech'
 import { useI18n } from '@/i18n'
 import type { MemoryLayersTranslations } from '@/i18n/types_memory_layers'
+import { getMemoryStatus } from '@/nastech'
 import { $memoryStatusRevision } from '@/store/memory-status'
 import type { MemoryProviderStatus, MemoryStatusResponse } from '@/types/nastech'
 
 import { isExternalMemoryProvider } from '../helpers'
 import { ListRow, Pill } from '../primitives'
+import { useSettingsRequestScope } from '../profile-scope'
+import { SettingsCard } from '../settings-card'
 
 const STATUS_TONE: Record<MemoryProviderStatus, 'destructive' | 'success' | 'warn'> = {
   missing: 'destructive',
@@ -122,7 +124,7 @@ export function MemoryLayersSummary({ builtin, onRetry, provider, status, status
   const { active, selected } = memoryProviderRows(status, provider)
 
   return (
-    <div className="grid gap-1" data-testid="memory-layers">
+    <SettingsCard classicClassName="grid gap-1" data-testid="memory-layers">
       {selected !== undefined ? (
         <ListRow
           action={<ProviderName m={m} row={selected} />}
@@ -151,7 +153,7 @@ export function MemoryLayersSummary({ builtin, onRetry, provider, status, status
         />
       ) : null}
       <ListRow action={builtinPill(m, builtin)} description={m.builtinDesc} title={m.builtinLayer} />
-    </div>
+    </SettingsCard>
   )
 }
 
@@ -178,7 +180,8 @@ export function MemoryLayersSlot({ sectionId, subpage, ...panel }: MemoryLayersS
 /** `provider` is the page's live `memory.provider` draft; the active provider
  *  and readiness come from GET /api/memory, refetched whenever
  *  `$memoryStatusRevision` moves (config autosave, provider setup, OAuth). */
-export function MemoryLayersPanel({ builtin, profile, provider }: MemoryLayersPanelProps) {
+export function MemoryLayersPanel({ builtin, profile: requestedProfile, provider }: MemoryLayersPanelProps) {
+  const profile = useSettingsRequestScope(requestedProfile)
   const revision = useStore($memoryStatusRevision)
   const [status, setStatus] = useState<MemoryStatusResponse | null>(null)
   const [failed, setFailed] = useState(false)

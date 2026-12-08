@@ -12,11 +12,19 @@ that itself reads as a subject.
 import pytest
 
 from persistence.authority.runtime import HistoryActor
-from persistence.sqlite.authority._binding_history import authorize_history
+from persistence.authority.vocabulary import OwnerRule
+from persistence.sqlite.authority._binding_history import authorize_history, same_history_owner
 from persistence.sqlite.conversation._store.sessions import create_session
 from session_rules.legacy_local import login_label
 
 LOGIN = 'auth:v1:["basic","","e2e"]'
+OWNER = "uid:501"
+NASTECH_LABEL = "nastech:nas_user:12345678-1234-5678-1234-567812345678"
+RULE = OwnerRule(
+    host_subject=OWNER,
+    login_providers=frozenset({"basic", "nastech", "self-hosted", "session-token", "server-internal"}),
+    messaging_labels=frozenset({"telegram", "discord", "teams"}),
+)
 
 
 def _actor(subject, profile_id):
@@ -107,3 +115,33 @@ def test_a_forwarded_bob_cannot_mutate_a_row_bound_to_alice(db):
             authorize_history(conn, _actor(bob, db.db_path.parent), "alice-row", claim=True)
         assert getattr(raised.value, "reason", None) == "permission_denied"
         assert authorize_history(conn, _actor(alice, db.db_path.parent), "alice-row") is True
+
+
+@pytest.mark.parametrize("source", ["ios", "mobile"])
+def test_client_app_nastech_label_authorizes_history_and_rejects_routed(db, source):
+    """Regression for #159269: unrouted client-app rows (ios, mobile) stamped with a Nastech account
+    label pass authorize_history and same_history_owner under an OwnerRule; routed rows stay rejected."""
+    create_session(db, f"{source}-nastech", source=source, user_id=NASTECH_LABEL)
+    create_session(db, f"{source}-routed-key", source=source, user_id=NASTECH_LABEL, session_key=f"agent:main:{source}:dm:1")
+    create_session(db, f"{source}-routed-chat", source=source, user_id=NASTECH_LABEL, chat_id="device-1")
+    create_session(db, f"{source}-foreign", source=source, user_id="telegram:42")
+    create_session(db, "desktop-anchor", source="desktop")
+
+    with db._read_ctx() as conn:
+        actor = _actor(OWNER, db.db_path.parent)
+        assert authorize_history(conn, actor, f"{source}-nastech", owner=RULE) is True
+        assert authorize_history(conn, actor, f"{source}-nastech", owner=None) is False
+        assert authorize_history(conn, actor, f"{source}-routed-key", owner=RULE) is False
+        assert authorize_history(conn, actor, f"{source}-routed-chat", owner=RULE) is False
+        assert same_history_owner(conn, "desktop-anchor", f"{source}-nastech", owner=RULE) is True
+        with pytest.raises(Exception) as raised:
+            authorize_history(conn, actor, f"{source}-foreign", owner=RULE)
+        assert getattr(raised.value, "reason", None) == "permission_denied"
+
+
+def test_cli_nastech_label_stays_refused_in_authorize_history(db):
+    create_session(db, "cli-nastech", source="cli", user_id=NASTECH_LABEL)
+    with db._read_ctx() as conn:
+        with pytest.raises(Exception) as raised:
+            authorize_history(conn, _actor(OWNER, db.db_path.parent), "cli-nastech", owner=RULE)
+        assert getattr(raised.value, "reason", None) == "permission_denied"

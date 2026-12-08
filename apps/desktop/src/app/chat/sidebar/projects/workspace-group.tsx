@@ -4,10 +4,10 @@ import type * as React from 'react'
 import { type NewSessionPlacement, type NewSessionSplitHandler, startNewSessionDrag } from '@/app/chat/new-session-drag'
 import { Codicon } from '@/components/ui/codicon'
 import { ProfileGlyph } from '@/components/ui/profile-glyph'
-import type { SessionInfo } from '@/nastech'
 import { useI18n } from '@/i18n'
 import { displayPath } from '@/lib/display-path'
 import { useStoreSelector } from '@/lib/use-session-slice'
+import type { SessionInfo } from '@/nastech'
 import { $sidebarShowAllSessions, setWorkspaceNodeOpen } from '@/store/layout'
 import { notifyError } from '@/store/notifications'
 import { type AgentProfileRoute, newSessionInProfile, pinNewChatProfile, selectProfile } from '@/store/profile'
@@ -60,6 +60,14 @@ async function switchMainLaneToLabel(group: SidebarSessionGroup, owner?: AgentPr
   if (branch) {
     await switchBranchInRepo(group.path, branch, ...ownerArg)
   }
+}
+
+function laneEmptyPlaceholder(totalCount: number | undefined, label: string) {
+  if (totalCount && totalCount > 0) {
+    return null
+  }
+
+  return <div className="min-h-7 pl-2 text-[0.75rem] leading-7 text-(--ui-text-quaternary)">{label}</div>
 }
 
 export function SidebarWorkspaceGroup({
@@ -246,11 +254,7 @@ export function SidebarWorkspaceGroup({
       )}
       {open && (
         <>
-          {visibleSessions.length === 0 ? (
-            <div className="min-h-7 pl-2 text-[0.75rem] leading-7 text-(--ui-text-quaternary)">{s.noSessions}</div>
-          ) : (
-            renderRows(visibleSessions)
-          )}
+          {visibleSessions.length === 0 ? laneEmptyPlaceholder(group.sessionCount, s.noSessions) : renderRows(visibleSessions)}
           {nextCount > 0 && (
             <WorkspaceShowMoreRow label={s.showMoreIn(nextCount, group.label)} onClick={lane.showMore} />
           )}

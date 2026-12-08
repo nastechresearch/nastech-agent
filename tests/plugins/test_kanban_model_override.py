@@ -155,7 +155,7 @@ def test_spawn_resolves_claimed_task_policy(
 
     monkeypatch.setattr(subprocess, "Popen", fake_popen)
     kbd._default_spawn(task, str(workspace))
-    assert captured["cmd"] == [sys.executable, "-m", "nastech_cli.kanban_worker_client"]
+    assert captured["cmd"] == [sys.executable, "-P", "-m", "nastech_cli.kanban_worker_client"]
     assert captured["env"]["NASTECH_HOME"] == str(profile)
     actor = SessionActor("owner", str(profile), frozenset({"session:create"}), "transport")
     connection = SimpleNamespace(

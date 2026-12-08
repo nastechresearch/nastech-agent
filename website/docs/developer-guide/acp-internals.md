@@ -203,6 +203,6 @@ ACP temporarily installs an approval callback on the terminal tool during prompt
 ## Related files
 
 - `tests/acp_adapter/` — ACP test suite
-- `toolsets.py` — `nastech-acp` toolset definition
+- `tools/toolsets.py` — `nastech-acp` toolset definition
 - `nastech_cli/main.py` — `nastech acp` CLI subcommand
 - `pyproject.toml` — `[acp]` optional dependency + `nastech-acp` script

@@ -37,7 +37,9 @@ def test_bypass_session_freezes_code_defaults_without_reading_profile(tmp_path, 
     from types import SimpleNamespace
     from gateway.session_local import _bypass_policy
     from nastech_cli.config_defaults import DEFAULT_CONFIG
-    import gateway.session_policy, nastech_cli.tools_config, toolsets, tools.terminal_scope
+    import gateway.session_policy, nastech_cli.tools_config
+    from tools import toolsets
+    import terminal_backends.terminal_scope
     from nastech_cli.plugins import discover_plugins
 
     home = tmp_path / 'home'

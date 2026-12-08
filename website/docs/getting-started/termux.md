@@ -7,23 +7,24 @@ description: "Install Nastech Agent on Android from its signed Termux APT reposi
 # Nastech on Android with Termux
 
 :::danger Termux is currently broken
-The Termux package does not work right now. A fix is in progress and will
-ship soon. Until then, the steps below may fail or install a package that
-does not run.
+The Termux package does not work reliably right now. A fix is in progress and
+will ship soon. Until then, the steps below may fail or install a package that
+does not run. No stable Termux release has been published yet, so the steps
+use the `canary` channel; the `stable` URLs return 404.
 :::
 
 The Termux package runs Nastech on **aarch64 (arm64-v8a)** Android devices.
-Both APT channels are signed flat repositories published as assets of the
-repository's own release tags:
+APT packages are published under
+`https://nastech-assets.nastechresearch.workers.dev/releases/termux/<channel>`.
+Only the `canary` channel is published right now:
 
-| Channel | Feed base | APT suite | Contents |
-| --- | --- | --- | --- |
-| `stable` | `https://github.com/nastechresearch/nastech-agent/releases/download/termux-repo` | `nastech-stable` | Tagged `vMAJOR.MINOR.PATCH` releases that passed the stable release gate |
-| `canary` | `https://github.com/nastechresearch/nastech-agent/releases/download/termux-repo-canary` | `nastech-canary` | Prerelease builds from canary tags; versions carry `~canary.<timestamp>` |
+| Channel | APT suite | Contents |
+| --- | --- | --- |
+| `canary` | `nastech-canary` | Prerelease builds from canary tags; versions carry `~canary.<timestamp>` |
 
-The steps below use `stable`. To follow prereleases, replace `termux-repo` with
-`termux-repo-canary` in steps 2 and 4. Both channels are signed with the same
-key, and each feed advertises only its own channel's packages.
+The steps below use `canary`. The `stable` channel (`nastech-stable` suite
+with tagged `vMAJOR.MINOR.PATCH` releases) is not published yet. Both
+channels are signed with the same key.
 
 The package includes Python, Node.js, npm, uv, ripgrep, ffmpeg, and their runtime libraries.
 The first `nastech dashboard` downloads pnpm and installs the web UI's JavaScript dependencies.
@@ -52,7 +53,7 @@ Do not use the desktop/server `install.sh` or a glibc Linux archive on this targ
    ```bash
    mkdir -p "$PREFIX/etc/apt/keyrings"
    curl -fsSL \
-     https://github.com/nastechresearch/nastech-agent/releases/download/termux-repo/key.asc \
+     https://nastech-assets.nastechresearch.workers.dev/releases/termux/canary/key.asc \
      -o "$PREFIX/etc/apt/keyrings/nastech-agent.asc"
    ```
 
@@ -74,7 +75,7 @@ Do not use the desktop/server `install.sh` or a glibc Linux archive on this targ
 
    ```bash
    printf '%s\n' \
-     "deb [signed-by=$PREFIX/etc/apt/keyrings/nastech-agent.asc] https://github.com/nastechresearch/nastech-agent/releases/download/termux-repo ./" \
+     "deb [signed-by=$PREFIX/etc/apt/keyrings/nastech-agent.asc] https://nastech-assets.nastechresearch.workers.dev/releases/termux/canary nastech-canary main" \
      > "$PREFIX/etc/apt/sources.list.d/nastech-agent.list"
    ```
 
@@ -113,8 +114,8 @@ pkg upgrade nastech-agent
 `nastech update` refuses to modify an APT-owned installation.
 It prints the package-manager command instead.
 Canary versions contain `~canary.<timestamp>` and sort before the corresponding
-stable version. Each feed only lists its own channel's packages; to move
-between channels, edit the feed tag in `nastech-agent.list`, then
+stable version. Each suite only lists its own channel's packages; to move
+between channels (once stable is published), edit the channel path and suite in `nastech-agent.list`, then
 `pkg update && pkg upgrade nastech-agent`.
 
 ## Gateway
