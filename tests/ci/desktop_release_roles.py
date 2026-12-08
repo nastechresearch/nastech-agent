@@ -159,6 +159,23 @@ def termux_builder(jobs: dict) -> str:
     return _only([name for name, job in jobs.items() if pair <= set(needs_of(job))], "termux deb gate")
 
 
+def updater_publishers(jobs: dict) -> dict[str, str]:
+    """platform -> the job that publishes that platform's updater feed.
+
+    It is the job gated on exactly that platform's smokes; channel publication
+    and summaries need every platform's smoke. A platform whose publisher job
+    was retired (win32: publication rides publish-canary now) is absent.
+    """
+    smokes = smoke_callers(jobs)
+    publishers = {}
+    for platform in PLATFORMS:
+        own = {smokes[f"{platform}-{arch}"] for arch in PLATFORM_ARCHES[platform]}
+        matches = [name for name, job in jobs.items() if set(needs_of(job)) & set(smokes.values()) == own]
+        if matches:
+            publishers[platform] = _only(matches, f"{platform} updater publisher")
+    return publishers
+
+
 def _renders(job: dict, flag: str) -> bool:
     return any("render-builds-table.py" in step.get("run", "") and flag in step["run"]
                for step in job.get("steps", []))
