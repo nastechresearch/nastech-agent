@@ -1,4 +1,3 @@
-import { getOlderSessionMessages, type ProfileScope } from '@/nastech'
 import { type ChatMessage, toChatMessages } from '@/lib/chat-messages'
 import {
   type InFlightRecoveryResult,
@@ -6,6 +5,7 @@ import {
   journalFallbackAnchors,
   recoverInFlightTurnJournal
 } from '@/lib/inflight-turn-journal'
+import { getOlderSessionMessages, type ProfileScope } from '@/nastech'
 import { tailStateFromPage, type TranscriptTailState } from '@/store/transcript-tail'
 import type { SessionMessagesResponse } from '@/types/nastech'
 

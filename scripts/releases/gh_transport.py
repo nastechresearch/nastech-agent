@@ -361,7 +361,7 @@ def get_object(creds: str, base: str, bucket: str, key: str, now: str = "") -> s
 def public_base_url(explicit: str | None = None) -> str:
     """The only origin a staged receipt may be read from: this repo's releases."""
     origin = f"https://github.com/{repository_id()}/releases/download"
-    if explicit is not None and explicit.rstrip("/") != origin:
+    if explicit and explicit.rstrip("/") != origin:
         raise ValueError(f"Handoff base {explicit!r} is not this repository's release archive")
     return origin
 

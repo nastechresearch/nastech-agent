@@ -1,6 +1,6 @@
+import { useStore } from '@nanostores/react'
 import type { ModelOptionProvider } from '@nastech/shared'
 import { DEFAULT_REASONING_EFFORT, REASONING_EFFORT_VALUES } from '@nastech/shared'
-import { useStore } from '@nanostores/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Dispatch, ReactNode, SetStateAction } from 'react'
@@ -12,6 +12,13 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { useI18n } from '@/i18n'
+import { isCodeSkewRestartRequired } from '@/lib/code-skew-error'
+import { AlertTriangle, ChevronDown, Cpu, Loader2 } from '@/lib/icons'
+import { isSubmitEnter } from '@/lib/ime'
+import { catalogProviderMatches, connectableInProviders, findCatalogProvider } from '@/lib/model-options'
+import { composerServiceTier } from '@/lib/model-status-label'
+import { cn } from '@/lib/utils'
 import {
   getAuxiliaryModels,
   getGlobalModelInfo,
@@ -19,8 +26,8 @@ import {
   getMoaModels,
   getRecommendedDefaultModel,
   profileScopeKey,
-  saveNastechConfig,
   saveMoaModels,
+  saveNastechConfig,
   setEnvVar,
   setModelAssignment
 } from '@/nastech'
@@ -33,13 +40,6 @@ import type {
   ProfileScope,
   StaleAuxAssignment
 } from '@/nastech'
-import { useI18n } from '@/i18n'
-import { isCodeSkewRestartRequired } from '@/lib/code-skew-error'
-import { AlertTriangle, ChevronDown, Cpu, Loader2 } from '@/lib/icons'
-import { isSubmitEnter } from '@/lib/ime'
-import { catalogProviderMatches, connectableInProviders, findCatalogProvider } from '@/lib/model-options'
-import { composerServiceTier } from '@/lib/model-status-label'
-import { cn } from '@/lib/utils'
 import { $customModels, withCustomModels } from '@/store/custom-models'
 import { setMainModelAssignment } from '@/store/model-assignment'
 import { notify, notifyError, readableError } from '@/store/notifications'
@@ -49,7 +49,7 @@ import type { NastechConfigRecord } from '@/types/nastech'
 
 import { useAgentSettingsLayoutCopy } from '../agent-settings/settings-layout-copy'
 import { agentSettingsSearch } from '../agent-settings/settings-routes'
-import { nastechConfigCacheWriter, invalidateNastechConfig, useNastechConfigRecord } from '../hooks/use-config-record'
+import { invalidateNastechConfig, nastechConfigCacheWriter, useNastechConfigRecord } from '../hooks/use-config-record'
 import { useOnProfileSwitch } from '../hooks/use-on-profile-switch'
 import { PanelEmpty } from '../overlays/panel'
 import { PageSectionHeader } from '../redesign/page-section'

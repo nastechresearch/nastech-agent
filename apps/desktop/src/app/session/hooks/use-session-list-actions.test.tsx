@@ -3,8 +3,8 @@ import { Suspense } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { NastechConnection } from '@/global'
-import { type SessionInfo, setApiRequestConnection, type SidebarSessionsResponse } from '@/nastech'
 import { createClientSessionState } from '@/lib/chat-runtime'
+import { type SessionInfo, setApiRequestConnection, type SidebarSessionsResponse } from '@/nastech'
 import { $queuedPromptsBySession, enqueueQueuedPrompt, getQueuedPrompts } from '@/store/composer-queue'
 import { $cronJobs, setCronJobs } from '@/store/cron'
 import {
@@ -233,6 +233,23 @@ describe('refreshSessions cold-start load error', () => {
 
     expect($sessionsLoadError.get()).toBe(false)
     expect($sessions.get().map(s => s.id)).toEqual(['a'])
+  })
+
+  // A Cloud primary parked on a refused Nastech login: the read rejects with the typed refusal, which
+  // is the one Sign in again prompt, so the list is empty, never the "Could not load chats" error.
+  it('a refused Cloud sign-in is not a list load error', async () => {
+    const { cloudSignInIpcSentinel, unwrapCloudSignInIpc } = await import('@nastech/shared')
+    listSidebarSessions.mockImplementationOnce(async () =>
+      unwrapCloudSignInIpc(cloudSignInIpcSentinel({ connectionId: 'owl', detail: 'x', reason: 'insufficient_scope' }))
+    )
+    const { result } = renderHook(() => useSessionListActions({ profileScope: 'default' }))
+
+    await act(async () => {
+      await result.current.refreshSessions().catch(() => undefined)
+    })
+
+    expect($sessionsLoadError.get()).toBe(false)
+    expect($sessionsLoading.get()).toBe(false)
   })
 
   it('flags a reported scan failure that leaves the list empty', async () => {

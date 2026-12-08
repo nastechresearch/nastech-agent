@@ -11,7 +11,7 @@ import { atom } from '@nastech/plugin-sdk'
 
 import { $groupChats, groupSpeakerLabel } from './group-chat'
 import { groupReasonText } from './group-reason-text'
-import { botsText, type BotsText } from './i18n'
+import { type BotsText, botsText } from './i18n'
 import type { GroupActivityEvent, GroupActivityKind } from './types'
 
 // ── group activity feed ─────────────────────────────────────────────────────

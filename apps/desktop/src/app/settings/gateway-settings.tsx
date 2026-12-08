@@ -1,5 +1,5 @@
-import { isGatewayReauthRequired } from '@nastech/shared'
 import { useStore } from '@nanostores/react'
+import { isGatewayReauthRequired } from '@nastech/shared'
 import { useEffect, useRef, useState } from 'react'
 
 import { RemoteSetupFields } from '@/components/remote-setup/fields'
@@ -40,6 +40,7 @@ import { SETTING_IDS, settingElementId } from './settings-manifest'
 import { useSettingsPagesCopy } from './settings-pages-copy'
 import { enrichSelectedSshHost, selectSshHost } from './ssh-host-selection'
 import { useSettingDeepLink } from './use-setting-deep-link'
+import { UserDeviceSection } from './user-device-section'
 import { useWebAccessAvailable } from './web-access-settings'
 import { WebappGatewaySettings } from './webapp-gateway-settings'
 
@@ -997,6 +998,7 @@ function GatewayPageTail({ keychain, standalone }: GatewayPageTailProps) {
             />
           </SettingsCard>
         )}
+        <UserDeviceSection />
       </>
     )
   ) : (

@@ -5,9 +5,9 @@ import type {
   CustomEndpointUpdate,
   CustomEndpointValidationResponse,
   EnvVarInfo,
+  LogsResponse,
   NastechConfig,
   NastechConfigRecord,
-  LogsResponse,
   OAuthPollResponse,
   OAuthProvidersResponse,
   OAuthStartResponse,
@@ -178,6 +178,20 @@ export function getNastechConfigSchema(profile?: ProfileScope): Promise<ConfigSc
   return nastechApi<ConfigSchemaResponse>({
     ...capabilityScoped(profile),
     path: '/api/config/schema'
+  })
+}
+
+export interface ConfigIssue {
+  severity: 'error' | 'warning'
+  message: string
+  hint: string
+}
+
+/** The config.yaml structure warnings the gateway prints to stderr at launch. */
+export function getConfigIssues(profile?: ProfileScope): Promise<{ issues: ConfigIssue[] }> {
+  return nastechApi<{ issues: ConfigIssue[] }>({
+    ...capabilityScoped(profile),
+    path: '/api/config/issues'
   })
 }
 

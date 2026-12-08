@@ -1,3 +1,4 @@
+# health: allow FILE_LINES -- inherited verbatim from upstream
 """Profile management for multiple isolated Nastech instances."""
 
 import contextlib

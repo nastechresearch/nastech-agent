@@ -1,5 +1,5 @@
-import { PORTAL_SHELL_RELEASE_ENABLED } from '@nastech/shared'
 import { useStore } from '@nanostores/react'
+import { PORTAL_SHELL_RELEASE_ENABLED } from '@nastech/shared'
 import { atom, computed } from 'nanostores'
 
 import { persistentAtom } from '@/lib/persisted'

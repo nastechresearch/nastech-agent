@@ -26,6 +26,7 @@ vi.mock('@nastech/plugin-sdk', async () => {
     Button: (props: ButtonHTMLAttributes<HTMLButtonElement>) => <button {...props} />,
     Codicon: () => null,
     GlyphSpinner: () => null,
+    onBrowserZoomSettled: () => () => {},
     Tip: ({ children }: { children: ReactNode }) => <>{children}</>,
     EmptyState: ({ title, description }: { title: string; description: string }) => (
       <div>

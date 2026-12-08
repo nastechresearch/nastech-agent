@@ -173,6 +173,10 @@ export const ruOverrides = {
       disabledMessage: name => `${name} MCP отключён. Включить снова можно в любой момент в разделе Возможности → MCP.`,
       disableFailed: name => `Не удалось отключить ${name} MCP.`
     },
+    configIssues: {
+      title: 'Проблемы в config.yaml',
+      message: (count: number) => `Nastech нашёл в config.yaml проблем: ${count}. Эти настройки могут игнорироваться, пока их не исправят.`
+    },
     errors: {
       elevenLabsNeedsKey: 'Для STT ElevenLabs нужен ELEVENLABS_API_KEY.',
       elevenLabsRejectedKey: 'ElevenLabs отклонил API-ключ (401).',
@@ -493,6 +497,7 @@ export const ruOverrides = {
       keybinds: 'Горячие клавиши',
       keysTools: 'Инструменты',
       keysSettings: 'Настройки',
+      keysCustom: 'Пользовательские',
       mcp: 'MCP',
       archivedChats: 'Архив чатов',
       sessions: 'Сеансы',
@@ -1264,10 +1269,32 @@ export const ruOverrides = {
         'Tailscale SSH требует интерактивной проверки в браузере. Выполните `ssh <host> true` в терминале, завершите проверку и повторите попытку — Nastech запускает SSH неинтерактивно.',
       sshErrUnknown: 'SSH-соединение не удалось.'
     },
+    // Edit saved item. Other vault strings: overlay-gaps.json.
+    vault: {
+      editAction: 'Изменить сохранённый элемент',
+      editTitle: 'Изменить сохранённый элемент',
+      editDescription:
+        'Сохранённые секреты больше никогда не показываются. Оставьте секретное поле пустым, чтобы сохранить текущее значение.',
+      editConfirm: 'Сохранить изменения',
+      saving: 'Сохранение…',
+      updated: 'Сохранённый элемент обновлён',
+      keepSecretPlaceholder: 'Оставьте пустым, чтобы не менять',
+      editUnsupported:
+        'Эта версия Nastech пока не умеет изменять сохранённые элементы. Обновите Nastech или удалите элемент и добавьте его заново.'
+    },
     keys: {
       loading: 'Загрузка API-ключей и учётных данных…',
       failedLoad: 'Не удалось загрузить API-ключи',
-      empty: 'В этой категории пока ничего не настроено.'
+      empty: 'В этой категории пока ничего не настроено.',
+      customTitle: 'Пользовательские ключи',
+      customHint:
+        'Переменные окружения в .env, которые Nastech не определяет сам. Используйте их для навыков, скриптов, серверов MCP или собственных инструментов.',
+      addCustomKey: 'Добавить пользовательский ключ',
+      customKeyName: 'Имя переменной',
+      customKeyNamePlaceholder: 'напр. MY_SERVICE_API_KEY',
+      customKeyExists: 'Переменная с таким именем уже существует.',
+      invalidKeyName: 'Используйте только буквы, цифры и подчёркивания (имя должно начинаться с буквы или подчёркивания).',
+      add: 'Добавить'
     },
     search: {
       placeholder: 'Поиск по всем настройкам…',
@@ -2942,6 +2969,7 @@ export const ruOverrides = {
     todos: (done, total) => `Задачи ${done}/${total}`,
     previousTodos: (done, total) => `Прошлые задачи ${done}/${total}`,
     running: 'Выполняется',
+    tasksRunning: count => `${count} ${RU_PLURAL(count, 'задача выполняется', 'задачи выполняются', 'задач выполняются')}`,
     stop: 'Стоп',
     dismiss: 'Скрыть',
     exit: code => `exit ${code}`,
@@ -3666,6 +3694,12 @@ export const ruOverrides = {
     advanced: {
       label: 'Расширенный',
       description: 'Для разработчиков. Терминал, файлы, diff, строка состояния и раскладки — как вы их настроили.'
+    },
+    actions: {
+      switchToAdvanced: 'Переключиться в расширенный режим',
+      switchToSimple: 'Переключиться в простой режим',
+      currentlySimple: 'Сейчас простой режим',
+      currentlyAdvanced: 'Сейчас расширенный режим'
     }
   },
   zones: {
@@ -3776,6 +3810,8 @@ export const ruOverrides = {
       thought: 'Помыслил',
       thoughtBriefly: 'Кратко подумал',
       thoughtFor: duration => `Думал ${duration}`,
+      worked: 'Работал',
+      workedFor: duration => `Работал ${duration}`,
       turnDuration: duration => `Этот ход занял ${duration}`,
       today: time => `Сегодня, ${time}`,
       yesterday: time => `Вчера, ${time}`,
@@ -3795,6 +3831,11 @@ export const ruOverrides = {
       copyFullResponse: 'Копировать весь ответ',
       readAloudFullResponseHint: 'Shift+клик: прочитать весь ответ',
       contentRefusedNotice: 'Это сообщение отклонено фильтром безопасности модели — попробуйте другой запрос.',
+      failedTurnRetry: {
+        before: 'Ваш запрос не был обработан. ',
+        action: 'Отправьте его снова',
+        after: ', если всё ещё хотите, чтобы я его выполнил.'
+      },
       editMessage: 'Изменить сообщение',
       expandMessage: 'Развернуть сообщение',
       pinPrompts: 'Закреплять запросы',

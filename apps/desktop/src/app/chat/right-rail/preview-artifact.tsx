@@ -1,5 +1,5 @@
-import { pathToFileUrl } from '@nastech/shared'
 import { useStore } from '@nanostores/react'
+import { pathToFileUrl } from '@nastech/shared'
 import DOMPurify from 'dompurify'
 import { useEffect, useMemo, useState } from 'react'
 

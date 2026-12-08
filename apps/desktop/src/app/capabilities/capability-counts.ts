@@ -2,8 +2,8 @@ import { useStore } from '@nanostores/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { $pluginRecords } from '@/contrib/plugins-store'
-import { getMessagingPlatforms, type ProfileScope, profileScopeKey } from '@/nastech'
 import { getServers, serverEnabled } from '@/lib/mcp-servers'
+import { getMessagingPlatforms, type ProfileScope, profileScopeKey } from '@/nastech'
 import {
   $agentPlugins,
   $agentPluginsOwnerKey,

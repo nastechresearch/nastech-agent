@@ -1,4 +1,4 @@
-import { SemVer, eq as semverEq, gt as semverGt, parse as semverParse } from 'semver'
+import { eq as semverEq, gt as semverGt, parse as semverParse, SemVer } from 'semver'
 
 const CANARY_STAMP_RE = /^\d{8}T\d{6}Z$/
 

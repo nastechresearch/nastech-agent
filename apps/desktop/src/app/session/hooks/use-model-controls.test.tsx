@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PRIMARY_SESSION_VIEW } from '@/app/chat/session-view'
 import type { ClientSessionState } from '@/app/types'
-import { getGlobalModelInfo } from '@/nastech'
 import { modelOptionsQueryKey } from '@/lib/model-options'
+import { getGlobalModelInfo } from '@/nastech'
 import { $activeGatewayProfile } from '@/store/profile'
 import {
   $activeSessionId,

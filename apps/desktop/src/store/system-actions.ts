@@ -1,10 +1,10 @@
 import { atom } from 'nanostores'
 
 import type { ProfileScope } from '@/api/client'
-import { getActionStatus, getStatus, nastechApi, restartGateway } from '@/nastech'
 import { translateNow } from '@/i18n'
 import { sharedGatewayProfiles } from '@/lib/shared-gateway-restart'
 import { isSignedOutStatus } from '@/lib/signed-out-status'
+import { getActionStatus, getStatus, nastechApi, restartGateway } from '@/nastech'
 import {
   type AgentPluginGatewayOwner,
   agentPluginRestartTarget,

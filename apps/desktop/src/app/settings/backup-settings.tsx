@@ -17,6 +17,8 @@ import {
   undoTransfer
 } from '@/lib/agent-transfer'
 import { openExternalLink } from '@/lib/external-link'
+import { hostHas } from '@/lib/host-capabilities'
+import { Archive, CloudUpload } from '@/lib/icons'
 import {
   backup,
   cloudLogin,
@@ -24,11 +26,9 @@ import {
   connectCloudAgent,
   discoverCloudAgents,
   PORTAL_AGENTS_URL,
-  transferRequest as request,
-  transferAvailable
+  transferAvailable,
+  transferRequest as request
 } from '@/lib/nastech-cloud-agents'
-import { hostHas } from '@/lib/host-capabilities'
-import { Archive, CloudUpload } from '@/lib/icons'
 import { $activeConnectionId } from '@/store/connections'
 import { notifyError } from '@/store/notifications'
 import { ensureGatewayAgent } from '@/store/profile'

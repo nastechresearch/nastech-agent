@@ -1,5 +1,5 @@
-import { getProfiles, getSkills, getToolsets } from '@/nastech'
 import { queryClient } from '@/lib/query-client'
+import { getProfiles, getSkills, getToolsets } from '@/nastech'
 import { $activeGatewayProfile } from '@/store/profile'
 
 import { CAPABILITY_PROFILES_KEY } from './scope-selector'

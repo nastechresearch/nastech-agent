@@ -25,11 +25,13 @@ def release_channel(tag: str) -> str:
 
     The tag decides, never a caller flag, so a stable candidate can never write a canary feed or
     the reverse (scripts/termux/deb_version.py and scripts/releases/r2.py key on it the same way)."""
-    from nastech_cli.update_channel import is_canary_tag
+    from nastech_cli.update_channel import published_canary_timestamp
 
     if tag.startswith("commit."):
         raise ValueError(f"Commit builds publish to no release channel: {tag!r}")
-    return "canary" if is_canary_tag(tag) else "stable"
+    # Published legacy canary tags (vX.Y.Z+canary.<stamp>) are canary channel too:
+    # their feeds still exist under releases/win32/canary/.
+    return "canary" if published_canary_timestamp(tag) else "stable"
 
 
 def sha256_file(file: Path) -> str:
@@ -50,8 +52,11 @@ def stamp_matches(stamp: dict, tag: str, commit: str, *, channel_request: dict |
                 or stamp.get("commit") != channel_request["commit"] or stamp.get("tag")):
             raise ValueError("Built package provenance does not match the channel request")
         return
+    from nastech_cli.update_channel import release_version
+
+    expected_base = release_version(tag) or (tag or "").removeprefix("v")
     if (stamp.get("commit") != commit or stamp.get("tag") != tag
-            or stamp.get("baseVersion") != tag.removeprefix("v")):
+            or stamp.get("baseVersion") != expected_base):
         raise ValueError("Built package provenance does not match the release")
 
 
@@ -107,9 +112,12 @@ def record(platform: str, arch: str, root: Path, tag: str, commit: str, out: Pat
     ``signed: false`` and stays bound to the release by its own install-stamp.
     """
     row: dict = {"platform": platform, "arch": arch, "tag": tag, "commit": commit}
+    from nastech_cli.update_channel import release_version
+
+    tag_version = release_version(tag) or (tag or "").removeprefix("v")
     if platform == "windows":
         package = single(p for p in root.glob(f"*-win-{arch}.msix") if not p.name.startswith("Store-"))
-        if channel_request is None and not package.name.endswith(f"-{tag[1:]}-win-{arch}.msix"):
+        if channel_request is None and not package.name.endswith(f"-{tag_version}-win-{arch}.msix"):
             raise ValueError("Windows artifact filename differs from release tag")
         with zipfile.ZipFile(package) as archive:
             manifest = ET.fromstring(archive.read("AppxManifest.xml"))
@@ -140,7 +148,7 @@ def record(platform: str, arch: str, root: Path, tag: str, commit: str, out: Pat
         if stamp.get("receiverProtocol") == 1:
             row["receiverProtocol"] = 1
     elif platform == "macos":
-        version = channel_request["version"] if channel_request is not None else tag[1:]
+        version = channel_request["version"] if channel_request is not None else tag_version
         package = single(root.glob(f"*-mac-{arch}.zip"))
         if not package.name.endswith(f"-{version}-mac-{arch}.zip"):
             raise ValueError("macOS artifact filename differs from requested version")
@@ -170,7 +178,9 @@ def record(platform: str, arch: str, root: Path, tag: str, commit: str, out: Pat
         fields = subprocess.check_output(["dpkg-deb", "--field", str(package), "Package", "Version", "Architecture"], text=True, encoding="utf-8")
         parsed = dict(line.split(": ", 1) for line in fields.splitlines())
         row.update(identity=parsed["Package"], version=parsed["Version"], filename=package.relative_to(root).as_posix())
-        if parsed["Version"] != f"{tag[1:]}-1":
+        from scripts.termux.deb_version import deb_version_for_tag
+
+        if parsed["Version"] != deb_version_for_tag(tag):
             raise ValueError("Termux artifact version differs from release tag")
         if parsed["Architecture"] != "aarch64":
             raise ValueError("Wrong Termux package architecture")
@@ -419,9 +429,9 @@ def publish_canary_appinstaller(root: Path, *, tag: str, variant: str, bundle: P
                                identity: str, publisher: str, version: str, public_base: str) -> None:
     """Native SDK work is complete; verify its identity before writing a feed."""
     from scripts.releases.r2 import put
-    from nastech_cli.update_channel import is_canary_tag
+    from nastech_cli.update_channel import published_canary_timestamp
 
-    if not is_canary_tag(tag):
+    if not published_canary_timestamp(tag):
         raise ValueError("Only canary feeds publish directly; stable requires accepted candidates")
     if variant not in ("bundled", "light"):
         raise ValueError("Store and commit builds have no App Installer feed")

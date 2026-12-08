@@ -9,8 +9,8 @@
  */
 
 import { $apiRequestScope } from '@/api/client'
-import { getSkills } from '@/nastech'
 import { recordOf } from '@/lib/connector-tools'
+import { getSkills } from '@/nastech'
 
 import { desktopMetricsEnabled } from './desktop-metrics'
 import { captureIaRecorder } from './ia-metrics'

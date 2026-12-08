@@ -45,6 +45,10 @@ async def _desktop(tmp_path, monkeypatch, turns):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setenv("NASTECH_HOME", str(home))
     monkeypatch.setattr(server, "_nastech_home", str(home))
+    # The gateway reads a new chat's config from this import-time home: unpatched, it is whatever
+    # NASTECH_HOME was when the process first imported gateway.run (an earlier test's, in a pooled
+    # worker), so onboarding found no model and refused.
+    monkeypatch.setattr("gateway.run._nastech_home", home)
     monkeypatch.setattr(server, "_db", None)
     monkeypatch.setattr("agent.onboarding_facts.read_facts", lambda **kw: FACTS)
     (home / ".env").write_text("OPENROUTER_API_KEY=sk-or-test\n", encoding="utf-8")

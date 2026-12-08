@@ -38,5 +38,14 @@ export const frApproval: Partial<ApprovalCopy> = {
       `Le délai de la demande a expiré — l'accès à ${site} n'a pas été accordé. Demandez à Nastech de réessayer.`,
     alwaysTitle: 'Toujours autoriser ce site ?',
     alwaysDescription: 'Le site est ajouté aux sites autorisés de ce profil. Nastech ne le redemandera dans aucun chat.'
+  },
+  device: {
+    title: 'Exécuter sur votre ordinateur ?',
+    allowOnce: 'Autoriser une fois',
+    allowSession: 'Autoriser pour ce chat',
+    deny: 'Refuser',
+    badge: 'Votre ordinateur',
+    badgeHint: 'Exécuté sur votre ordinateur, pas sur la machine de l’agent.',
+    sendFailed: 'Impossible d’envoyer votre réponse'
   }
 }

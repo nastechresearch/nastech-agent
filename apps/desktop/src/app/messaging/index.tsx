@@ -18,6 +18,12 @@ import { SearchField } from '@/components/ui/search-field'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { ResponsiveTabs } from '@/components/ui/tab-dropdown'
+import { type Translations, useI18n } from '@/i18n'
+import { openExternalLink } from '@/lib/external-link'
+import { AlertTriangle, ExternalLink, RefreshCw, Save } from '@/lib/icons'
+import { platformStatusTone } from '@/lib/platform-status'
+import { normalize } from '@/lib/text'
+import { cn } from '@/lib/utils'
 import type { ProfileScope } from '@/nastech'
 import {
   approvePairing,
@@ -31,12 +37,6 @@ import {
   type TelegramOnboardingApplyResponse,
   updateMessagingPlatform
 } from '@/nastech'
-import { type Translations, useI18n } from '@/i18n'
-import { openExternalLink } from '@/lib/external-link'
-import { AlertTriangle, ExternalLink, RefreshCw, Save } from '@/lib/icons'
-import { platformStatusTone } from '@/lib/platform-status'
-import { normalize } from '@/lib/text'
-import { cn } from '@/lib/utils'
 import { confirmInScope } from '@/store/confirm'
 import { $activeConnectionId } from '@/store/connections'
 import { $changeEventsAvailable, $pairingChangeTick, $platformsChangeTick } from '@/store/live-sync'

@@ -8,7 +8,11 @@ export const portalComposerCopy: Record<
 > = {
   ar: {
       messageNastech: 'راسل Nastech',
-      portalPlaceholders: ['اسأل Nastech أي شيء', 'أعطِ Nastech مهمة', 'أنشئ روتينًا مع Nastech'],
+      portalPlaceholders: [
+        agent => `اسأل ${agent} أي شيء`,
+        agent => `أعطِ ${agent} مهمة`,
+        agent => `أنشئ روتينًا مع ${agent}`
+      ],
       talkToNastech: 'تحدث مع Nastech',
       dictate: 'إملاء',
       cancelDictation: 'إلغاء الإملاء',
@@ -40,7 +44,11 @@ export const portalComposerCopy: Record<
   },
   de: {
       messageNastech: 'Nachricht an Nastech',
-      portalPlaceholders: ['Frag Nastech alles', 'Gib Nastech eine Aufgabe', 'Erstelle eine Routine mit Nastech'],
+      portalPlaceholders: [
+        agent => `Frag ${agent} alles`,
+        agent => `Gib ${agent} eine Aufgabe`,
+        agent => `Erstelle eine Routine mit ${agent}`
+      ],
       talkToNastech: 'Mit Nastech sprechen',
       dictate: 'Diktieren',
       cancelDictation: 'Diktat abbrechen',
@@ -72,7 +80,11 @@ export const portalComposerCopy: Record<
   },
   es: {
       messageNastech: 'Mensaje a Nastech',
-      portalPlaceholders: ['Pregunta lo que quieras a Nastech', 'Dale una tarea a Nastech', 'Crea una rutina con Nastech'],
+      portalPlaceholders: [
+        agent => `Pregunta lo que quieras a ${agent}`,
+        agent => `Dale una tarea a ${agent}`,
+        agent => `Crea una rutina con ${agent}`
+      ],
       talkToNastech: 'Hablar con Nastech',
       dictate: 'Dictar',
       cancelDictation: 'Cancelar dictado',
@@ -104,7 +116,11 @@ export const portalComposerCopy: Record<
   },
   fr: {
       messageNastech: 'Message à Nastech',
-      portalPlaceholders: ['Demandez tout à Nastech', 'Donnez une tâche à Nastech', 'Créez une routine avec Nastech'],
+      portalPlaceholders: [
+        agent => `Demandez tout à ${agent}`,
+        agent => `Donnez une tâche à ${agent}`,
+        agent => `Créez une routine avec ${agent}`
+      ],
       talkToNastech: 'Parler à Nastech',
       dictate: 'Dicter',
       cancelDictation: 'Annuler la dictée',
@@ -136,7 +152,11 @@ export const portalComposerCopy: Record<
   },
   ja: {
       messageNastech: 'Nastech へのメッセージ',
-      portalPlaceholders: ['Nastech に何でも聞く', 'Nastech にタスクを渡す', 'Nastech とルーティンを作る'],
+      portalPlaceholders: [
+        agent => `${agent} に何でも聞く`,
+        agent => `${agent} にタスクを渡す`,
+        agent => `${agent} とルーティンを作る`
+      ],
       talkToNastech: 'Nastech と話す',
       dictate: '音声入力',
       cancelDictation: '音声入力をキャンセル',
@@ -168,7 +188,11 @@ export const portalComposerCopy: Record<
   },
   ru: {
       messageNastech: 'Сообщение Nastech',
-      portalPlaceholders: ['Спросите Nastech о чём угодно', 'Дайте Nastech задачу', 'Создайте рутину с Nastech'],
+      portalPlaceholders: [
+        agent => `Спросите ${agent} о чём угодно`,
+        agent => `Дайте ${agent} задачу`,
+        agent => `Создайте рутину с ${agent}`
+      ],
       talkToNastech: 'Поговорить с Nastech',
       dictate: 'Диктовать',
       cancelDictation: 'Отменить диктовку',
@@ -200,7 +224,11 @@ export const portalComposerCopy: Record<
   },
   zh: {
       messageNastech: '给 Nastech 发消息',
-      portalPlaceholders: ['向 Nastech 提问', '给 Nastech 一个任务', '和 Nastech 创建例行任务'],
+      portalPlaceholders: [
+        agent => `向 ${agent} 提问`,
+        agent => `给 ${agent} 一个任务`,
+        agent => `和 ${agent} 创建例行任务`
+      ],
       talkToNastech: '与 Nastech 对话',
       dictate: '听写',
       cancelDictation: '取消听写',
@@ -232,7 +260,11 @@ export const portalComposerCopy: Record<
   },
   zhhant: {
       messageNastech: '傳訊息給 Nastech',
-      portalPlaceholders: ['向 Nastech 提問', '給 Nastech 一個任務', '與 Nastech 建立例行工作'],
+      portalPlaceholders: [
+        agent => `向 ${agent} 提問`,
+        agent => `給 ${agent} 一個任務`,
+        agent => `與 ${agent} 建立例行工作`
+      ],
       talkToNastech: '與 Nastech 對話',
       dictate: '聽寫',
       cancelDictation: '取消聽寫',

@@ -98,7 +98,6 @@ _NASTECH_TEST_ENDPOINTS = {
     'NASTECH_INFERENCE_URL': 'https://inference-api.nastechresearch.github.io/v1',
     'NASTECH_PORTAL_URL': 'https://portal.nastechresearch.github.io',
     'NASTECH_WELCOME_URL': 'https://welcome-api.nastechresearch.github.io/v1',
-    'NAS_BASE_URL': 'https://portal.nastechresearch.github.io',
     'PORTAL': 'https://portal.nastechresearch.github.io',
     'PORTAL_BASE_URL': 'https://portal.nastechresearch.github.io',
     'PORTAL_URL': 'https://portal.nastechresearch.github.io',
@@ -302,7 +301,7 @@ if not HOST_LOCK_DIR_AT_CONFTEST_IMPORT:
 # conftest (that is the repo root), and pytest fails a run that loads a
 # non-root conftest carrying ``pytest_plugins`` after startup (e.g. ``pytest .``).
 # Fixtures imported here register exactly as if they were defined here.
-from tests._fixtures.env_filter import _NASTECH_BEHAVIORAL_VARS, _looks_like_credential
+from tests._fixtures.env_filter import _BRIDGED_ENV_PREFIXES, _NASTECH_BEHAVIORAL_VARS, _looks_like_credential
 from tests._fixtures.live_system_guard import (
     _GATEWAY_LOOKALIKE_MARK,
     _LIVE_SYSTEM_GUARD_BYPASS_MARK,
@@ -358,10 +357,11 @@ def _hermetic_environment(tmp_path, tmp_path_factory, monkeypatch):
     datetime/locale-sensitive tests are deterministic.
     """
     # 1. Blank every credential-shaped env var that's currently set.
-    # Bridge ownership markers too: an earlier test's real config load leaves them in os.environ, and
-    # a later test's setenv of the same value would then read as the bridge's own leftover.
+    # Bridge ownership markers and bridged config families too (env_filter._BRIDGED_ENV_PREFIXES):
+    # an earlier test's real config load leaves them in os.environ, and a later test's setenv of
+    # the same value would then read as the bridge's own leftover.
     for name in list(os.environ.keys()):
-        if _looks_like_credential(name) or name.startswith("NASTECH_BRIDGED_"):
+        if _looks_like_credential(name) or name.startswith(_BRIDGED_ENV_PREFIXES):
             monkeypatch.delenv(name, raising=False)
 
     # 2. Blank behavioral NASTECH_* vars that could change test semantics.

@@ -3,10 +3,10 @@ import { useNavigate } from 'react-router'
 
 import { Codicon } from '@/components/ui/codicon'
 import { Switch } from '@/components/ui/switch'
-import { type ProfileScope, setToolsetEnabled } from '@/nastech'
 import { useI18n } from '@/i18n'
 import { queryClient } from '@/lib/query-client'
 import { invalidateSlashCompletions } from '@/lib/slash-completion-cache'
+import { type ProfileScope, setToolsetEnabled } from '@/nastech'
 import { notifyError } from '@/store/notifications'
 import type { ToolsetInfo } from '@/types/nastech'
 

@@ -1,5 +1,5 @@
-import { fileUrlToNativePath } from '@nastech/shared'
 import { useStore } from '@nanostores/react'
+import { fileUrlToNativePath } from '@nastech/shared'
 import { type RefObject, useCallback, useEffect, useMemo, useState } from 'react'
 
 import { sessionFileOwnerScope } from '@/api/client'

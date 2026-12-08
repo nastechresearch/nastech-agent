@@ -2,6 +2,12 @@ import { LOCAL_CONNECTION_ID, type ModelOptionProvider } from '@nastech/shared'
 import { atom } from 'nanostores'
 
 import { invalidateAllConnectors } from '@/app/capabilities/connectors/data/keys'
+import { translateNow } from '@/i18n'
+import { writeClipboardText } from '@/lib/clipboard'
+import { restOfLongPollGap } from '@/lib/long-poll'
+import { isProviderSetupErrorMessage } from '@/lib/provider-setup-errors'
+import { evaluateRuntimeReadiness, type RuntimeReadinessResult } from '@/lib/runtime-readiness'
+import { readKey, writeKey } from '@/lib/storage'
 import {
   cancelOAuthSession,
   getGlobalModelOptions,
@@ -15,12 +21,6 @@ import {
   submitOAuthCode,
   validateProviderCredential
 } from '@/nastech'
-import { translateNow } from '@/i18n'
-import { writeClipboardText } from '@/lib/clipboard'
-import { restOfLongPollGap } from '@/lib/long-poll'
-import { isProviderSetupErrorMessage } from '@/lib/provider-setup-errors'
-import { evaluateRuntimeReadiness, type RuntimeReadinessResult } from '@/lib/runtime-readiness'
-import { readKey, writeKey } from '@/lib/storage'
 import {
   $freeTierStatus,
   ackFreeTierNotice,
@@ -51,7 +51,9 @@ export interface OnboardingSignedIn {
   handoff: AppHandoffStatus | null
 }
 
-function signedInFrom(result: Pick<OAuthPollResponse, 'account_email' | 'handoff_status'>): OnboardingSignedIn | undefined {
+function signedInFrom(
+  result: Pick<OAuthPollResponse, 'account_email' | 'handoff_status'>
+): OnboardingSignedIn | undefined {
   const email = result.account_email ?? null
   const handoff = result.handoff_status ?? null
 
@@ -807,10 +809,16 @@ export function startManualProviderOAuth(providerId: string, profile?: ProfileSc
 
 /** Where a Nastech Cloud sign-in lands: the Nastech login is the install's (one grant every profile
  *  shares), held by the gateway that owns Cloud machines -- this computer's on Desktop, the serving
- *  one in the Webapp -- under its default profile, whichever connection the window shows. */
-export const CLOUD_NASTECH_SIGN_IN_SCOPE = { connectionId: LOCAL_CONNECTION_ID, profile: 'default' } as const
+ *  one in the Webapp -- under its default profile, whichever connection the window shows. `authHost`:
+ *  that default is this machine's own even under a remote override for it, the one the pass mint reads. */
+export const CLOUD_NASTECH_SIGN_IN_SCOPE = {
+  authHost: true,
+  connectionId: LOCAL_CONNECTION_ID,
+  profile: 'default'
+} as const
 
-/** Sign in to Nastech again for Nastech Cloud (a login the portal refuses machines to). */
+/** Sign in to Nastech again for Nastech Cloud (a login the portal refuses machines to). Its success is
+ *  heard like every Nastech sign-in's (lib/cloud-signin.ts). */
 export function startCloudNastechSignIn() {
   startManualProviderOAuth('nastech', CLOUD_NASTECH_SIGN_IN_SCOPE)
 }

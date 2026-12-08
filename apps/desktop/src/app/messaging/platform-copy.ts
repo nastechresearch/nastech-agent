@@ -1,5 +1,5 @@
-import type { MessagingEnvVarInfo, MessagingPlatformInfo, PairingUser } from '@/nastech'
 import type { Translations } from '@/i18n'
+import type { MessagingEnvVarInfo, MessagingPlatformInfo, PairingUser } from '@/nastech'
 
 const FIELD_COPY: Record<string, { advanced?: boolean }> = {
   TELEGRAM_PROXY: { advanced: true },

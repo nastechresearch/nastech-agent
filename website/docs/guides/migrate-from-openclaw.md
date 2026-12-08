@@ -182,7 +182,7 @@ These are saved to `~/.nastech/migration/openclaw/<timestamp>/archive/` for manu
 | Skills registry | `archive/skills-registry-config.json` | Use `nastech skills config` |
 | UI/identity | `archive/ui-identity-config.json` | Use `/skin` command |
 | Logging | `archive/logging-diagnostics-config.json` | Set in `config.yaml` logging section |
-| Multi-agent list | `archive/agents-list.json` | Use Nastech profiles |
+| Multi-agent list | `archive/agents-list.json` | Use Nastech agents |
 | Channel bindings | `archive/bindings.json` | Manual setup per platform |
 | Complex channels | `archive/channels-deep-config.json` | Manual platform config |
 

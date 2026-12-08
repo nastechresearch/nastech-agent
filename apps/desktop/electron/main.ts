@@ -1,10 +1,10 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
 
 import { createGlobalRemoteSessionRoute, probeRemoteAuthMode } from './global-remote-session-route'
-import { createNastechCloudRuntime, lateCloudTokenRoute, registerNastechCloudIpc } from './nastech-cloud-runtime'
 import type { GatewayEndpoint } from './local-gateway'
 import { configurePythonGatewayTicketClient, createLocalGatewayDials, createStaleGatewayRestarter, ensureLocalGateway, localGatewayDial, nativeGatewayHttpHeaders, registerRemoteGatewayTickets, restartLocalGatewayBehind, runGatewayEnsure, runGatewayOwnerRestart } from './local-gateway'
 import { closeGatewayTicketBridges, createGatewayTicketResolver } from './local-gateway-python'
+import { createNastechCloudRuntime, lateCloudTokenRoute, registerNastechCloudIpc } from './nastech-cloud-runtime'
 import { createPluginWsUrlHandler } from './plugin-ws-url'
 const localGatewayDials = createLocalGatewayDials()
 configurePythonGatewayTicketClient(createGatewayTicketResolver(
@@ -24,8 +24,6 @@ import {
   clipboard,
   crashReporter,
   dialog,
-  net as electronNet,
-  webContents as electronWebContents,
   globalShortcut,
   ipcMain,
   type IpcMainEvent,
@@ -33,6 +31,7 @@ import {
   Menu,
   type MenuItemConstructorOptions,
   nativeTheme,
+  net as electronNet,
   powerMonitor,
   powerSaveBlocker,
   protocol,
@@ -40,18 +39,19 @@ import {
   screen,
   session,
   shell,
-  systemPreferences
+  systemPreferences,
+  webContents as electronWebContents
 } from 'electron'
-import type { Session } from 'electron'
+import type { BrowserWindowConstructorOptions, Session } from 'electron'
 
 import { type ActiveRuntimeState, classifyActiveRuntime } from './active-runtime-state'
-import { NASTECH_API_EXPECTED_404 } from './api-expected-404'
+import { ExpectedApiNotFound } from './api-expected-404'
 import { destroyKeepaliveAgents, htmlResponseError, httpStatusError, jsonAgentFor, withRetry } from './api-transport'
 import { appIconCandidates, resolveAppIcon, shouldOverrideDockIcon } from './app-icon'
 import { createAppRelauncher, relaunchApp } from './app-relaunch'
 import {
-  appVersionInfo,
   type AppVersionInfo,
+  appVersionInfo,
   assertSourceUpdateChannel,
   nativeAboutVersion,
   packagedReleaseChannel
@@ -247,7 +247,7 @@ import { preReadyDockLaunchSteps } from './dock-launch-order'
 import { embedHostOrigin } from './embed-host'
 import { installEmbedReferer } from './embed-referer'
 import { createAmbientClaimArbiter } from './event-dedupe'
-import { openExternalUrl as externalOpen, type ExternalOpenDeps, reportPreOpenStatFailure } from './external-open'
+import { type ExternalOpenDeps, openExternalUrl as externalOpen, reportPreOpenStatFailure } from './external-open'
 import {
   buildTerminalScript,
   resolveTerminalLaunch,
@@ -308,7 +308,6 @@ import {
   tightenSecretFileMode,
   writeSecretFileAtomic
 } from './hardening'
-import { isNastechProcess } from './nastech-process'
 import { assertNotPassiveSpawn } from './host-backend-singleton'
 import { requestHudClose } from './hud-close'
 import { cursorPointInWindow } from './hud-cursor'
@@ -387,6 +386,8 @@ import { isMediaCapturePermission } from './media-capture-permission'
 import { createMediaProtocolHandler, MEDIA_PROTOCOL, mediaProtocolDownloadName } from './media-protocol'
 import { fetchLocalMedia } from './media-range'
 import { createMinimizeToTray } from './minimize-to-tray'
+import { nastechAuthHostRequest } from './nastech-auth-host'
+import { isNastechProcess } from './nastech-process'
 import {
   createNativeAccessTokenCoordinator,
   type NativeAccessTokenOptions,
@@ -402,6 +403,7 @@ import {
   tokenNeedsRefresh
 } from './native-oauth'
 import { nativeLoginFailureResult, runNativeLogin } from './native-oauth-login'
+import { isThemeSource, readPersistedThemeSource, writePersistedThemeSource } from './native-theme-source'
 import { createNativeTokenCoordinatorDeps } from './native-token-coordinator-deps'
 import { createNativeTokenCache, type NativeTokenStoreIo } from './native-token-store'
 import { execGit, killTimedGitChildren, setNoConsoleGitRoots } from './no-console-git'
@@ -547,7 +549,7 @@ import {
   createRegistryGatewayWsUrlHandler,
   createRemoteWsHeaderStore,
   type InjectedHeadersByRequest,
-  oauthLoginLoadUrlOptions,
+  oauthLoginLoadUrlOptions, refuseAutomaticDialWhileAsleep,
   resolveRemoteRequestHeaders
 } from './remote-ws-headers'
 import { enableRendererAccessibility } from './renderer-accessibility'
@@ -669,6 +671,7 @@ import {
 import { startUpdateRelaunchWaiter } from './updater/relaunch-waiter'
 import { preflightStateDb } from './updater/state-db-preflight'
 import { filenameFromUrl } from './url-filename'
+import { registerUserDeviceIpc } from './user-device/ipc'
 import { isExternalVenvHolder, isNastechOwnedVenvDaemon } from './venv-holder-select'
 import { createWakeIndicatorWindowController } from './wake-indicator-window'
 import { dirWatchSnapshot, fileWatchSnapshot, guardedWatch } from './watch-storm-breaker'
@@ -689,9 +692,9 @@ import {
   bindGeometryPersistence,
   computeWindowOptions,
   debounce,
-  sanitizeWindowState,
   MIN_HEIGHT as WINDOW_MIN_HEIGHT,
   MIN_WIDTH as WINDOW_MIN_WIDTH,
+  sanitizeWindowState,
   windowSize
 } from './window-state'
 import { hiddenWindowsChildOptions } from './windows-child-options'
@@ -1432,7 +1435,7 @@ const APP_ICON_PATHS = appIconCandidates({
   unpackedPathFor
 })
 
-interface TitleBarThemeState { background?: string | null; foreground?: string | null; mode?: string | null }; let rendererTitleBarTheme: TitleBarThemeState | null = null
+interface TitleBarThemeState { background?: string | null; mode?: string | null }; let rendererTitleBarTheme: TitleBarThemeState | null = null
 
 // Force the NATIVE window appearance (vibrancy material, titlebar, the
 // pre-first-paint window background) to follow the APP theme instead of the
@@ -1444,32 +1447,7 @@ interface TitleBarThemeState { background?: string | null; foreground?: string |
 // nativeTheme.themeSource to it and persist the value so cold launches paint
 // correctly before the renderer has even loaded.
 const NATIVE_THEME_CONFIG_PATH = path.join(app.getPath('userData'), 'native-theme.json')
-const THEME_SOURCES = new Set(['dark', 'light', 'system'])
-
-function readPersistedThemeSource() {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(NATIVE_THEME_CONFIG_PATH, 'utf8'))
-
-    if (parsed && THEME_SOURCES.has(parsed.themeSource)) {
-      return parsed.themeSource
-    }
-  } catch {
-    // Missing / malformed → follow the OS like a fresh install.
-  }
-
-  return 'system'
-}
-
-function writePersistedThemeSource(mode) {
-  try {
-    fs.mkdirSync(path.dirname(NATIVE_THEME_CONFIG_PATH), { recursive: true })
-    fs.writeFileSync(NATIVE_THEME_CONFIG_PATH, JSON.stringify({ themeSource: mode }, null, 2), 'utf8')
-  } catch (error) {
-    rememberLog(`[theme] write native theme failed: ${errorMessage(error)}`)
-  }
-}
-
-nativeTheme.themeSource = readPersistedThemeSource()
+nativeTheme.themeSource = readPersistedThemeSource(NATIVE_THEME_CONFIG_PATH)
 
 // Window translucency (see-through window). One lever, 0–100; 0 = off (the
 // default). Two modes share the lever (see electron/translucency.ts and
@@ -1633,27 +1611,35 @@ function getWindowBackgroundColor() {
   return nativeTheme.shouldUseDarkColors ? '#111111' : '#f7f7f7'
 }
 
-// Transparent WCO — renderer chrome shows through. rgba(0,0,0,0) can fall back
-// to GetFrameColor() on some Electron builds; rgba(1,0,0,0) is the escape hatch.
-const TITLEBAR_OVERLAY_COLOR = 'rgba(1, 0, 0, 0)'
-
-// WSLg returns false: the RDP host paints nothing for a frameless window and
-// Electron's own overlay drifts its hit-region under RAIL, so the renderer
-// paints its own min/max/close (wslg-window-controls.tsx) over the
-// nastech:window-control IPC channel. See titleBarOverlayOptions.
+// Only macOS uses Electron's Window Controls Overlay (to reserve the traffic-light band's
+// height). Windows, Linux and WSLg paint their caption cluster in the renderer
+// (app/shell/window-controls.tsx) and request no overlay, so `false` here leaves their
+// windows frameless with no native buttons. See titleBarOverlayOptions.
 function getTitleBarOverlayOptions(win?, kind: WindowChromeKind = windowChrome.kindOf(win)) {
   return titleBarOverlayOptions({
     platform: IS_MAC ? 'mac' : IS_WINDOWS ? 'windows' : IS_WSL ? 'wslg' : 'linux',
     darwinMajor: DARWIN_MAJOR,
-    titlebarHeight: windowChrome.titlebarHeightFor(kind),
-    color: TITLEBAR_OVERLAY_COLOR,
-    foreground:
-      rendererTitleBarTheme && isHexColor(rendererTitleBarTheme.foreground) ? rendererTitleBarTheme.foreground : null,
-    dark: nativeTheme.shouldUseDarkColors,
-    // The native WCO buttons don't scale with the page; scale the overlay so
-    // its height tracks the zoomed renderer titlebar (#81086).
-    zoomFactor: win?.webContents?.getZoomFactor?.()
+    titlebarHeight: windowChrome.titlebarHeightFor(kind)
   })
+}
+
+/**
+ * Native frame/titlebar per platform. macOS keeps `titleBarStyle: 'hidden'` with its
+ * traffic-light overlay. Windows keeps `titleBarStyle: 'hidden'` WITHOUT `titleBarOverlay`, so
+ * DWM retains the window shadow, rounded corners, Aero Snap and resize borders while painting no
+ * native buttons. Linux and WSLg — whose GTK/WM chrome varies across window managers — are
+ * frameless (`frame: false`). Every non-macOS window paints its own cluster in the renderer.
+ */
+function nativeWindowFrameOptions(kind: WindowChromeKind): BrowserWindowConstructorOptions {
+  if (IS_MAC) {
+    return { titleBarStyle: 'hidden', titleBarOverlay: getTitleBarOverlayOptions(undefined, kind) }
+  }
+
+  if (IS_WINDOWS) {
+    return { titleBarStyle: 'hidden' }
+  }
+
+  return { frame: false }
 }
 
 const MEDIA_MIME_TYPES = {
@@ -1991,7 +1977,6 @@ const remoteWsHeaderStore = createRemoteWsHeaderStore()
 const previewWatchers = new Map()
 let previewShortcutActive = false
 const f12ShortcutActiveWindows = new Set<number>()
-let nativeThemeListenerInstalled = false
 
 let bootProgressState = {
   error: null,
@@ -5954,7 +5939,7 @@ const getNativeOverlayWidth = () => nativeOverlayWidth({ isWindows: IS_WINDOWS, 
 function getWindowState(win = mainWindow) {
   return buildNativeWindowState({
     buttonPosition: getWindowButtonPosition(win),
-    controls: windowControlState(win, !IS_WINDOWS && IS_WSL),
+    controls: windowControlState(win, !IS_MAC),
     darwinMajor: DARWIN_MAJOR,
     isFullscreen: Boolean(win?.isFullScreen?.()),
     isMac: IS_MAC,
@@ -5963,7 +5948,6 @@ function getWindowState(win = mainWindow) {
     isWindows: IS_WINDOWS,
     isWsl: IS_WSL,
     overlayFallbackWidth: getNativeOverlayWidth(),
-    titlebarHeight: windowChrome.titlebarHeightFor(windowChrome.kindOf(win)),
     zoomFactor: win?.webContents?.getZoomFactor?.() ?? 1
   })
 }
@@ -6553,7 +6537,6 @@ function restorePersistedZoomLevel(window) {
 }
 
 function syncZoomChrome(window) {
-  applyTitleBarOverlay(window, getTitleBarOverlayOptions(window))
   sendWindowStateChanged(undefined, window)
 }
 
@@ -7502,7 +7485,9 @@ async function freshGatewayWsUrl(profile, webContentsId) {
 // Nastech Cloud (nastech-cloud-runtime.ts): the desktop portal session shares the encrypted
 // native token store (and its keychain-optional policy) with gateway tokens; rows the local
 // gateway saved for its Nastech accounts mint through that gateway, which is never spawned
-// just to ask (null = a remote-primary desktop: those rows use the desktop sign-in).
+// just to list (null); a Cloud row's own dial starts it (startLocalGateway), even on a remote primary.
+const localGatewayCall = async (requestPath, request) =>
+  fetchJsonForBackend(await ensureRegistryBackend(LOCAL_CONNECTION_ID, 'default', '', { authHost: true }), requestPath, request)
 const nastechCloud = createNastechCloudRuntime({
   userDataDir: () => app.getPath('userData'),
   portalBaseUrl: resolvePortalBaseUrl,
@@ -7519,10 +7504,8 @@ const nastechCloud = createNastechCloudRuntime({
   fetchJson: (url, token, options) => fetchJson(url, token, options),
   openExternal: url => shell.openExternal(url),
   localGateway: () =>
-    shouldDeferLocalEnumeration(localRouteForRoster(), backendPool.keys(), LOCAL_CONNECTION_ID)
-      ? null
-      : async (requestPath, request) =>
-          fetchJsonForBackend(await ensureRegistryBackend(LOCAL_CONNECTION_ID, null), requestPath, request),
+    shouldDeferLocalEnumeration(localRouteForRoster(), backendPool.keys(), LOCAL_CONNECTION_ID) ? null : localGatewayCall,
+  startLocalGateway: () => localGatewayCall,
   readRegistry: readDesktopConnectionsRegistry,
   log: rememberLog
 })
@@ -9948,7 +9931,7 @@ async function ensureRegistryBackend(
   connectionId,
   profile,
   managedUpdateCorrelation = '',
-  opts: { passive?: boolean } = {}
+  opts: { authHost?: boolean; passive?: boolean } = {}
 ) {
   const passive = Boolean(opts.passive)
   const registry = readDesktopConnectionsRegistry()
@@ -10047,7 +10030,7 @@ async function ensureRegistryBackend(
     // Pass the raw profile, not profileKey: profileKey collapses null to
     // 'default' and would refuse an unprofiled enumeration as a concrete dial.
     const localRoute = resolveRegistryLocalRoute(rawProfile || null, {
-      globalRemote: globalRemoteActive(),
+      authHost: opts.authHost, globalRemote: globalRemoteActive(),
       profileRemoteOverride: Boolean(profileHasRemoteOverride(profileKey)),
       ...(rawProfile ? { localProfileExists } : {})
     })
@@ -10856,7 +10839,7 @@ async function restartLocalGatewayOwner(ownerProfile: string): Promise<void> {
   const result = await runGatewayOwnerRestart(async args => {
     const backend = await ensureRuntime(await resolveNastechBackend(args), () => undefined)
 
-    return preflightGateway.run(backend, ownerProfile, { once: preflightOnce, ensureOptions: { timeoutMs: GATEWAY_RESTART_CLIENT_TIMEOUT_MS, label: 'nastech gateway restart' } })
+    return preflightGateway.run(backend, ownerProfile, { once: preflightOnce, recheck: true, ensureOptions: { timeoutMs: GATEWAY_RESTART_CLIENT_TIMEOUT_MS, label: 'nastech gateway restart' } })
   }, ownerProfile)
 
   const reason = `${result.stdout}\n${result.stderr}`.trim().split(/\r?\n/).filter(Boolean).pop()
@@ -11330,7 +11313,7 @@ async function startNastech(requestedProfile?: string, inheritsPrimary = false) 
     // on "session expired" until a full restart, defeating reconnect, the
     // "Sign out & sign in" reload, and the wake-recovery revalidate path.
     // A supervisor-owned respawn never latches (see the predicate).
-    if (shouldLatchBackendStartFailure({ attemptedRemote })) {
+    if (shouldLatchBackendStartFailure({ attemptedRemote, canonicalReattach: getFirstRunSetupGate().wasLocalGatewayReady() })) {
       backendStartFailure = error instanceof Error ? error : new Error(message)
     }
 
@@ -11595,8 +11578,7 @@ function spawnSecondaryWindow({
     minWidth: SESSION_WINDOW_MIN_WIDTH,
     minHeight: SESSION_WINDOW_MIN_HEIGHT,
     title: 'Nastech',
-    titleBarStyle: 'hidden',
-    titleBarOverlay: getTitleBarOverlayOptions(),
+    ...nativeWindowFrameOptions('chat'),
     trafficLightPosition: IS_MAC ? windowChrome.buttonPositionFor('chat') : undefined,
     ...chatWindowSurfaceOptions(),
     icon,
@@ -11698,8 +11680,7 @@ function spawnBrowserWindow(tabId) {
     minWidth: BROWSER_WINDOW_MIN_WIDTH,
     minHeight: BROWSER_WINDOW_MIN_HEIGHT,
     title: 'Nastech',
-    titleBarStyle: 'hidden',
-    titleBarOverlay: getTitleBarOverlayOptions(undefined, 'browser'),
+    ...nativeWindowFrameOptions('browser'),
     trafficLightPosition: IS_MAC ? windowChrome.buttonPositionFor('browser') : undefined,
     ...chatWindowSurfaceOptions(),
     icon,
@@ -11807,8 +11788,7 @@ function createInstanceWindow(
     minWidth: WINDOW_MIN_WIDTH,
     minHeight: WINDOW_MIN_HEIGHT,
     title: 'Nastech',
-    titleBarStyle: 'hidden',
-    titleBarOverlay: getTitleBarOverlayOptions(),
+    ...nativeWindowFrameOptions('chat'),
     trafficLightPosition: IS_MAC ? windowChrome.buttonPositionFor('chat') : undefined,
     ...chatWindowSurfaceOptions(),
     icon,
@@ -12890,14 +12870,10 @@ function createWindow(bootRenderer?: { index: string; missing: string[] } | null
     minWidth: WINDOW_MIN_WIDTH,
     minHeight: WINDOW_MIN_HEIGHT,
     title: 'Nastech',
-    // Frameless title bar on every platform so the renderer can paint the
-    // "hide sidebar" button (and other left-side titlebar tools) flush with
-    // the top edge — matching the macOS layout where the traffic lights sit
-    // inside the same band. On Windows/Linux, titleBarOverlay tells Electron
-    // to paint native min/max/close in the top-right of the renderer; on
-    // macOS it just reserves a content inset alongside the traffic lights.
-    titleBarStyle: 'hidden',
-    titleBarOverlay: getTitleBarOverlayOptions(),
+    // macOS keeps `titleBarStyle: 'hidden'` with its traffic-light overlay. Windows keeps the
+    // DWM frame (shadow, rounded corners, Aero Snap, resize borders) without a native overlay;
+    // Linux/WSLg are frameless. Windows/Linux/WSLg paint min/max/close in the renderer.
+    ...nativeWindowFrameOptions('chat'),
     trafficLightPosition: IS_MAC ? windowChrome.buttonPositionFor('chat') : undefined,
     ...chatWindowSurfaceOptions(),
     icon,
@@ -12935,17 +12911,6 @@ function createWindow(bootRenderer?: { index: string; missing: string[] } | null
     if (icon && shouldOverrideDockIcon({ platform: process.platform, isPackaged: app.isPackaged })) {
       // The window icon is full-bleed for Linux; the Dock wants the mac grid.
       app.dock?.setIcon(resolveAppIcon([path.join(APP_ROOT, 'assets', 'icon-mac.png')]) ?? icon)
-    }
-  }
-
-  if (!IS_MAC) {
-    if (!nativeThemeListenerInstalled) {
-      nativeThemeListenerInstalled = true
-      nativeTheme.on('updated', () => {
-        for (const win of BrowserWindow.getAllWindows()) {
-          applyTitleBarOverlay(win, getTitleBarOverlayOptions(win))
-        }
-      })
     }
   }
 
@@ -13323,12 +13288,12 @@ function createWindow(bootRenderer?: { index: string; missing: string[] } | null
   })
 }
 
-ipcMain.handle('nastech:connection', withCloudSignInSentinel(withSshGatewayAttachKind(async (event, profile) => {
+ipcMain.handle('nastech:connection', withCloudSignInSentinel(withSshGatewayAttachKind(async (event, profile, opts) => {
   const source = windowConnectionRoutes.get(event.sender.id) ?? null
   const route = resolveDesktopConnectionRequest(profile, source, primaryProfileKey())
 
   // A profile-less request follows the primary even though the route carries its name.
-  return connectDesktopProfileRoute(route, event.sender, desktopConnectionRequestInheritsPrimary(profile, source))
+  return asUserWake(opts?.wake === true, () => connectDesktopProfileRoute(route, event.sender, desktopConnectionRequestInheritsPrimary(profile, source)))
 })))
 
 async function connectDesktopProfileRoute(route: DesktopProfileRoute, sender?: Electron.WebContents, inherits = false) {
@@ -13516,8 +13481,8 @@ function revalidateSuspectPoolAfterResume() {
   )
 }
 
-ipcMain.handle('nastech:gateway:ws-url', async (_event, profile) => {
-  return gatewayWsUrlIpcResult(() => freshGatewayWsUrl(profile, _event.sender.id))
+ipcMain.handle('nastech:gateway:ws-url', async (_event, profile, opts) => {
+  return asUserWake(opts?.wake === true, () => gatewayWsUrlIpcResult(() => freshGatewayWsUrl(profile, _event.sender.id)))
 })
 ipcMain.handle('nastech:window:openSession', async (_event, sessionId, opts) => {
   if (typeof sessionId !== 'string' || !sessionId.trim()) {
@@ -14346,8 +14311,7 @@ ipcMain.handle('nastech:agents:roster', async () => {
   }
 })
 
-// Registry-scoped fresh WS URL: the (connectionId, profile) analogue of
-// nastech:gateway:ws-url. Same single-use-ticket discipline for OAuth sources.
+// Registry-scoped fresh WS URL: nastech:gateway:ws-url per (connectionId, profile); one-use OAuth tickets.
 const registryGatewayWsUrlHandler = createRegistryGatewayWsUrlHandler({
   ensureBackend: ensureRegistryBackend,
   mintTicket: mintGatewayWsTicket,
@@ -14356,7 +14320,8 @@ const registryGatewayWsUrlHandler = createRegistryGatewayWsUrlHandler({
 })
 
 ipcMain.handle('nastech:gateway:ws-url-for', async (_event, payload) => {
-  return gatewayWsUrlIpcResult(async () => {
+  return asUserWake(payload?.wake === true, () => gatewayWsUrlIpcResult(async () => {
+    await refuseAutomaticDialWhileAsleep(payload, readDesktopConnectionsRegistry().connections, row => nastechCloud.machines.shouldDeferRoster(row))
     const connection = await ensureRegistryBackend(payload?.connectionId, payload?.profile)
 
     if (connection.gatewayEndpoint) {
@@ -14366,7 +14331,7 @@ ipcMain.handle('nastech:gateway:ws-url-for', async (_event, payload) => {
     }
 
     return registryGatewayWsUrlHandler(payload)
-  })
+  }))
 })
 
 const pluginWsUrl = createPluginWsUrlHandler({ ensureBackend, ensureRegistryBackend, forgetLocalGatewayDescriptor,
@@ -15229,15 +15194,13 @@ async function dispatchRegistryApiRequest(
   routeProfile = request?.profile,
   requestProfile = request?.profile
 ) {
-  // Claim-guarded (#90812): every registry-scoped REST call funnels through
-  // here, so it can race a renderer's own WS reconnect dial for the same
-  // (connectionId, profile) scope; coalescing avoids bootstrapping a second
-  // SSH tunnel / remote dashboard. A passive read never dials, so it stays
-  // OUT of the claim: an interactive open coalescing onto an in-flight
-  // passive read would otherwise inherit its "no warm backend" rejection.
-  // A local descriptor a gateway restart retired re-ensures once (sendRegistryApiRequest).
-  // A passive read is background contact: it never reaches a Cloud machine the listing has not
-  // confirmed awake (same rule as the roster), before any health probe or request is sent.
+  // Claim-guarded (#90812): every registry-scoped REST call funnels through here, so it can race a
+  // renderer's own WS reconnect dial for the same (connectionId, profile) scope; coalescing avoids
+  // bootstrapping a second SSH tunnel / remote dashboard. A passive read never dials, so it stays OUT
+  // of the claim: an interactive open coalescing onto an in-flight passive read would otherwise inherit
+  // its "no warm backend" rejection; it is background contact, so it never reaches a Cloud machine the
+  // listing has not confirmed awake (as the roster), before any probe. A local descriptor a gateway restart
+  // retired re-ensures once (sendRegistryApiRequest). The Cloud Nastech sign-in gets this machine's default.
   if (request?.passive) {
     const row = readDesktopConnectionsRegistry().connections.find(c => c.id === registryConnectionId)
 
@@ -15246,10 +15209,11 @@ async function dispatchRegistryApiRequest(
     }
   }
 
+  const authHost = nastechAuthHostRequest(request, registryConnectionId)
   const { connection, requestPath, response } = await sendRegistryApiRequest<any, any>({
     ensure: () => request?.passive
-      ? ensureRegistryBackend(registryConnectionId, routeProfile, '', { passive: true })
-      : backendDialClaims.run(backendScopeKey(registryConnectionId, routeProfile), () => ensureRegistryBackend(registryConnectionId, routeProfile)),
+      ? ensureRegistryBackend(registryConnectionId, routeProfile, '', { authHost, passive: true })
+      : backendDialClaims.run(`${backendScopeKey(registryConnectionId, routeProfile)}${authHost ? '#auth-host' : ''}`, () => ensureRegistryBackend(registryConnectionId, routeProfile, '', { authHost })),
     fetch: (current, currentPath) => fetchJsonForBackend(current, currentPath, { method: request?.method, body: request?.body,
       upload: request?.upload, timeoutMs: resolveTimeoutMs(request?.timeoutMs, DEFAULT_FETCH_TIMEOUT_MS) }),
     forget: failed => forgetRegistryLocalGatewayDescriptor(registryConnectionId, routeProfile, failed),
@@ -15459,13 +15423,13 @@ ipcMain.handle('nastech:api', withCloudSignInSentinel(async (_event, request) =>
     // on every startup and session switch: pure noise that buries genuine
     // handler failures.
     //
-    // So don't reject for that one case — RESOLVE with a sentinel and let
-    // preload (our own code, the other side of the same seam) turn it back into
-    // a rejection with the identical `404: <body>` message. The renderer
+    // So that one case leaves as main's `not-found` envelope variant
+    // (withCloudSignInSentinel) and preload turns it back into a rejection with
+    // the identical `404: <body>` message. The renderer
     // contract is unchanged; only Electron's logging is bypassed. Every other
     // failure still rejects and still logs in full.
     if (isNotFoundApiError(error)) {
-      return { [NASTECH_API_EXPECTED_404]: String((error as any)?.message ?? error) }
+      throw new ExpectedApiNotFound(String((error as any)?.message ?? error))
     }
 
     // Persist the failure (full stack) before the rejection crosses to the
@@ -15847,32 +15811,18 @@ ipcMain.on('nastech:active-work', (event, payload) => {
 })
 
 ipcMain.on('nastech:titlebar-theme', (_event, payload) => {
-  if (!payload || !isHexColor(payload.background) || !isHexColor(payload.foreground)) {
+  if (!payload || !isHexColor(payload.background)) {
     return
   }
 
-  rendererTitleBarTheme = {
-    background: payload.background,
-    foreground: payload.foreground
-  }
-
-  // Repaint the native (Windows/Linux) titlebar overlay on every open chat
-  // window, not just the primary — instance peers and session windows share the
-  // one app theme. applyTitleBarOverlay no-ops on the frameless pet overlay.
-  for (const win of BrowserWindow.getAllWindows()) {
-    applyTitleBarOverlay(win, getTitleBarOverlayOptions(win))
-  }
+  rendererTitleBarTheme = { background: payload.background }
 })
 
 // Pin the native appearance to the app theme (see NATIVE_THEME_CONFIG_PATH).
 ipcMain.on('nastech:native-theme', (_event, mode) => {
-  if (!THEME_SOURCES.has(mode)) {
-    return
-  }
-
-  if (nativeTheme.themeSource !== mode) {
+  if (isThemeSource(mode) && nativeTheme.themeSource !== mode) {
     nativeTheme.themeSource = mode
-    writePersistedThemeSource(mode)
+    writePersistedThemeSource(NATIVE_THEME_CONFIG_PATH, mode, e => rememberLog(`[theme] write failed: ${errorMessage(e)}`))
   }
 })
 
@@ -16385,6 +16335,14 @@ const terminalIpc = registerTerminalIpc({
 })
 
 const disposeTerminalSession = terminalIpc.disposeTerminalSession
+
+// "Execution on this computer" (nastech:user-device:*) — see user-device/ipc.ts.
+const userDeviceIpc = registerUserDeviceIpc({
+  bundledToolsDir: bundledPayload(process.resourcesPath)?.toolsDir,
+  findOnPath,
+  nastechHome: NASTECH_HOME,
+  rememberLog
+})
 
 ipcMain.handle(
   'nastech:updates:check',
@@ -16952,7 +16910,7 @@ function handleDeepLink(url) {
   }
 }
 
-routeCloudSignInToMainWindow(ipcMain, { activate: activateWindow, mainWindow: () => mainWindow })
+routeCloudSignInToMainWindow(ipcMain, { activate: activateWindow, createMainWindow: () => createWindow(), mainWindow: () => mainWindow, onSignedIn: () => nastechCloud.machines.forgetRefusedLogins(), windows: () => BrowserWindow.getAllWindows() })
 
 // Renderer calls this (via IPC) once it has mounted its deep-link listener, so
 // a link that arrived during boot/install is flushed exactly once.
@@ -17527,6 +17485,7 @@ app.on('before-quit', event => {
   // Kill open PTYs before environment teardown to avoid the node-pty#904
   // ThreadSafeFunction SIGABRT race.
   terminalIpc.disposeAllTerminalSessions()
+  userDeviceIpc.dispose()
 
   void backendShutdown.run()
 })

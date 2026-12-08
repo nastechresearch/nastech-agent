@@ -1,5 +1,5 @@
-import type { SessionWorktreesResult } from '@nastech/shared'
 import { useStore } from '@nanostores/react'
+import type { SessionWorktreesResult } from '@nastech/shared'
 import { useEffect } from 'react'
 
 import { usePaneVisible } from '@/components/pane-shell/pane-visibility'

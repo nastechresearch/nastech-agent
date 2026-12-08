@@ -15,9 +15,9 @@ import {
   getApiRequestConnection,
   getApiRequestProfile
 } from '@/api/client'
-import { nastechApi } from '@/nastech'
 import { queryClient } from '@/lib/query-client'
 import { useStoresSelector } from '@/lib/use-session-slice'
+import { nastechApi } from '@/nastech'
 
 export type GithubPrState = 'closed' | 'draft' | 'merged' | 'open'
 

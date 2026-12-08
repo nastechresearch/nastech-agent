@@ -1,6 +1,6 @@
-import type { MessagingPlatformsResponse } from '@/nastech'
 import { AlertTriangle } from '@/lib/icons'
 import { platformStatusTone } from '@/lib/platform-status'
+import type { MessagingPlatformsResponse } from '@/nastech'
 
 import { useOverviewActionsCopy } from './overview-actions-copy'
 

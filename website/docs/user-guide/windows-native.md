@@ -261,7 +261,7 @@ Nastech never sets up `nastech dashboard` or `nastech serve` to start by itself,
 nastech gateway migrate --backends --apply
 ```
 
-Run them one at a time, in the order printed; lines that start with `#` tell you what to do instead of being run. Every `nastech` command names the profile (`nastech -p default ...` for the default one), so a profile chosen with `nastech profile use` does not redirect it. Under a Nastech root other than the standard one, every `nastech` line also sets it (`$env:NASTECH_HOME='C:\Teams\nastech'; nastech -p work ...`) and the steps start with `# these lines set NASTECH_HOME for this Nastech root: run them in PowerShell, not Command Prompt`: those steps are PowerShell only. For a Task Scheduler task named `Nastech Dashboard` that runs `nastech dashboard --no-open --host 0.0.0.0 --port 9119` in the default profile, they are:
+Run them one at a time, in the order printed; lines that start with `#` tell you what to do instead of being run. Every `nastech` command names the agent (`nastech -p default ...` for the default one), so an agent chosen with `nastech profile use` does not redirect it. Under a Nastech root other than the standard one, every `nastech` line also sets it (`$env:NASTECH_HOME='C:\Teams\nastech'; nastech -p work ...`) and the steps start with `# these lines set NASTECH_HOME for this Nastech root: run them in PowerShell, not Command Prompt`: those steps are PowerShell only. For a Task Scheduler task named `Nastech Dashboard` that runs `nastech dashboard --no-open --host 0.0.0.0 --port 9119` in the default agent, they are:
 
 ```powershell
 nastech -p default webapp --build-only
@@ -375,7 +375,7 @@ Apps → Installed apps. The CLI refuses to delete package-owned code.
 :::caution User-data deletion
 Before deleting data, stop every Nastech process that uses the selected `NASTECH_HOME` and make a backup.
 Review `nastech uninstall --dry-run` before choosing a data-removal mode.
-Do not recursively delete the default data root to repair one application or profile.
+Do not recursively delete the default data root to repair one application or agent.
 A custom `NASTECH_HOME` can be elsewhere, and package removal does not remove that data.
 :::
 
@@ -403,7 +403,7 @@ You hit a shebang-script invocation that bypassed the `.cmd` shim. Nastech resol
 Your download of `install.ps1` picked up a UTF-8 BOM. The `irm | iex` form strips BOMs automatically; `[scriptblock]::Create((irm ...))` does not. Re-run with the simple `irm | iex` form, or download the script manually and save it without a BOM via `[IO.File]::WriteAllText($path, $text, (New-Object Text.UTF8Encoding $false))`.
 
 **Gateway won't stay running after restart.**
-Check `nastech gateway status` — it merges the schtasks entry, the Startup-folder shortcut (if used), and the live PID. If schtasks is registered but not running, group policy may be blocking `ONLOGON` triggers. Run `schtasks /Query /TN Nastech_Gateway /V /FO LIST` (`Nastech_Gateway_<profile>` for a named profile) to see the task's failure reason. The Startup-folder fallback engages automatically only when `schtasks` itself fails to register the task; there is no environment variable or flag to force it.
+Check `nastech gateway status` — it merges the schtasks entry, the Startup-folder shortcut (if used), and the live PID. If schtasks is registered but not running, group policy may be blocking `ONLOGON` triggers. Run `schtasks /Query /TN Nastech_Gateway /V /FO LIST` (`Nastech_Gateway_<profile>` for a named agent) to see the task's failure reason. The Startup-folder fallback engages automatically only when `schtasks` itself fails to register the task; there is no environment variable or flag to force it.
 
 **`/edit` still does nothing after setting `$env:EDITOR`.**
 You set it in the current process only; close and reopen the shell, or set it at User scope in System Properties → Environment Variables. Verify with `echo $env:EDITOR` in a new PowerShell window.

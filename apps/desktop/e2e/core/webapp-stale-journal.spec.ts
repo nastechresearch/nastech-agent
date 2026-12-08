@@ -30,7 +30,7 @@ import {
   webappLaunchLink,
   withWebapp
 } from './harness'
-import { gate, type Gate, type ScriptedProvider } from './provider'
+import { type Gate, gate, type ScriptedProvider } from './provider'
 
 const nonce = Math.random()
   .toString(36)

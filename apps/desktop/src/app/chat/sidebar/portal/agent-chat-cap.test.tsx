@@ -10,9 +10,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { $apiRequestScope } from '@/api/client'
 import { StableNavigateProvider } from '@/app/stable-navigate'
 import { RootTooltipProvider } from '@/components/ui/tooltip'
-import type { SessionInfo } from '@/nastech'
 import { en } from '@/i18n/en'
 import { createClientSessionState } from '@/lib/chat-runtime'
+import type { SessionInfo } from '@/nastech'
 import { $activeGatewayProfile } from '@/store/profile'
 import { $activeSessionId, $selectedStoredSessionId, $sessions, $unreadFinishedSessionIds } from '@/store/session'
 import { $stalledSessionIds, clearAllSessionStates, publishSessionState } from '@/store/session-states'
@@ -122,6 +122,29 @@ describe('capAgentChats', () => {
         softKeep: row => row >= 4
       })
     ).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it('does not spend limit slots on uncounted rows such as open provisional drafts', () => {
+    const rows = [
+      { id: 'draft-1', provisional: true },
+      { id: 'chat-0', provisional: false },
+      { id: 'chat-1', provisional: false },
+      { id: 'chat-2', provisional: false },
+      { id: 'chat-3', provisional: false }
+    ]
+
+    expect(
+      capAgentChats(rows, 3, row => row.provisional, {
+        uncounted: row => row.provisional
+      }).map(row => row.id)
+    ).toEqual(['draft-1', 'chat-0', 'chat-1', 'chat-2'])
+
+    // An uncounted row that is not kept is omitted without advancing the stored-chat count.
+    expect(
+      capAgentChats(rows, 3, () => false, {
+        uncounted: row => row.provisional
+      }).map(row => row.id)
+    ).toEqual(['chat-0', 'chat-1', 'chat-2'])
   })
 })
 

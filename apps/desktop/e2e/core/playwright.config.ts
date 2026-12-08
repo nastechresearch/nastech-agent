@@ -1,5 +1,5 @@
-import '../run-tmp'
 import '../fix-electron-tracing'
+import '../run-tmp'
 
 import { defineConfig } from '@playwright/test'
 

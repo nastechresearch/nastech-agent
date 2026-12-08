@@ -1,5 +1,5 @@
-import { randomUuid } from '@nastech/shared'
 import { useStore } from '@nanostores/react'
+import { randomUuid } from '@nastech/shared'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 
 import { useI18n } from '@/i18n'

@@ -7,7 +7,9 @@ from scripts.releases import lanes as lane_set
 # build is in the default set.  What stays out: windows-store (Partner Center needs the
 # MS_STORE_* credentials this fork has never had), and smoke and upgrade (they gate on a
 # signed desktop channel).
-OUT_OF_DEFAULT = {"windows-store", "smoke", "upgrade"}
+# windows-store/smoke/upgrade: signing-credential lanes (see lanes.DEFAULT).
+# linux: diagnostic AppImage lane, opt-in like upstream.
+OUT_OF_DEFAULT = {"windows-store", "smoke", "upgrade", "linux"}
 
 
 def test_the_default_ships_every_lane_this_fork_publishes():
@@ -120,7 +122,7 @@ def test_a_pre_lanes_claim_reads_only_while_it_left_macos_intel_out():
     # The legacy translation is the raw everything-but-termux set; this fork's DEFAULT is
     # narrower (no Store bundle, no unsigned-desktop smokes), so compare against the
     # translation itself, not the default.
-    assert lane_set.claim_lanes({**legacy, "includeMacosIntel": False}) == set(lane_set.NAMES) - {"termux"}
+    assert lane_set.claim_lanes({**legacy, "includeMacosIntel": False}) == set(lane_set.NAMES) - {"termux", "linux"}
     with pytest.raises(ValueError, match="invalid: it opts into macOS Intel.*no longer built"):
         lane_set.claim_lanes({**legacy, "includeMacosIntel": True})
 

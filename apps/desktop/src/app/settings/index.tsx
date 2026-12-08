@@ -12,7 +12,6 @@ import { type Translations, useI18n } from '@/i18n'
 import { DOCS_URL } from '@/lib/docs'
 import { openExternalLink } from '@/lib/external-link'
 import { triggerHaptic } from '@/lib/haptics'
-import { servedByNastechCloud } from '@/lib/nastech-cloud-host'
 import {
   Activity,
   Archive,
@@ -32,12 +31,14 @@ import {
   Search,
   Settings2,
   ShieldLock,
+  SlidersHorizontal,
   Upload,
   Wrench,
   Zap
 } from '@/lib/icons'
 import { isEditableTarget } from '@/lib/keybinds/combo'
 import { typeToFocusChar } from '@/lib/keybinds/composer-focus-keys'
+import { servedByNastechCloud } from '@/lib/nastech-cloud-host'
 import { cn } from '@/lib/utils'
 import { $commandPaletteOpen, openCommandPalettePage } from '@/store/command-palette'
 import { $activeConnectionId } from '@/store/connections'
@@ -650,6 +651,13 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
                 id: 'kview:settings',
                 label: t.settings.nav.keysSettings,
                 onSelect: () => openKeysView('settings')
+              },
+              {
+                active: activeView === 'keys' && keysView === 'custom',
+                icon: SlidersHorizontal,
+                id: 'kview:custom',
+                label: t.settings.nav.keysCustom,
+                onSelect: () => openKeysView('custom')
               }
             ],
             icon: KeyRound,
@@ -790,7 +798,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
       view={providerView}
     />
   ) : activeView === 'keys' ? (
-    <KeysSettings view={keysView} />
+    <KeysSettings onViewChange={openKeysView} view={keysView} />
   ) : activeView === 'billing' ? (
     <BillingSettings />
   ) : RedesignSettingsPage ? (

@@ -2,8 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { NastechConnection } from '@/global'
-import { getSession } from '@/nastech'
 import { createClientSessionState } from '@/lib/chat-runtime'
+import { getSession } from '@/nastech'
 import { clearSessionDraft, stashSessionDraft } from '@/store/composer'
 import { $gatewaySwitching } from '@/store/gateway-switch'
 import { $activeGatewayProfile, $profiles } from '@/store/profile'

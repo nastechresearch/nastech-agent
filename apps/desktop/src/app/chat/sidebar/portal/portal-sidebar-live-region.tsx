@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-import type { SessionInfo } from '@/nastech'
 import { type Translations, useI18n } from '@/i18n'
 import { sessionTitle } from '@/lib/chat-runtime'
+import type { SessionInfo } from '@/nastech'
 import { $interfaceMode, type InterfaceMode } from '@/store/interface-mode'
 import { $sessionDotStateById, type SessionDotState } from '@/store/session-dot-state'
 import { $sessionSubagentSummaryById } from '@/store/session-subagent-summary'

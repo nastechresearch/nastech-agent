@@ -5,7 +5,6 @@ import { type MutableRefObject, useCallback, useRef } from 'react'
 import { mergeOlderTranscriptPage } from '@/app/chat/transcript-backfill'
 import { prepareDefaultNewSession, prepareNewSessionFor } from '@/app/session/new-session-route'
 import { invalidateContextBreakdown } from '@/app/shell/hooks/use-context-breakdown'
-import { getProfiles } from '@/nastech'
 import type { Translations } from '@/i18n'
 import { translateNow } from '@/i18n/runtime'
 import { type ChatMessage, toChatMessages } from '@/lib/chat-messages'
@@ -27,6 +26,7 @@ import { isMissingRpcMethod } from '@/lib/gateway-rpc'
 import { type GuardedModelSwitchResult, surfaceModelSwitchConfirm } from '@/lib/guarded-model-switch'
 import { applyReasoningSlashResult, reasoningSlashParams } from '@/lib/reasoning-slash'
 import { setSessionYolo } from '@/lib/yolo-session'
+import { getProfiles } from '@/nastech'
 import { openCommandPalettePage } from '@/store/command-palette'
 import { markCompressDeferred } from '@/store/compaction'
 import { $composerAttachments, setComposerDraft } from '@/store/composer'
@@ -76,6 +76,7 @@ import type {
   SessionTitleResponse,
   SlashExecResponse
 } from '../../../types'
+import type { BranchTarget } from '../use-session-actions/options'
 
 import { remoteBrowserManageRefusal } from './browser-manage-refusal'
 import { adoptPreparedSubmission, preparedSubmissionKey } from './prepared-submissions'
@@ -157,7 +158,8 @@ interface SlashCommandDeps {
     text: string,
     storedSessionId?: string | null
   ) => void
-  branchCurrentSession: () => Promise<boolean>
+  // Forks the chat the command resolved against, never the foreground one.
+  branchCurrentSession: (target?: BranchTarget) => Promise<boolean>
   busyRef: MutableRefObject<boolean>
   copy: Translations['desktop']
   createBackendSessionForSend: (preview?: string | null) => Promise<string | null>
@@ -686,8 +688,15 @@ export function useSlashCommand(deps: SlashCommandDeps) {
 
           startFreshSessionDraft({ title: arg })
         },
-        branch: async () => {
-          await branchCurrentSession()
+        // Same target ladder as every other session command: a split tile's
+        // `/branch` forks the tile's chat on the tile's machine and profile, not
+        // the foreground's. Never mints a session: a bare draft has nothing to fork.
+        branch: async ({ sessionHint }) => {
+          await branchCurrentSession(
+            sessionHint
+              ? { owner: destination.owner, runtimeId: sessionHint, storedSessionId: initialStoredId }
+              : undefined
+          )
         },
         // Desktop owns the active turn, while the historical slash worker
         // only stops background terminal processes. Interrupt the exact chat

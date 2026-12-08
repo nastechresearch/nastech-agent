@@ -103,7 +103,7 @@ The kanban tools are gated by `NASTECH_KANBAN_TASK` env var the dispatcher sets 
 
 ### Cron jobs
 
-**Not specifically tested.** Cron jobs run via `cronjob` → `AIAgent.run_conversation`, the same code path as the CLI. If the cron job's config has `openai_runtime: codex_app_server` it'll run on codex. The same tool-availability rules apply — codex built-ins + plugins + MCP callback work, agent-loop tools (delegate_task, memory, session_search, todo) don't. If your cron job relies on those, scope the cron to a profile that uses the default runtime.
+**Not specifically tested.** Cron jobs run via `cronjob` → `AIAgent.run_conversation`, the same code path as the CLI. If the cron job's config has `openai_runtime: codex_app_server` it'll run on codex. The same tool-availability rules apply — codex built-ins + plugins + MCP callback work, agent-loop tools (delegate_task, memory, session_search, todo) don't. If your cron job relies on those, scope the cron to an agent that uses the default runtime.
 
 ## Trade-offs
 
@@ -369,18 +369,18 @@ nastech -p work codex-runtime migrate    # a named profile's mcp_servers
 
 This is the same migration `/model --runtime codex_app_server` runs; it is idempotent, writes atomically, and exits non-zero when the report contains errors. It writes `$CODEX_HOME/config.toml` when `CODEX_HOME` is set (see below), otherwise `~/.codex/config.toml`.
 
-## Multi-profile / multi-tenant setups
+## Multi-agent / multi-tenant setups {#multi-profile--multi-tenant-setups}
 
-By default, Nastech points the codex subprocess at `~/.codex/` regardless of which Nastech profile is active. This means `nastech -p work` and `nastech -p personal` share the same Codex auth, plugins, and config. For most users this is the right behavior — it matches what running `codex` CLI directly would do.
+By default, Nastech points the codex subprocess at `~/.codex/` regardless of which Nastech agent is active. This means `nastech -p work` and `nastech -p personal` share the same Codex auth, plugins, and config. For most users this is the right behavior — it matches what running `codex` CLI directly would do.
 
-If you want per-profile Codex isolation (separate auth, separate installed plugins, separate config), set `CODEX_HOME` explicitly per profile. The cleanest way is to point at a directory under your `NASTECH_HOME`:
+If you want per-agent Codex isolation (separate auth, separate installed plugins, separate config), set `CODEX_HOME` explicitly per agent. The cleanest way is to point at a directory under your `NASTECH_HOME`:
 
 ```bash
 # Inside the work profile, you might wrap nastech:
 CODEX_HOME=~/.nastech/profiles/work/codex nastech chat
 ```
 
-You'll need to re-run `codex login` once with that `CODEX_HOME` set so the OAuth tokens land in the profile-scoped location. After that, `nastech -p work` will operate on isolated Codex state.
+You'll need to re-run `codex login` once with that `CODEX_HOME` set so the OAuth tokens land in the agent-scoped location. After that, `nastech -p work` will operate on isolated Codex state.
 
 We don't auto-scope this because moving an existing user's `~/.codex/` would silently invalidate their Codex CLI auth — anyone who already ran `codex login` would have to re-authenticate. Opt-in feels safer than surprising users.
 

@@ -1,7 +1,7 @@
-import type { SessionInfo } from '@/nastech'
 import { type ChatMessage, chatMessageText } from '@/lib/chat-messages'
 import { sessionTitle } from '@/lib/chat-runtime'
 import { forkParentId } from '@/lib/session-branch-tree'
+import type { SessionInfo } from '@/nastech'
 
 /** Number of nested branches shown under a parent before collapsing the remainder behind "N more branches". */
 export const VISIBLE_BRANCHES_COLLAPSED = 2

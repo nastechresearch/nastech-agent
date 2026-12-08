@@ -1,4 +1,4 @@
-import { type McpServerEntry, type McpServers, isServerShape as namesAServer, normalizeEntry } from '@/lib/mcp-servers'
+import { isServerShape as namesAServer, type McpServerEntry, type McpServers, normalizeEntry } from '@/lib/mcp-servers'
 
 export const STARTER_ENTRY = { command: 'npx', args: ['-y', '@modelcontextprotocol/server-filesystem', '/path/to/dir'] }
 

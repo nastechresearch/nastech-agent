@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 
 import { ambientOwnerConnectionId } from '@/api/client'
-import { getApiRequestConnection, listAllProfileSessions, listSidebarSessions, type SessionInfo } from '@/nastech'
+import { cloudSignInRefusalOf } from '@/lib/browser-transport'
 import { sameCronSignature } from '@/lib/session-signatures'
 import {
   isMessagingSource,
@@ -9,6 +9,7 @@ import {
   MESSAGING_SESSION_SOURCE_IDS,
   normalizeSessionSource
 } from '@/lib/session-source'
+import { getApiRequestConnection, listAllProfileSessions, listSidebarSessions, type SessionInfo } from '@/nastech'
 import { nextDeltaFenceTick } from '@/store/delta-refresh-watermarks'
 import { gatewayActivationEpoch } from '@/store/gateway'
 import { currentGatewaySwitchToken, isCurrentGatewaySwitch } from '@/store/gateway-switch'
@@ -52,6 +53,7 @@ import { sessionIdsOutsideSource } from '@/store/session-live-source'
 import { messagingWindowEdge, reconcileMessagingRefresh } from '@/store/session-messaging-pages'
 import { captureSessionTombstoneGenerations } from '@/store/session-removal'
 import { $sessionTiles, $workingSessionIds, getRecentlySettledSessionIds } from '@/store/session-states'
+import { recordSessionWindows } from '@/store/session-windows'
 import {
   ensureSidebarSnapshotForScope,
   finishSidebarSnapshotRefresh,
@@ -60,6 +62,7 @@ import {
   markSidebarSnapshotLive,
   sidebarSnapshotScopeForProfile
 } from '@/store/sidebar-snapshot'
+import { windowCloudMachineParked } from '@/store/window-machine-redial'
 
 import { refreshCronJobs as refreshCronJobsStore } from '../../cron/cron-actions'
 
@@ -286,9 +289,7 @@ function shouldSurfaceSessionsLoadError(args: {
     (args.snapshot.scope !== null && isSidebarSnapshotPainted(args.snapshot.scope))
   const retryable =
     Boolean(args.scopedRetry) ||
-    Boolean(
-      args.recentsErrors?.filter(error => error.profile === undefined || !args.storage?.[error.profile]).length
-    )
+    Boolean(args.recentsErrors?.filter(error => error.profile === undefined || !args.storage?.[error.profile]).length)
 
   return provisional && retryable && (args.recentsSessions?.length ?? 0) === 0
 }
@@ -398,7 +399,10 @@ export function useSessionListActions({ profileScope }: UseSessionListActionsArg
 
       // Drop any non-messaging source the broad exclude didn't catch (custom
       // sources) — those stay in local recents, not a platform section.
-      const page = stampMessagingRowsWithListServer(result.sessions.filter(s => isMessagingSource(s.source)), listServer)
+      const page = stampMessagingRowsWithListServer(
+        result.sessions.filter(s => isMessagingSource(s.source)),
+        listServer
+      )
       const previousMessaging = $messagingSessions.get()
       const rows = dropRemovalRaced(
         dropTombstoned(
@@ -506,9 +510,10 @@ export function useSessionListActions({ profileScope }: UseSessionListActionsArg
         return
       }
 
-      const incoming = dropRemovalRaced(dropTombstoned(
-        stampMessagingRowsWithListServer(result.sessions.filter(inPlatform), listServer)
-      ), removalSnapshot)
+      const incoming = dropRemovalRaced(
+        dropTombstoned(stampMessagingRowsWithListServer(result.sessions.filter(inPlatform), listServer)),
+        removalSnapshot
+      )
 
       setMessagingListServer(listServer)
 
@@ -739,6 +744,7 @@ export function useSessionListActions({ profileScope }: UseSessionListActionsArg
 
             return sameCronSignature(prev, next) ? prev : next
           })
+          recordSessionWindows(recents.sessions, limit, recentsErrors ?? [], fetchConn)
           recordListSliceRefreshCommit('recents', {
             carriedRows: carriedRecents,
             connectionId: fetchConn,
@@ -825,7 +831,8 @@ export function useSessionListActions({ profileScope }: UseSessionListActionsArg
           // platform in the UI.
           const messagingErrors = result.messaging.errors ?? result.errors
           const messagingPage = stampMessagingRowsWithListServer(
-            (result.messaging.sessions ?? []).filter(s => isMessagingSource(s.source)), listServer
+            (result.messaging.sessions ?? []).filter(s => isMessagingSource(s.source)),
+            listServer
           )
           const previousMessaging = $messagingSessions.get()
           const messagingRows = dropRemovalRaced(
@@ -866,7 +873,11 @@ export function useSessionListActions({ profileScope }: UseSessionListActionsArg
           setMessagingTruncated(prev => (messagingErrors?.length ? prev : messagingCapped))
         }
       } catch (error) {
-        noteSnapshotFailure(owns(), surfaceEmptyError, snapshot)
+        // A refused Cloud sign-in is the one Sign in again prompt (its own notice), and a parked Cloud
+        // machine (asleep, waking) is available: neither is a list failure, never "Could not load chats".
+        if (!cloudSignInRefusalOf(error) && !windowCloudMachineParked()) {
+          noteSnapshotFailure(owns(), surfaceEmptyError, snapshot)
+        }
 
         throw error
       } finally {
@@ -878,11 +889,7 @@ export function useSessionListActions({ profileScope }: UseSessionListActionsArg
         // a newer switch owns its wipe-raised barrier. Switch generation, not
         // activation epoch, preserves release after a failed source activation;
         // an explicit owner predicate can still revoke that right.
-        if (
-          shouldPublish() &&
-          refreshSessionsRequestRef.current === requestId &&
-          isCurrentGatewaySwitch(switchToken)
-        ) {
+        if (shouldPublish() && refreshSessionsRequestRef.current === requestId && isCurrentGatewaySwitch(switchToken)) {
           setSessionsLoading(false)
         }
       }

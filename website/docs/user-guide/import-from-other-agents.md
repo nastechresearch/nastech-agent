@@ -16,7 +16,7 @@ On a fresh install, `nastech setup` checks for `~/.openclaw` (or legacy `~/.claw
 
 ## By hand
 
-Install the plugin once per profile:
+Install the plugin once per agent:
 
 ```bash
 nastech plugins install agent-importers
@@ -74,7 +74,7 @@ Claude's `Bash(npm run test:*)` prefix rules become `npm run test*` globs. Non-`
 
 ### Grok Bot
 
-Grok Bot keeps your Bots, routines and skills in its cloud account and has no export button, so each Bot exports itself. Run `nastech migrate grok-bot` (or `nastech import-agent grok-bot`): with no export yet it prints a message to paste into a Bot's chat. The Bot writes `grok-bot-export.json` (or replies with one JSON block) without changing anything; download it and run `nastech import-agent grok-bot --source <file>`. Files saved as `~/Downloads/grok-bot-export*` are found without `--source`. Repeat per Bot, into the profile that should own its work (`nastech -p <profile> ...`).
+Grok Bot keeps your Bots, routines and skills in its cloud account and has no export button, so each Bot exports itself. Run `nastech migrate grok-bot` (or `nastech import-agent grok-bot`): with no export yet it prints a message to paste into a Bot's chat. The Bot writes `grok-bot-export.json` (or replies with one JSON block) without changing anything; download it and run `nastech import-agent grok-bot --source <file>`. Files saved as `~/Downloads/grok-bot-export*` are found without `--source`. Repeat per Bot, into the Nastech agent that should own its work (`nastech -p <profile> ...`).
 
 | Grok Bot | Nastech |
 |---|---|
@@ -89,7 +89,7 @@ Routines arrive paused so they don't run twice while the Grok copy is still on: 
 
 ### OpenBot
 
-`nastech migrate openbot` (or `nastech import-agent openbot`) reads the OpenBot desktop app's local database (`openbot.db` in `~/Library/Application Support/OpenBot`, `~/.config/OpenBot` or `%APPDATA%\OpenBot`; read-only, so OpenBot can stay open) and each agent's workspace under `~/OpenBot/Agents`. Routines become paused cron jobs with the same schedule and time zone, the agent's description becomes `SOUL.md` (or memory entries), its memories go to `memories/MEMORY.md`, its workspace skills to `skills/openbot-imports/`, and MCP servers to `config.yaml` with secret-looking env vars stripped. `--bot <name>` picks agents; `nastech -p <profile> ...` gives an agent its own profile. Chats and provider accounts stay in OpenBot.
+`nastech migrate openbot` (or `nastech import-agent openbot`) reads the OpenBot desktop app's local database (`openbot.db` in `~/Library/Application Support/OpenBot`, `~/.config/OpenBot` or `%APPDATA%\OpenBot`; read-only, so OpenBot can stay open) and each agent's workspace under `~/OpenBot/Agents`. Routines become paused cron jobs with the same schedule and time zone, the agent's description becomes `SOUL.md` (or memory entries), its memories go to `memories/MEMORY.md`, its workspace skills to `skills/openbot-imports/`, and MCP servers to `config.yaml` with secret-looking env vars stripped. `--bot <name>` picks agents; `nastech -p <profile> ...` gives an OpenBot agent its own Nastech agent. Chats and provider accounts stay in OpenBot.
 
 ## What is never imported
 
@@ -120,11 +120,11 @@ Sync is prompt-free and cheap: sources whose files are unchanged are skipped by 
 
 This mirrors ChatGPT Work's *Settings > Import* automatic updates, adapted to an explicit, inspectable command instead of a background service.
 
-The manifest is per profile. A profile created with `nastech profile create <name> --clone --sync-imports` carries it over, so `nastech -p <name> import-agent --sync` keeps pulling from the same external trees (see [Profiles](./profiles.md#keep-a-clones-imported-agent-setups-synced---sync-imports)).
+The manifest is per agent. An agent created with `nastech profile create <name> --clone --sync-imports` carries it over, so `nastech -p <name> import-agent --sync` keeps pulling from the same external trees (see [Agents](./profiles.md#keep-a-clones-imported-agent-setups-synced---sync-imports)).
 
 ## Upgrading from a version with `import-agent` built in
 
 `nastech import-agent` and `nastech claw` used to ship inside Nastech core. The commands, their flags and the `import-sync.json` manifest are unchanged in the plugin:
 
-- **Profiles with a registered sync source** (an `import-sync.json`, which scheduled `--sync` runs read) get the plugin installed automatically by `nastech update`, or on the first start after updating (this honours `security.allow_lazy_installs`). If you later remove it (`nastech plugins remove agent-importers`), it stays removed.
+- **Agents with a registered sync source** (an `import-sync.json`, which scheduled `--sync` runs read) get the plugin installed automatically by `nastech update`, or on the first start after updating (this honours `security.allow_lazy_installs`). If you later remove it (`nastech plugins remove agent-importers`), it stays removed.
 - **Everyone else** installs it when they next need it: a fresh `nastech setup` that finds one of these agents offers it, and running `nastech import-agent` or `nastech claw` without the plugin prints the install command.

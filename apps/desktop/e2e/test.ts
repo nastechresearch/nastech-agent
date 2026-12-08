@@ -8,12 +8,12 @@
  * — the test should fail with the error message, not silently pass while
  * an error toast is visible on screen.
  *
- * Usage: import { test, expect } from './test' instead of
+ * Usage: import { expect, test } from './test' instead of
  * '@playwright/test'. The guard is auto-installed on every page — no
  * per-spec setup needed.
  */
 
-import { _electron, test as base, type ElectronApplication, expect, type Page } from '@playwright/test'
+import { _electron, type ElectronApplication, expect, type Page, test as base } from '@playwright/test'
 
 // Track error messages per test so afterEach can assert + report.
 const seenErrors: string[] = []

@@ -6,7 +6,7 @@ import { useI18n } from '@/i18n'
 import { distributionLabelKey } from '@/lib/distribution-label'
 import { ExternalLink } from '@/lib/external-link'
 import { shortVersion } from '@/lib/version-label'
-import { $updateStatus, sourceUpdateTrack, type SourceUpdateTrack } from '@/store/updates'
+import { $updateStatus, type SourceUpdateTrack, sourceUpdateTrack } from '@/store/updates'
 
 /**
  * Human label for an external build's runtime source: the resolution rung

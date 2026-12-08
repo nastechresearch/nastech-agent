@@ -1,3 +1,4 @@
+import { useStore } from '@nanostores/react'
 import type { ModelOptionProvider, ModelPricing, PlanUsage, PlanUsageGauge } from '@nastech/shared'
 import {
   formatUsageMultiplier,
@@ -14,7 +15,6 @@ import {
   usageTone
 } from '@nastech/shared'
 import { fuzzyRank, modelSearchText } from '@nastech/shared'
-import { useStore } from '@nanostores/react'
 import { useQuery } from '@tanstack/react-query'
 import { type ReactElement, useMemo, useRef, useState } from 'react'
 

@@ -8,8 +8,8 @@ import {
   setSessionProjectMembershipRemote
 } from '@/api/sessions'
 import type { SidebarProjectTree } from '@/app/chat/sidebar/projects/workspace-groups'
-import type { ProjectMembershipEdit, SessionInfo } from '@/nastech'
 import { isMessagingSource, normalizeSessionSource } from '@/lib/session-source'
+import type { ProjectMembershipEdit, SessionInfo } from '@/nastech'
 import { agentSidebarKey, type AgentSidebarOwner } from '@/store/agent-sidebar-preferences'
 import {
   deltaSessionExclusionKey,

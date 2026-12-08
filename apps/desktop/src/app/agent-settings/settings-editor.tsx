@@ -24,7 +24,7 @@ import type { SettingsPageProps } from '../settings/types'
 import { VaultSettings } from '../settings/vault-settings'
 
 import type { AgentRouteOwner, AgentSettingsOwner } from './data'
-import { agentSettingsLabels, type AgentSettingsLabels } from './labels'
+import { type AgentSettingsLabels, agentSettingsLabels } from './labels'
 import { useAgentSettingsEditorCopy } from './settings-copy'
 import type { AgentCapabilityCounts } from './settings-counts'
 import { AgentGeneralSettings, AgentInstructionsSettings } from './settings-general'

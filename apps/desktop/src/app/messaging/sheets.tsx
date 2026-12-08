@@ -11,6 +11,10 @@ import { Sheet, SheetCloseButton, SheetContent, SheetTitle } from '@/components/
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Tip } from '@/components/ui/tooltip'
+import { useI18n } from '@/i18n'
+import { openExternalLink } from '@/lib/external-link'
+import { ExternalLink, Trash2 } from '@/lib/icons'
+import { useRootAttribute } from '@/lib/root-attribute'
 import {
   type MessagingCatalogPlatform,
   type MessagingEnvVarInfo,
@@ -20,10 +24,6 @@ import {
   profileScopeKey,
   type TelegramOnboardingApplyResponse
 } from '@/nastech'
-import { useI18n } from '@/i18n'
-import { openExternalLink } from '@/lib/external-link'
-import { ExternalLink, Trash2 } from '@/lib/icons'
-import { useRootAttribute } from '@/lib/root-attribute'
 
 import { PageCard } from '../redesign/page-section'
 import { CREDENTIAL_CONTROL_CLASS } from '../settings/credential-key-ui'

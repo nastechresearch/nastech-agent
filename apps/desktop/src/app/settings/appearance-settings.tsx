@@ -9,7 +9,6 @@ import { SearchField } from '@/components/ui/search-field'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Slider } from '@/components/ui/slider'
 import type { DesktopMarketplaceSearchItem } from '@/global'
-import { saveNastechConfig } from '@/nastech'
 import { useWheelHandoff } from '@/hooks/use-wheel-handoff'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
@@ -17,6 +16,7 @@ import { Check, Download, Loader2, Palette, Trash2 } from '@/lib/icons'
 import { selectableCardClass } from '@/lib/selectable-card'
 import { normalize } from '@/lib/text'
 import { cn } from '@/lib/utils'
+import { saveNastechConfig } from '@/nastech'
 import { $backdrop, setBackdrop } from '@/store/backdrop'
 import { $chatTextScale, CHAT_TEXT_SCALE_PRESETS, setChatTextScale } from '@/store/chat-text-scale'
 import { $composerPopoutGesturesEnabled, setComposerPopoutGesturesEnabled } from '@/store/composer-popout'
@@ -78,7 +78,7 @@ import { $marketplaceInstalls, isUserTheme, removeUserTheme } from '@/themes/use
 
 import { setNastechConfigCache, useNastechConfigRecord } from '../hooks/use-config-record'
 
-import { appearanceAdvancedCopy, type AppearanceAdvancedCopy, readingWidthLabels } from './appearance-advanced-copy'
+import { type AppearanceAdvancedCopy, appearanceAdvancedCopy, readingWidthLabels } from './appearance-advanced-copy'
 import { AppearanceExtraSlot } from './appearance-contrib'
 import { AppearanceOverview } from './appearance-overview'
 import { appearanceOverviewCopy } from './appearance-overview-copy'
@@ -1409,7 +1409,6 @@ export function AppearanceAdvancedSettings() {
         <div id={settingElementId(ids.terminalFont)}>
           <TerminalFontSetting />
         </div>
-        <InterfaceModeSettings includeShellToggle={false} />
         <WindowDeviceRows />
         <BackdropRow />
         <FileBrowserRow />

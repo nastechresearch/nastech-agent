@@ -1,6 +1,6 @@
+import '@/app/redesign/portal-shell.css'
 import '@/app/redesign/tokens/index.css'
 import '@/styles.css'
-import '@/app/redesign/portal-shell.css'
 
 import { createRoot } from 'react-dom/client'
 

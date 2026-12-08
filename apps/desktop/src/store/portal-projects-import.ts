@@ -8,8 +8,8 @@ import {
   setSessionProjectMembershipRemote
 } from '@/api/sessions'
 import { portalProjectsCopy } from '@/app/chat/sidebar/portal/portal-projects-copy'
-import type { ProjectMembershipEdit } from '@/nastech'
 import { getRuntimeI18nLocale } from '@/i18n/runtime'
+import type { ProjectMembershipEdit } from '@/nastech'
 import { agentSidebarKey, type AgentSidebarOwner } from '@/store/agent-sidebar-preferences'
 import { notify } from '@/store/notifications'
 import {

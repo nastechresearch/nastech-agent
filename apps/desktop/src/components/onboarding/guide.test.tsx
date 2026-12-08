@@ -2,8 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { setApiRequestConnection, setApiRequestProfile } from '@/api/client'
-import type * as NastechApi from '@/nastech'
 import { enFirstRun } from '@/i18n/en_first_run'
+import type * as NastechApi from '@/nastech'
 import { $composerDraft, $freshDraftKey, mainComposerScope, setComposerDraft } from '@/store/composer'
 import { $localModelsEnabled } from '@/store/local-models-flag'
 import { $desktopOnboarding, closeManualOnboarding, startManualOnboarding } from '@/store/onboarding'

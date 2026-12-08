@@ -121,7 +121,7 @@ hook、`NASTECH_LANGFUSE_*` 环境变量和捕获模式保持不变：
 nastech plugins install langfuse
 ```
 
-已启用 `observability/langfuse` 的配置文件会在 `nastech update`（或更新后的首次启动）时自动安装并启用该插件，
+已启用 `observability/langfuse` 的智能体会在 `nastech update`（或更新后的首次启动）时自动安装并启用该插件，
 继续向同一个 Langfuse 项目发送 trace。安装、调优和捕获模式见[插件 README](https://github.com/NastechResearch/nastech-official-plugins/tree/main/langfuse)。
 
 ### Google Meet 与 Teams 会议流水线（已移至插件目录）
@@ -136,7 +136,7 @@ nastech plugins install google-meet --enable      # meet_join / meet_status / me
 nastech plugins install teams-pipeline --enable   # 基于 Graph 的 Teams 会议摘要
 ```
 
-已启用 `google_meet` 或 `teams_pipeline` 的配置文件会在 `nastech update`（或下一次 agent / gateway 启动）时
+已启用 `google_meet` 或 `teams_pipeline` 的智能体会在 `nastech update`（或下一次 agent / gateway 启动）时
 自动安装并启用对应插件。旧名称在 `plugins.enabled` / `plugins.disabled` 中继续作为别名生效。
 工具名称、`google_meet` 工具集、`nastech meet` 和 `nastech teams-pipeline` 命令、`NASTECH_MEET_*` 与
 `MSGRAPH_*` 环境变量、`platforms.teams.extra.meeting_pipeline` 配置以及已存储的数据

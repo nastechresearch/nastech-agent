@@ -1,5 +1,5 @@
-import type { NastechGateway } from '@/nastech'
 import { translateNow } from '@/i18n'
+import type { NastechGateway } from '@/nastech'
 
 export type GatewayReconnectSource = 'manual' | 'restart-followthrough'
 

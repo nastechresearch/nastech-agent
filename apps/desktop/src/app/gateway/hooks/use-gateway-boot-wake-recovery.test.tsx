@@ -2,8 +2,8 @@ import { LIVENESS_PROBE_TIMEOUT_MS, LIVENESS_REPROBE_DELAY_MS } from '@nastech/s
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { NastechGateway } from '@/nastech'
 import { createClientSessionState } from '@/lib/chat-runtime'
+import { NastechGateway } from '@/nastech'
 import { $desktopBoot } from '@/store/boot'
 import { closeSecondaryGateways, ensureGatewayForAgent } from '@/store/gateway'
 import { reconnectGateway } from '@/store/gateway-reconnect'
@@ -567,11 +567,13 @@ describe('useGatewayBoot tab-wake recovery', () => {
     const { cloudSignInIpcSentinel, unwrapCloudSignInIpc } = await import('@nastech/shared')
     const { $notifications } = await import('@/store/notifications')
     const { listenForCloudSignIn } = await import('@/lib/cloud-signin')
-    const stopListening = listenForCloudSignIn()
+    const stopListening = listenForCloudSignIn(() => undefined)
 
     const refusal = () => {
       try {
-        unwrapCloudSignInIpc(cloudSignInIpcSentinel({ connectionId: 'primary-vps', detail: 'x', reason: 'insufficient_scope' }))
+        unwrapCloudSignInIpc(
+          cloudSignInIpcSentinel({ connectionId: 'primary-vps', detail: 'x', reason: 'insufficient_scope' })
+        )
       } catch (error) {
         return error
       }
@@ -616,6 +618,41 @@ describe('useGatewayBoot tab-wake recovery', () => {
     })
     expect(mintCalls).toBe(3)
     stopListening()
+  })
+
+  // A Cloud machine as the primary, asleep or still cold-starting at app start: it is available, so
+  // the start never fails or blocks on it ("Nastech couldn't start", the connecting overlay) and
+  // never redials it by itself; the user's own reconnect is the wake.
+  it('renders the shell for a Cloud primary that cannot be reached at app start', async () => {
+    const { $connectionsRegistry } = await import('@/store/connection-registry-state')
+    $connectionsRegistry.set({
+      connections: [
+        { cloudAccountId: 'a', cloudMachineId: 'm', id: 'primary-vps', kind: 'remote', label: 'Night owl' }
+      ],
+      primary: 'primary-vps'
+    } as never)
+    const desktop = fakeDesktop()
+    desktop.getConnection.mockRejectedValue(
+      new Error('Could not reach the remote Nastech gateway while refreshing its WebSocket ticket. Try reconnecting.')
+    )
+    ;(window as { nastechDesktop?: unknown }).nastechDesktop = desktop
+
+    render(<Harness />)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000)
+    })
+
+    expect($desktopBoot.get().error).toBeNull()
+    expect($desktopBoot.get().running).toBe(false)
+    expect(desktop.getConnection).toHaveBeenCalledTimes(1)
+
+    desktop.getConnection.mockResolvedValue({ ...primaryConn, authMode: 'oauth' })
+    await act(async () => {
+      void reconnectGateway().catch(() => undefined)
+      await vi.advanceTimersByTimeAsync(1_000)
+    })
+    expect($gatewayState.get()).toBe('open')
+    $connectionsRegistry.set(null)
   })
 
   it('runs post-reconnect refreshNastechConfig and refreshSessions in parallel with independent error isolation', async () => {

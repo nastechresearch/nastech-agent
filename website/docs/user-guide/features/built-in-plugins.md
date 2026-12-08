@@ -146,7 +146,7 @@ environment variables and capture modes:
 nastech plugins install langfuse
 ```
 
-Profiles that had `observability/langfuse` enabled get the plugin installed and
+Agents that had `observability/langfuse` enabled get the plugin installed and
 enabled automatically by `nastech update` (or on the first start after updating),
 and keep tracing to the same Langfuse project. Setup, tuning and capture modes
 are documented in the [plugin's README](https://github.com/NastechResearch/nastech-official-plugins/tree/main/langfuse).
@@ -164,7 +164,7 @@ nastech plugins install google-meet --enable      # meet_join / meet_status / me
 nastech plugins install teams-pipeline --enable   # Graph-backed Teams meeting summaries
 ```
 
-Profiles that had `google_meet` or `teams_pipeline` enabled get the matching
+Agents that had `google_meet` or `teams_pipeline` enabled get the matching
 plugin installed and enabled automatically by `nastech update` (or on the next
 agent or gateway start). The old names keep working as aliases in
 `plugins.enabled` / `plugins.disabled`. Tool names, the `google_meet` toolset,
@@ -206,7 +206,7 @@ Configure Relay middleware or exporters through a standard Relay `plugins.toml`.
 
 The old `NASTECH_NEMO_RELAY_ATOF_*` and `NASTECH_NEMO_RELAY_ATIF_*` settings no longer configure exporters. When `NASTECH_NEMO_RELAY_PLUGINS_TOML` is unset, the gateway warns about remaining legacy variables and `nastech doctor` reports them. Independently discovered Relay user or system exporters still apply.
 
-**Automatic migration.** `nastech update` (and `nastech migrate relay`, or `nastech migrate relay --all-profiles` for every profile home) converts the legacy variables into `<nastech home>/relay-plugins.toml`, sets `NASTECH_NEMO_RELAY_PLUGINS_TOML` in that profile's `.env`, and comments the legacy lines out (nothing is deleted). Under a multiplexed gateway every profile home gets its own file. The generated file is validated through Relay before it is written; this is the shape it produces (note the `type = "file"` sink discriminator — a sink without it is rejected):
+**Automatic migration.** `nastech update` (and `nastech migrate relay`, or `nastech migrate relay --all-profiles` for every agent home) converts the legacy variables into `<nastech home>/relay-plugins.toml`, sets `NASTECH_NEMO_RELAY_PLUGINS_TOML` in that agent's `.env`, and comments the legacy lines out (nothing is deleted). Under a multiplexed gateway every agent home gets its own file. The generated file is validated through Relay before it is written; this is the shape it produces (note the `type = "file"` sink discriminator — a sink without it is rejected):
 
 ```toml
 version = 1

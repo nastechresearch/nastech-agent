@@ -1,6 +1,6 @@
-import { getSession, type ProfileScope, type SessionInfo } from '@/nastech'
 import { sameCronSignature } from '@/lib/session-signatures'
 import { isMessagingSource, normalizeSessionSource } from '@/lib/session-source'
+import { getSession, type ProfileScope, type SessionInfo } from '@/nastech'
 import {
   changeNoticeConnectionMatches,
   changeNoticeOwnerKey,

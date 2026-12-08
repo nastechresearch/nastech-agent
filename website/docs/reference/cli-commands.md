@@ -25,7 +25,7 @@ nastech [global-options] <command> [subcommand/options]
 | Option | Description |
 |--------|-------------|
 | `--version`, `-V` | Show version and exit. |
-| `--profile <name>`, `-p <name>` | Select which Nastech profile to use for this invocation. Overrides the sticky default set by `nastech profile use`. |
+| `--profile <name>`, `-p <name>` | Select which Nastech agent to use for this invocation. Overrides the sticky default set by `nastech profile use`. |
 | `--resume <session>`, `-r <session>` | Resume a previous session by ID or title. The keyword `latest` resumes the most recent session (workspace-scoped, same lookup as `-c`). |
 | `--continue [name]`, `-c [name]` | Resume the most recent session, or the most recent session matching a title. |
 | `--in <dir>` | Change into `<dir>` before starting or resuming. Scopes `--resume latest` / `-c` lookups to that directory's workspace and keeps the session there (skips the recorded-cwd restore). |
@@ -61,16 +61,16 @@ The install also ships `nastech-agent`, a minimal runner that sends one query an
 | `nastech auth` | Manage credentials — add, list, remove, reset, status, logout. Handles OAuth flows for Codex/Nastech/Anthropic. |
 | `nastech login` / `logout` | **Deprecated** — use `nastech auth` instead. |
 | `nastech send` | Send a one-shot message to a configured messaging platform (Telegram, Discord, Slack, Signal, SMS, …). Useful from shell scripts, cron jobs, CI hooks, and monitoring daemons — no agent loop, no LLM. |
-| `nastech peer` | Register peer Nastech gateways on other machines and DM their agents' canonical Bot Chats (`nastech peer dm <peer>[/<agent>] "…"`). The transport behind cross-machine bot-to-bot messaging. |
+| `nastech peer` | Register peer Nastech gateways on other machines and DM their agents' canonical Bot Chats (`nastech peer dm <peer>[/<agent>] "…"`). The transport behind cross-machine agent-to-agent messaging. |
 | `nastech secrets` | Manage external secret sources (currently Bitwarden Secrets Manager) for pulling API keys at process startup instead of from `~/.nastech/.env`. |
 | `nastech migrate` | Move over from another agent (`migrate grok-bot`, `migrate claude-code`, ... or bare to detect), or rewrite `config.yaml` for retired models and deprecated settings (`migrate xai`). |
-| `nastech codex-runtime` | Noninteractive counterpart of `/model --runtime`: `migrate [--dry-run] [--json]` regenerates the Nastech-managed block in `~/.codex/config.toml` for the selected profile. See [Codex app-server runtime](../user-guide/features/codex-app-server-runtime.md#running-the-migration-from-a-script). |
+| `nastech codex-runtime` | Noninteractive counterpart of `/model --runtime`: `migrate [--dry-run] [--json]` regenerates the Nastech-managed block in `~/.codex/config.toml` for the selected agent. See [Codex app-server runtime](../user-guide/features/codex-app-server-runtime.md#running-the-migration-from-a-script). |
 | `nastech status` | Show agent, auth, and platform status. |
 | `nastech usage` | Show the configured account's rate-limit windows (the `/usage` block) without a session; `--json` for scripts. |
 | `nastech cron` | Inspect and tick the cron scheduler. |
 | `nastech pause` / `nastech resume` | Global emergency stop: no new cron fires (built-in ticker, managed-cron webhook, misfire catch-up), kanban dispatch or gateway turns start until resumed. Interactive CLI, TUI and Desktop turns are gateway turns, so they are held too, and each surface shows "Nastech is paused" with the reason and "run `nastech resume`". Turns already running finish; in-flight work is never killed. |
-| `nastech kanban` | Multi-profile collaboration board (tasks, links, dispatcher). |
-| `nastech project` | Manage named, multi-folder workspaces (projects). Anchors desktop session grouping; kanban tasks linked to a project with a primary folder default to a deterministic worktree + branch. State is per-profile. |
+| `nastech kanban` | Multi-agent collaboration board (tasks, links, dispatcher). |
+| `nastech project` | Manage named, multi-folder workspaces (projects). Anchors desktop session grouping; kanban tasks linked to a project with a primary folder default to a deterministic worktree + branch. State is per-agent. |
 | `nastech webhook` | Manage dynamic webhook subscriptions for event-driven activation. |
 | `nastech hooks` | Inspect, approve, or remove shell-script hooks declared in `config.yaml`. |
 | `nastech doctor` | Diagnose config and dependency issues. |
@@ -82,6 +82,7 @@ The install also ships `nastech-agent`, a minimal runner that sends one query an
 | `nastech backup` | Back up Nastech home directory to a zip file. |
 | `nastech checkpoints` | Inspect / prune / clear `~/.nastech/checkpoints/` (the shadow store used by `/rollback`). Run with no args for a status overview. |
 | `nastech import` | Restore a Nastech backup from a zip file. |
+| `nastech cloud` | List your Nastech Cloud agents and move this Nastech into one (replace it or create a new one). |
 | `nastech logs` | View, tail, and filter agent/gateway/error log files. |
 | `nastech config` | Show, edit, migrate, and query configuration files. |
 | `nastech skin` | List, switch, and tweak display skins. |
@@ -109,7 +110,7 @@ The install also ships `nastech-agent`, a minimal runner that sends one query an
 | `nastech serve` | Start the Nastech backend server (headless; powers the desktop app and remote backends). Deprecated as a way to host chats: the gateway is the supported backend. |
 | `nastech webapp` | Open the Desktop workspace in a browser, served by the gateway. |
 | `nastech desktop` (alias `gui`) | Build and launch the native Electron desktop app. |
-| `nastech profile` | Manage profiles — multiple isolated Nastech instances. |
+| `nastech profile` | Manage agents — multiple isolated Nastech instances. |
 | `nastech completion` | Print shell completion scripts (bash/zsh/fish). |
 | `nastech --version` | Show version information. |
 | `nastech update` | Update to the latest stable release (or the selected channel) and reinstall dependencies. `--check` previews without installing; `--backup` takes a pre-pull `NASTECH_HOME` snapshot. |
@@ -126,7 +127,7 @@ Common options:
 | Option | Description |
 |--------|-------------|
 | `-q`, `--query "..."` | Seed the session with a prompt. On a real TTY the prompt is submitted **literally** as the first turn of a normal interactive session (it is never parsed as a slash command or `!` shell escape) and the session stays open — ideal for OS launchers and desktop integrations. With `--oneshot`, `-Q`, or non-TTY stdio it answers and exits. |
-| `--query-file PATH` | Read the query from a file (`-` = stdin). Nothing is shell-interpreted, so quotes, `$(...)`, and backticks arrive verbatim — use this for programmatic or untrusted message bodies (Bot Mode teammate DMs use it). Mutually exclusive with `-q`. |
+| `--query-file PATH` | Read the query from a file (`-` = stdin). Nothing is shell-interpreted, so quotes, `$(...)`, and backticks arrive verbatim — use this for programmatic or untrusted message bodies (agent-to-agent DMs in the Agents view use it). Mutually exclusive with `-q`. |
 | `--oneshot` | With `-q`/`--query-file`: answer the query and exit (the pre-0.21 single-query behavior) instead of seeding an interactive session. Implied on non-TTY stdio and by `-Q`. |
 | `-m`, `--model <model>` | Override the model for this run. |
 | `-t`, `--toolsets <csv>` | Enable a comma-separated set of toolsets. |
@@ -143,7 +144,7 @@ Common options:
 | `--pass-session-id` | Pass the session ID into the system prompt. |
 | `--ignore-user-config` | Ignore `~/.nastech/config.yaml` and use built-in defaults. Credentials in `.env` are still loaded. Only commands that leave settings alone run (chat, `acp`, `config get`/`show`/`check`, `status`, `doctor` without `--fix` or `--ack`, `gateway run`/`status`, `logs`, `sessions list`/`browse`/`export`, …); the rest, `dashboard` included, and any settings change attempted inside them, stop with an error. `gateway run` still reads its messaging-platform and `gateway:` settings from config.yaml. Config migrations wait for a normal start. Useful for isolated CI runs, reproducible bug reports, and third-party integrations. |
 | `--ignore-rules` | Skip auto-injection of `AGENTS.md`, `SOUL.md`, `.cursorrules`, persistent memory, and preloaded skills. Combine with `--ignore-user-config` for a fully isolated run. |
-| `--safe-mode` | Troubleshooting mode: disable user customizations — user config, rules/memory injection, user and third-party plugins, shell hooks, and MCP servers (implies `--ignore-user-config` and `--ignore-rules`). Bundled provider profiles still run, so their request rules apply; a broken bundled provider cannot be isolated by safe mode. The gateway freezes code defaults plus your explicit options into the session and runs the turn in an isolated worker process that never reads the profile, so a broken `config.yaml` cannot block it. Requires an explicit `--model` (there is no profile default to inherit); pair with `--provider custom --base-url <url> --api-key <key>` for a fully explicit endpoint. |
+| `--safe-mode` | Troubleshooting mode: disable user customizations — user config, rules/memory injection, user and third-party plugins, shell hooks, and MCP servers (implies `--ignore-user-config` and `--ignore-rules`). Bundled provider profiles still run, so their request rules apply; a broken bundled provider cannot be isolated by safe mode. The gateway freezes code defaults plus your explicit options into the session and runs the turn in an isolated worker process that never reads the agent's config, so a broken `config.yaml` cannot block it. Requires an explicit `--model` (there is no agent default to inherit); pair with `--provider custom --base-url <url> --api-key <key>` for a fully explicit endpoint. |
 | `--base-url <url>` / `--api-key <key>` | Explicit OpenAI-compatible endpoint and launch-only key for `--provider custom`. The key is held in the running gateway's memory for this session and never written to disk. |
 | `--source <tag>` | Session source tag for filtering (default: `cli`; one-shot runs default to `oneshot`, which pickers hide). Use `tool` for third-party integrations that should not appear in user session lists. An explicit `--source` is always stored as given, even for a one-shot run launched from inside a TUI or Desktop session. |
 | `--max-turns <N>` | Maximum tool-calling iterations per conversation turn (default: unlimited, or `agent.max_turns` in config). |
@@ -318,25 +319,25 @@ Subcommands:
 |------------|-------------|
 | `run` | Run the gateway in the foreground. Recommended for WSL, Docker, and Termux. |
 | `ensure` | Discover or request a local session runtime without installing a service or replacing an existing owner. Emits JSON; see below. |
-| `attach` | Give a local client the gateway's WebSocket URL and one single-use session ticket for this profile. Emits JSON; see below. |
+| `attach` | Give a local client the gateway's WebSocket URL and one single-use session ticket for this agent. Emits JSON; see below. |
 | `tickets` | Mint single-use HTTP and WebSocket tickets for a client that reaches the gateway over SSH. Emits JSON; see below. |
 | `start` | Start the installed systemd/launchd background service. |
 | `stop` | Stop the service (or foreground process). |
 | `restart` | Restart the service. |
 | `status` | Show service status. |
-| `list` | List **all profiles** and whether each profile's gateway is currently running (with PID where available). Handy when you run multiple profiles side-by-side and want a single overview. |
+| `list` | List **all agents** and whether each agent's gateway is currently running (with PID where available). Handy when you run multiple agents side-by-side and want a single overview. |
 | `install` | Install as a systemd (Linux) or launchd (macOS) background service. |
 | `uninstall` | Remove the installed service. |
 | `setup` | Interactive messaging-platform setup. |
-| `migrate` | Fold per-profile standalone gateways onto the one host gateway (`--multiplex`, the only mode — `nastech update` runs it automatically unless a real boundary blocks it). Re-running it converges a half-migrated host; a manifest on disk is the resume record, never a rollback (there is no `--standalone`). Runs a preflight (duplicate bot tokens, secondary port-binders without a `/p/<profile>/` ingress) and changes nothing when blocked. Flags: `--dry-run`, `-y`/`--yes`. `--backends [--json]` instead reports serve/dashboard background services and their ownership, changing no service, unit, plist or ledger (normal startup bookkeeping still runs; see [Reporting dashboard background services](../user-guide/features/web-dashboard.md#reporting-dashboard-background-services)). `--backends --apply --dry-run [--json]` prints the plan for moving this home's old dashboard/serve backend onto the gateway's Webapp on the same address, and every blocker, changing nothing (options `--address HOST:PORT`, `--keep-webapp-address`, `--force-interrupt`; see [Planning a move to the gateway](../user-guide/features/web-dashboard.md#planning-a-move-to-the-gateway-dry-run)). `--backends --apply [--yes]` moves it (asking on a terminal without `--yes`), `--backends --restore [--detach]` undoes a finished move and `--backends --status [--json]` reports the last run (more options: `--detach`, `--expect TOKEN`; exit codes 4/5 for a rolled-back / incomplete run, 7 for a `--detach` run that did not confirm, 8 when `--expect` no longer matches; see [Moving a dashboard backend to the gateway](../user-guide/features/web-dashboard.md#moving-a-dashboard-backend-to-the-gateway)). See [Migrating from per-profile gateways](../user-guide/multi-profile-gateways.md#migrating-from-per-profile-gateways). |
-| `migrate-legacy` | Remove legacy `nastech.service` units left over from pre-rename installs. Profile units (`nastech-gateway-<profile>.service`) and unrelated services are never touched. Flags: `--dry-run`, `-y`/`--yes`. |
+| `migrate` | Fold per-agent standalone gateways onto the one host gateway (`--multiplex`, the only mode — `nastech update` runs it automatically unless a real boundary blocks it). Re-running it converges a half-migrated host; a manifest on disk is the resume record, never a rollback (there is no `--standalone`). Runs a preflight (duplicate bot tokens, secondary port-binders without a `/p/<profile>/` ingress) and changes nothing when blocked. Flags: `--dry-run`, `-y`/`--yes`. `--backends [--json]` instead reports serve/dashboard background services and their ownership, changing no service, unit, plist or ledger (normal startup bookkeeping still runs; see [Reporting dashboard background services](../user-guide/features/web-dashboard.md#reporting-dashboard-background-services)). `--backends --apply --dry-run [--json]` prints the plan for moving this home's old dashboard/serve backend onto the gateway's Webapp on the same address, and every blocker, changing nothing (options `--address HOST:PORT`, `--keep-webapp-address`, `--force-interrupt`; see [Planning a move to the gateway](../user-guide/features/web-dashboard.md#planning-a-move-to-the-gateway-dry-run)). `--backends --apply [--yes]` moves it (asking on a terminal without `--yes`), `--backends --restore [--detach]` undoes a finished move and `--backends --status [--json]` reports the last run (more options: `--detach`, `--expect TOKEN`; exit codes 4/5 for a rolled-back / incomplete run, 7 for a `--detach` run that did not confirm, 8 when `--expect` no longer matches; see [Moving a dashboard backend to the gateway](../user-guide/features/web-dashboard.md#moving-a-dashboard-backend-to-the-gateway)). See [Migrating from per-agent gateways](../user-guide/multi-profile-gateways.md#migrating-from-per-profile-gateways). |
+| `migrate-legacy` | Remove legacy `nastech.service` units left over from pre-rename installs. Agent units (`nastech-gateway-<profile>.service`) and unrelated services are never touched. Flags: `--dry-run`, `-y`/`--yes`. |
 | `enroll` | Experimental: enroll this gateway with a relay connector and save relay credentials for connector-backed platforms. See [Nastech Relay](../user-guide/messaging/relay.md). |
 
 Options:
 
 | Option | Description |
 |--------|-------------|
-| `--all` | On `start` / `restart` / `stop`: act on **every profile's** gateway, not just the active `NASTECH_HOME`. Useful if you run multiple profiles side-by-side and want to restart them all after `nastech update`. |
+| `--all` | On `start` / `restart` / `stop`: act on **every agent's** gateway, not just the active `NASTECH_HOME`. Useful if you run multiple agents side-by-side and want to restart them all after `nastech update`. |
 | `-y`, `--yes` | On `stop` / `restart`: when the gateway is running chat turns, cron jobs or background delegations, the command lists them and asks `y/N` before interrupting them. `--yes` skips the question. With no terminal to ask on (scripts, cron) it refuses unless `--yes` is passed. `--interrupt` is an alias. |
 | `--detach` | On `restart`: when no gateway service is installed, start the replacement in the background (the way `nastech gateway ensure` starts one) instead of in the current terminal. The desktop app and the updater's recovery restart pass it so their short-lived restart call never becomes the gateway itself. Service, supervisor and Windows-task restarts are unchanged. |
 | `--no-supervise` | On `run`: inside the s6-overlay Docker image, opt out of auto-supervision and use pre-s6 foreground semantics — gateway runs as the container's main process with no auto-restart. No-op outside the s6 image. Equivalent to setting `NASTECH_GATEWAY_NO_SUPERVISE=1`. |
@@ -352,7 +353,7 @@ relaunch the gateway after that nonzero exit. For systemd, use
 unsuccessful exits. Without that policy, a requested restart leaves the gateway
 stopped.
 
-`nastech gateway enroll` accepts `--token`, `--connector-url`, `--gateway-id`, and `--wake-url`. It exchanges the enrollment token with the connector and writes the resulting `GATEWAY_RELAY_ID`, `GATEWAY_RELAY_SECRET`, `GATEWAY_RELAY_DELIVERY_KEY`, optional `GATEWAY_RELAY_URL`, and (when `--wake-url` is given) `GATEWAY_RELAY_WAKE_URL` values to the active profile's `.env`.
+`nastech gateway enroll` accepts `--token`, `--connector-url`, `--gateway-id`, and `--wake-url`. It exchanges the enrollment token with the connector and writes the resulting `GATEWAY_RELAY_ID`, `GATEWAY_RELAY_SECRET`, `GATEWAY_RELAY_DELIVERY_KEY`, optional `GATEWAY_RELAY_URL`, and (when `--wake-url` is given) `GATEWAY_RELAY_WAKE_URL` values to the active agent's `.env`.
 
 :::tip WSL users
 Use `nastech gateway run` instead of `nastech gateway start` — WSL's systemd support is unreliable. Wrap it in tmux for persistence: `tmux new -s nastech 'nastech gateway run'`. See [WSL FAQ](./faq.md#wsl-gateway-keeps-disconnecting-or-nastech-gateway-start-fails) for details.
@@ -360,7 +361,7 @@ Use `nastech gateway run` instead of `nastech gateway start` — WSL's systemd s
 
 ### Local runtime discovery and startup
 
-`nastech gateway ensure [--json] [--timeout 60]` discovers or starts the active profile's
+`nastech gateway ensure [--json] [--timeout 60]` discovers or starts the active agent's
 session runtime and prints one JSON object (`state`, `reason_code`, and an `endpoint` only
 once authenticated discovery reports compatible readiness; never tickets or credentials).
 It waits for an existing or starting owner instead of replacing it and never installs a
@@ -373,9 +374,9 @@ to start a replacement. Service identity checks, the home-permission policy behi
 local client that dials the gateway itself (a third-party chat UI, for example). It prints
 `ensure`'s JSON plus, once the gateway is attachable, `url` (`ws://127.0.0.1:<port>/api/ws`),
 `protocol` (`nastech-gateway-v1`), `protocols` (the WebSocket subprotocols to dial with) and
-`ticket`. The ticket is single-use, bound to the active profile, and expires 30 seconds after it
+`ticket`. The ticket is single-use, bound to the active agent, and expires 30 seconds after it
 is minted; it goes to stdout for the calling process only and is never logged. A plain call only
-discovers the gateway; `--start` starts it when none serves the profile; `--recover` discovers
+discovers the gateway; `--start` starts it when none serves the agent; `--recover` discovers
 first and starts (or replaces an older Nastech's gateway) only when it is not ready. An unmanaged
 gateway that `attach` starts (no service installed) stops itself once it has been idle for a while.
 With no gateway to attach,
@@ -389,9 +390,9 @@ over SSH and calls its HTTP API through a forwarded port. `--probe` prints
 one JSON line (`protocol`, the ticket `purposes` it mints, `windows_service_session`) and touches
 no gateway. `--serve` prints a hello line with the running gateway's endpoint, then answers each
 stdin line `{"id": ..., "purpose": "native-http"}` with one stdout line holding a single-use
-ticket, until stdin closes. A line may add `"profile": "<name>"` for another profile the same
+ticket, until stdin closes. A line may add `"profile": "<name>"` for another agent the same
 gateway serves. `{"id": ..., "purpose": "interactive"}` gets the WebSocket's ticket for a socket
-that reaches every profile the gateway serves. It never starts a gateway, and tickets go to stdout only, never to a log. The line
+that reaches every agent the gateway serves. It never starts a gateway, and tickets go to stdout only, never to a log. The line
 protocol and the client rules:
 [Gateway over SSH: client contract](../developer-guide/gateway-ssh-clients.md).
 
@@ -575,15 +576,15 @@ nastech peer stop <peer>[/<agent>] <run_id>
 nastech peer remove <name>
 ```
 
-Bot-to-bot DMs across machines. Register another Nastech gateway (any machine
+Agent-to-agent DMs across machines. Register another Nastech gateway (any machine
 running the `api_server` platform) as a *peer*, then message its agents:
 `nastech peer dm` resolves the remote agent's canonical **Bot Chat** session
 over the peer's API server, runs one agent turn there, and prints the reply
 on stdout — the cross-machine twin of the local
-`nastech -p <bot> chat --in ~ -c "Bot Chat" …` bot-messaging command.
+`nastech -p <bot> chat --in ~ -c "Bot Chat" …` agent-messaging command.
 
 `<peer>` alone targets the peer gateway's main agent;
-`<peer>/<agent>` targets a named profile on a multiplexed peer (routed via
+`<peer>/<agent>` targets a named agent on a multiplexed peer (routed via
 its `/p/<profile>/` mirror).
 
 | Subcommand | Description |
@@ -596,11 +597,11 @@ its `/p/<profile>/` mirror).
 | `stop <peer>[/<agent>] <run_id>` | Stop the exact asynchronous peer run without targeting another turn (`--json` supported). |
 | `remove <name>` | Remove a peer from the registry (the `.env` key entry is left in place). |
 
-When at least one peer is registered, the Bot Mode messaging protocol
+When at least one peer is registered, the Agents messaging protocol
 (`agent.bot_mode_protocol`) taught to every canonical Bot Chat automatically
 includes the peer roster and the `nastech peer dm` pattern, so agents discover
 cross-machine teammates without SOUL edits. See
-[Bot Mode](../user-guide/bot-mode.md).
+[Agents](../user-guide/bot-mode.md).
 
 Exit codes: `0` on success, `1` on delivery/peer failure, `2` on usage errors.
 
@@ -657,7 +658,7 @@ Common flags for migration subcommands:
 nastech codex-runtime migrate [--dry-run] [--json]
 ```
 
-Runs the `~/.codex/config.toml` migration that `/model --runtime codex_app_server` triggers, without a chat session: Nastech' `mcp_servers` (plus installed codex plugins and the `default_permissions` default) are projected into the managed block for the selected profile (`nastech -p <name> codex-runtime migrate`). User text outside the block is kept verbatim; a user-owned `[mcp_servers.<name>]` with the same name as a Nastech server is preserved and the Nastech projection for that name skipped (reported as `preserved_user_servers`). The result is validated as TOML before an atomic write; exit code is 1 when the report contains errors.
+Runs the `~/.codex/config.toml` migration that `/model --runtime codex_app_server` triggers, without a chat session: Nastech' `mcp_servers` (plus installed codex plugins and the `default_permissions` default) are projected into the managed block for the selected agent (`nastech -p <name> codex-runtime migrate`). User text outside the block is kept verbatim; a user-owned `[mcp_servers.<name>]` with the same name as a Nastech server is preserved and the Nastech projection for that name skipped (reported as `preserved_user_servers`). The result is validated as TOML before an atomic write; exit code is 1 when the report contains errors.
 
 | Flag | Description |
 |------|-------------|
@@ -830,7 +831,7 @@ the built-in, so cron is never left without a trigger. See the
 nastech kanban [--board <slug>] <action> [options]
 ```
 
-Multi-profile, multi-project collaboration board. Each install can host many boards (one per project, repo, or domain); each board is a standalone queue with its own SQLite DB and dispatcher scope. New installs start with one board called `default`, whose DB is `~/.nastech/kanban.db` for back-compat; additional boards live at `~/.nastech/kanban/boards/<slug>/kanban.db`. The gateway-embedded dispatcher sweeps every board per tick.
+Multi-agent, multi-project collaboration board. Each install can host many boards (one per project, repo, or domain); each board is a standalone queue with its own SQLite DB and dispatcher scope. New installs start with one board called `default`, whose DB is `~/.nastech/kanban.db` for back-compat; additional boards live at `~/.nastech/kanban/boards/<slug>/kanban.db`. The gateway-embedded dispatcher sweeps every board per tick.
 
 **Global flags (apply to every action below):**
 
@@ -838,7 +839,7 @@ Multi-profile, multi-project collaboration board. Each install can host many boa
 |------|---------|
 | `--board <slug>` | Operate on a specific board. Defaults to the current board (set via `nastech kanban boards switch`, the `NASTECH_KANBAN_BOARD` env var, or `default`). |
 
-**This is the human / scripting surface.** Agent workers spawned by the dispatcher drive the board through a dedicated `kanban_*` [toolset](../user-guide/features/kanban.md#how-workers-interact-with-the-board) (`kanban_show`, `kanban_complete`, `kanban_request_review`, `kanban_request_changes`, `kanban_block`, `kanban_create`, `kanban_link`, `kanban_comment`, `kanban_heartbeat`; orchestrator profiles also get `kanban_list` and `kanban_unblock`) instead of shelling to `nastech kanban`. Workers have `NASTECH_KANBAN_BOARD` pinned in their env so they physically cannot see other boards.
+**This is the human / scripting surface.** Agent workers spawned by the dispatcher drive the board through a dedicated `kanban_*` [toolset](../user-guide/features/kanban.md#how-workers-interact-with-the-board) (`kanban_show`, `kanban_complete`, `kanban_request_review`, `kanban_request_changes`, `kanban_block`, `kanban_create`, `kanban_link`, `kanban_comment`, `kanban_heartbeat`; orchestrator agents also get `kanban_list` and `kanban_unblock`) instead of shelling to `nastech kanban`. Workers have `NASTECH_KANBAN_BOARD` pinned in their env so they physically cannot see other boards.
 
 | Action | Purpose |
 |--------|---------|
@@ -869,7 +870,7 @@ Multi-profile, multi-project collaboration board. Each install can host many boa
 | `dispatch` | One dispatcher pass on the active board. Flags: `--dry-run`, `--max N`, `--failure-limit N`, `--json`. |
 | `context <id>` | Print the full context a worker would see (title + body + parent results + comments). |
 | `specify <id>` / `specify --all` | Flesh out a triage-column task into a concrete spec (title + body with goal, approach, acceptance criteria) via the auxiliary LLM, then promote it to `todo`. Flags: `--tenant` (scope `--all` to one tenant), `--author`, `--json`. Configure the model under `auxiliary.triage_specifier` in `config.yaml`. |
-| `decompose <id>` / `decompose --all` | Fan a triage-column task out into a graph of child tasks routed to specialist profiles by description. Falls back to specify-style single-task promotion when the LLM decides the task doesn't benefit from fan-out. Same flags as `specify`. Configure the decomposer model under `auxiliary.kanban_decomposer` in `config.yaml`; `kanban.orchestrator_profile` only controls who owns the root/orchestration task after fan-out. Also runs automatically every dispatcher tick when `kanban.auto_decompose: true` (the default). See [Auto vs Manual orchestration](../user-guide/features/kanban.md#auto-vs-manual-orchestration). |
+| `decompose <id>` / `decompose --all` | Fan a triage-column task out into a graph of child tasks routed to specialist agents by description. Falls back to specify-style single-task promotion when the LLM decides the task doesn't benefit from fan-out. Same flags as `specify`. Configure the decomposer model under `auxiliary.kanban_decomposer` in `config.yaml`; `kanban.orchestrator_profile` only controls who owns the root/orchestration task after fan-out. Also runs automatically every dispatcher tick when `kanban.auto_decompose: true` (the default). See [Auto vs Manual orchestration](../user-guide/features/kanban.md#auto-vs-manual-orchestration). |
 | `gc` | Remove scratch workspaces for archived tasks. |
 
 Examples:
@@ -961,7 +962,7 @@ Common failure modes + recovery are covered in [Egress proxy → Troubleshooting
 nastech project <create|list|show|add-folder|remove-folder|rename|set-primary|use|archive|restore|bind-board>
 ```
 
-Projects are human-named workspaces that can span multiple folders / repos. They anchor desktop session grouping, and a kanban task linked to a project (`nastech kanban create --project <slug>`, or a board bound to the project in the kanban dashboard) gets a deterministic worktree + branch under the project's primary folder by default (when the project has one). State is per-profile.
+Projects are human-named workspaces that can span multiple folders / repos. They anchor desktop session grouping, and a kanban task linked to a project (`nastech kanban create --project <slug>`, or a board bound to the project in the kanban dashboard) gets a deterministic worktree + branch under the project's primary folder by default (when the project has one). State is per-agent.
 
 | Subcommand | Description |
 |------------|-------------|
@@ -1011,9 +1012,9 @@ nastech webhook subscribe <name> [options]
 | `--deliver-only` | Skip the agent — deliver the rendered `--prompt` as the literal message. Zero LLM cost, sub-second delivery. Requires `--deliver` to be a real target (not `log`). |
 | `--mirror-to-session` | Also write each delivered message into the target chat's session, so replying to it in that chat has context. Off by default; only enable it for sources whose content you trust in your conversation. |
 | `--script` | Filter/transform script under `~/.nastech/scripts/`. The webhook payload is passed as JSON on stdin; JSON stdout replaces the payload, and empty stdout, `[SILENT]`, or a nonzero exit code ignores the webhook. See [Script Filters and Transforms](../user-guide/messaging/webhooks.md#script-filters-and-transforms). |
-| `--route-profile` | Bind the route to a multiplexed profile: it is then reachable only at `/p/<profile>/webhooks/<name>` and the agent runs as that profile. Validated against existing profiles; kept on update when omitted. Not the same as the global `-p/--profile`, which selects the gateway whose subscriptions file is written. See [Multi-profile gateways](../user-guide/multi-profile-gateways.md). |
+| `--route-profile` | Bind the route to a multiplexed agent: it is then reachable only at `/p/<profile>/webhooks/<name>` and the turn runs as that agent. Validated against existing agents; kept on update when omitted. Not the same as the global `-p/--profile`, which selects the gateway whose subscriptions file is written. See [Multi-agent gateways](../user-guide/multi-profile-gateways.md). |
 
-Subscriptions persist to `~/.nastech/webhook_subscriptions.json` and are hot-reloaded by the webhook adapter without a gateway restart. Re-running `subscribe` for an existing name keeps its secret, signature pin and profile binding unless you pass `--secret` / `--signature` / `--route-profile`. `nastech webhook test` signs the way the route's pin expects (V2 for `generic` and unpinned routes).
+Subscriptions persist to `~/.nastech/webhook_subscriptions.json` and are hot-reloaded by the webhook adapter without a gateway restart. Re-running `subscribe` for an existing name keeps its secret, signature pin and agent binding unless you pass `--secret` / `--signature` / `--route-profile`. `nastech webhook test` signs the way the route's pin expects (V2 for `generic` and unpinned routes).
 
 ## `nastech doctor`
 
@@ -1054,7 +1055,7 @@ Outputs a compact, plain-text summary of your entire Nastech setup. Designed to 
 |---------|---------|
 | **Header** | Nastech version, release date, git commit hash |
 | **Environment** | OS, Python version, OpenAI SDK version |
-| **Identity** | Active profile name, NASTECH_HOME path |
+| **Identity** | Active agent name, NASTECH_HOME path |
 | **Model** | Configured default model and provider |
 | **Terminal** | Backend type (local, docker, ssh, etc.) |
 | **API keys** | Presence check for all 22 provider/tool API keys |
@@ -1157,6 +1158,7 @@ Create a zip archive of your Nastech configuration, skills, sessions, and data. 
 | `-q`, `--quick` | Quick snapshot: only critical state files (config.yaml, state.db, .env, auth, cron jobs). Much faster than a full backup. |
 | `-l`, `--label <name>` | Label for the snapshot (only used with `--quick`). |
 | `-k`, `--keep <N>` | After a full backup, delete older `nastech-backup-*.zip` files in the output directory beyond the newest N (default 3; `0` keeps everything). Custom-named zips are never touched. |
+| `--routines-paused` | Every scheduled job in the archive is paused the way `nastech cron pause` pauses it (its first resume starts at its next run); this machine's own jobs keep running. Ends with `Routines paused: <count>`. The Nastech Cloud transfer (Desktop and `nastech cloud transfer`) passes it, so a cloud agent never runs a routine this machine also runs, whatever version it is on. |
 
 The backup uses SQLite's `backup()` API for safe copying, so it works correctly even when Nastech is running (WAL-mode safe).
 
@@ -1170,7 +1172,7 @@ The backup uses SQLite's `backup()` API for safe copying, so it works correctly 
 - Browser profiles: `browser-profile/` (the real-profile snapshot — copied Cookies / Login Data), `browser-profiles/` (live CDP profiles) at any depth, and `browser_profiles/` (the Browser Use CLI backend's Chromium user-data dir, with its own Login Data / Cookies) at the root of `~/.nastech` and of each `profiles/<name>/`. Credential stores that must never enter an archive; all are regenerated on the next launch.
 - Regenerable entries of `cache/` at those same roots — model/plugin catalogs, stamps, browser profiles, tool-output spill. Durable artifacts stay in: `cache/images`, `cache/audio`, `cache/videos`, `cache/documents`, `cache/screenshots` (media delivered to or received from you) and `cache/citations` (the grounded-citations ledger). A deeper `cache/` (inside a skill) is kept whole.
 - Unix sockets, devices, and symlinks — a zip cannot hold them; before they were excluded, a stray `gateway.sock` made every full backup report `Backup incomplete`.
-- `portal-recovery/` and `lost+found/` at the root of `~/.nastech` — the host's own state (Nastech Cloud's recovery snapshots, often unreadable by the agent, and the volume's `lost+found/`). `nastech import` skips them in older archives that still carry them. Same-named folders in a skill or a named profile are kept.
+- `portal-recovery/` and `lost+found/` at the root of `~/.nastech` — the host's own state (Nastech Cloud's recovery snapshots, often unreadable by the agent, and the volume's `lost+found/`). `nastech import` skips them in older archives that still carry them. Same-named folders in a skill or a named agent are kept.
 - The `nastech-agent` code itself (this is a user-data backup, not a repo snapshot).
 
 ### Examples
@@ -1243,19 +1245,19 @@ Stop the gateway before importing to avoid conflicts with running processes. `--
 
 This is how Settings ▸ [Backup & Transfer](../user-guide/backup-and-transfer.md) replaces a Nastech Cloud agent with a local one. The backup's memory, persona, skills, conversations, scheduled jobs, settings, `.env` keys and `auth.json` logins all come over. The agent keeps:
 
-- **`auth.json`** (the root's and each profile's): its own Nastech Portal sign-in (`providers.nastech`, the `nastech` credential-pool rows, and `active_provider` when either side uses Nastech). The backup's Nastech tokens are never written. `shared/nastech_auth.json`, `webapp/` (the Webapp's sign-in state), `install_id` and lock files are never taken from the backup.
+- **`auth.json`** (the root's and each agent's): its own Nastech Portal sign-in (`providers.nastech`, the `nastech` credential-pool rows, and `active_provider` when either side uses Nastech). The backup's Nastech tokens are never written. `shared/nastech_auth.json`, `webapp/` (the Webapp's sign-in state), `install_id` and lock files are never taken from the backup.
 - **`config.yaml`** (the root home's): its own top-level `model`, `providers`, `fallback_providers`, `fallback`, `auxiliary`, `nastech`, `auth`, `web`, `image_gen`, `video_gen`, `tts`, `stt`, `dashboard`, `webapp`, `cron` (scheduler settings; the jobs come from the backup), `max_concurrent_sessions` and `max_live_sessions`. Every other key comes from the backup, and the file keeps the backup's comments.
 - **`.env`** (the root home's): its own `NASTECH_*`, `NASTECH_*`, `TOOL_GATEWAY_*` and `API_SERVER_KEY` lines.
 
-Only the root home is the host's: a named profile's `config.yaml` and `.env` arrive whole, and so does any other file with those names (a skill's `templates/config.yaml`).
+Only the root home is the host's: a named agent's `config.yaml` and `.env` arrive whole, and so does any other file with those names (a skill's `templates/config.yaml`).
 
-The result is a replacement, not a merge. In the root home and in every profile the backup carries, a file the backup does not have is removed, and when the backup has no `auth.json`, `.env` or `config.yaml`, the agent's copy keeps only its host-owned part. Databases, logs and the gateway's runtime records stay. A profile that only the agent has is left exactly as it is (the import lists it). A folder the backup writes into that is a symlink refuses the import before anything is written. Messaging bot tokens come over too. A bot token answers to one running Nastech at a time, so stop the gateway on the old machine, or add `--messaging-off`.
+The result is a replacement, not a merge. In the root home and in every agent the backup carries, a file the backup does not have is removed, and when the backup has no `auth.json`, `.env` or `config.yaml`, the agent's copy keeps only its host-owned part. Databases, logs and the gateway's runtime records stay. An agent that only this side has is left exactly as it is (the import lists it). A folder the backup writes into that is a symlink refuses the import before anything is written. Messaging bot tokens come over too. A bot token answers to one running Nastech at a time, so stop the gateway on the old machine, or add `--messaging-off`.
 
-`--messaging-off` (the Desktop transfer always passes it) brings every messaging bot over switched off. In the root home and in each profile the backup carries, a bot the backup would run (`platforms.<id>.enabled: true`, or a token in `.env` with no `enabled` setting) gets `platforms.<id>.enabled: false`, the switch the **Messaging** page turns on and off, written into the restored `config.yaml`. Its token, allowlists and other settings come over unchanged, and the gateway does not connect it until you switch it on. The import prints `Messaging switched off: Telegram, Discord`. Inbound endpoints (`api_server`, `webhook`) are left alone. An undo does not pass the flag, so it puts the agent's own bots back as they were.
+`--messaging-off` (the Desktop transfer always passes it) brings every messaging bot over switched off. In the root home and in each agent the backup carries, a bot the backup would run (`platforms.<id>.enabled: true`, or a token in `.env` with no `enabled` setting) gets `platforms.<id>.enabled: false`, the switch the **Messaging** page turns on and off, written into the restored `config.yaml`. Its token, allowlists and other settings come over unchanged, and the gateway does not connect it until you switch it on. The import prints `Messaging switched off: Telegram, Discord`. Inbound endpoints (`api_server`, `webhook`) are left alone. An undo does not pass the flag, so it puts the agent's own bots back as they were.
 
-`--routines-paused` (the Desktop transfer always passes it) brings every scheduled job over paused, so a routine (a morning briefing, say) keeps running on the computer it came from and not on this one. In the root home and in each profile the backup carries, every job that could run is paused the way `nastech cron pause` pauses it, in the restored job list before it is put in place, so no scheduler tick on this agent ever sees a runnable copy; jobs that were already paused or have finished arrive as they were. A profile only the agent has keeps its jobs as they are. The import prints `Routines paused: 2` (the jobs it paused; nothing when there are none) and the job names per profile. Resume each job on the **Routines** page, or with `nastech cron resume <job>`, once you have paused it on the old computer: a copy paused this way resumes at its next scheduled time, and runs it missed while paused are not caught up (a one-shot whose time passed stays paused). An undo does not pass the flag.
+`--routines-paused` (the Desktop transfer always passes it) brings every scheduled job over paused, so a routine (a morning briefing, say) keeps running on the computer it came from and not on this one. In the root home and in each agent the backup carries, every job that could run is paused the way `nastech cron pause` pauses it, in the restored job list before it is put in place, so no scheduler tick on this agent ever sees a runnable copy; jobs that were already paused or have finished arrive as they were. An agent that exists only on this machine keeps its jobs as they are. The import prints `Routines paused: 2` (the jobs it paused; nothing when there are none) and the job names per agent. Resume each job on the **Routines** page, or with `nastech cron resume <job>`, once you have paused it on the old computer: a copy paused this way resumes at its next scheduled time, and runs it missed while paused are not caught up (a one-shot whose time passed stays paused). An undo does not pass the flag.
 
-Once the gateway has drained, and before writing anything, it backs up the agent, the memory provider's files outside the home included, to `backups/pre-transfer-<time>.zip` and prints `Undo point: <path>`. The last three are kept. To put the agent back, run `nastech import <that zip> --force --keep-host`: that restores it with the same replace rule, so files the transfer added (the backup's scheduled jobs, its skills, a profile it brought) go again. If a restore fails part-way, the next `--keep-host` import (a retry) reuses that first undo point instead of backing up the half-restored agent.
+Once the gateway has drained, and before writing anything, it backs up the agent, the memory provider's files outside the home included, to `backups/pre-transfer-<time>.zip` and prints `Undo point: <path>`. The last three are kept. To put the agent back, run `nastech import <that zip> --force --keep-host`: that restores it with the same replace rule, so files the transfer added (the backup's scheduled jobs, its skills, an agent it brought) go again. If a restore fails part-way, the next `--keep-host` import (a retry) reuses that first undo point instead of backing up the half-restored agent.
 
 Inside the Docker image the gateway owns `state.db`, so a plain `nastech import` refuses the session database while it runs. `--keep-host` asks the gateway to finish its in-flight turns and exit (the `pause-for-update` control-socket request `nastech update` uses). It first marks the gateway's s6 slot run-once so the supervisor does not restart it during the restore, then starts the slot again afterwards. If it cannot tell whether that gateway is running, it refuses. Outside a container nothing is paused; stop the gateway first, as with any import.
 
@@ -1285,13 +1287,41 @@ nastech import ~/nastech-backup-20260423.zip --force   # Overwrite without promp
 nastech import ~/nastech-backup-20260423.zip --keep-host --messaging-off --routines-paused   # Replace a cloud agent, keep its Nastech sign-in, bots arrive off, jobs paused
 ```
 
+## `nastech cloud`
+
+```bash
+nastech cloud [list|transfer|undo]
+```
+
+Moves this Nastech into a Nastech Cloud agent from the command line, the way Settings ▸ [Backup & Transfer](../user-guide/backup-and-transfer.md) does in Desktop. It uses this install's Nastech Portal sign-in. That sign-in must carry the Cloud permission: run `nastech auth add nastech` and keep **Open, create and start your Nastech Cloud machines** ticked (a sign-in from before that permission existed needs this once).
+
+| Subcommand | What it does |
+|---|---|
+| `list` (default) | Your team's Nastech Cloud agents: name, status, id. |
+| `transfer` | Backs up this Nastech, copies it to a cloud agent and restores it there with `nastech import --keep-host --messaging-off --routines-paused`. With no flag it asks which agent to replace, or whether to create a new one. |
+| `undo` | Restores a cloud agent from the undo point a transfer printed. |
+
+| Option | Description |
+|--------|-------------|
+| `transfer --agent <name or id>` | Replace this cloud agent. A stopped or sleeping one is started first. |
+| `transfer --new [name]` | Create a new cloud agent (named after this machine by default) and move into it. Nastech Portal checks your team can create one first, and the command waits for it to be running. |
+| `undo --agent <name or id> --archive <path>` | The cloud agent and the undo point to restore it from. |
+| `--yes`, `-y` | Do not ask for confirmation (`transfer`, `undo`). Required when not in a terminal. |
+
+The cloud agent backs itself up before it changes anything; the command prints that undo point, and on a restore that fails part-way it prints the `nastech cloud undo` line. The local backup it sends is deleted once copied. Messaging bots arrive switched off and scheduled jobs paused on the cloud agent, as in Desktop.
+
+```bash
+nastech cloud transfer --new my-agent --yes
+nastech cloud undo --agent my-agent --archive <the undo point the transfer printed>
+```
+
 ## `nastech logs`
 
 ```bash
 nastech logs [log_name] [options]
 ```
 
-View, tail, and filter Nastech log files. All logs are stored in `~/.nastech/logs/` (or `<profile>/logs/` for non-default profiles).
+View, tail, and filter Nastech log files. All logs are stored in `~/.nastech/logs/` (or `<profile>/logs/` for non-default agents).
 
 ### Log files
 
@@ -1485,7 +1515,7 @@ Subcommands:
 | `audit` | Re-scan installed hub skills. |
 | `uninstall` | Remove a hub-installed skill. |
 | `reset` | Un-stick a bundled skill flagged as `user_modified` by clearing its manifest entry. With `--restore`, also replaces the user copy with the bundled version. |
-| `opt-out` | Stop bundled skills from being seeded into the active profile. Writes a `.no-bundled-skills` marker so the installer, `nastech update`, and any sync skip bundled-skill seeding. Safe by default — nothing on disk is touched. With `--remove`, also deletes already-present bundled skills that are **unmodified** (user-edited, hub-installed, and hand-written skills are never removed; previews and confirms first, `--yes` to skip). |
+| `opt-out` | Stop bundled skills from being seeded into the active agent. Writes a `.no-bundled-skills` marker so the installer, `nastech update`, and any sync skip bundled-skill seeding. Safe by default — nothing on disk is touched. With `--remove`, also deletes already-present bundled skills that are **unmodified** (user-edited, hub-installed, and hand-written skills are never removed; previews and confirms first, `--yes` to skip). |
 | `opt-in` | Undo `opt-out` by removing the `.no-bundled-skills` marker so bundled skills are seeded again on the next `nastech update`. With `--sync`, re-seed immediately. |
 | `publish` | Publish a skill to a registry. |
 | `snapshot` | Export/import skill configurations. |
@@ -1740,9 +1770,9 @@ Unified plugin management — general plugins, memory providers, and context eng
 | `remove <name>` (aliases: `rm`, `uninstall`) | Remove an installed plugin. |
 | `enable <name>` | Enable a disabled plugin. |
 | `disable <name>` | Disable a plugin without removing it. |
-| `config <name>` (aliases: `configure`, `settings`) | Interactive editor for the settings a plugin declares: every `config_schema` key (saved to `plugins.entries.<id>.settings`, checked against the schema) and every `requires_env` variable (saved to the profile's `.env`). Secret values are typed masked and never displayed or written to `config.yaml`. Without a terminal it prints each setting, its current value and where it is stored. `install` run from a terminal ends by listing the new plugin's settings and asking `Edit these now?` (default No; default Yes, with the missing ones named, when a `required` setting is still empty); scripts and `NASTECH_NONINTERACTIVE` get a one-line pointer instead. |
+| `config <name>` (aliases: `configure`, `settings`) | Interactive editor for the settings a plugin declares: every `config_schema` key (saved to `plugins.entries.<id>.settings`, checked against the schema) and every `requires_env` variable (saved to the agent's `.env`). Secret values are typed masked and never displayed or written to `config.yaml`. Without a terminal it prints each setting, its current value and where it is stored. `install` run from a terminal ends by listing the new plugin's settings and asking `Edit these now?` (default No; default Yes, with the missing ones named, when a `required` setting is still empty); scripts and `NASTECH_NONINTERACTIVE` get a one-line pointer instead. |
 | `list` (alias: `ls`) | List installed plugins with enabled/disabled status. |
-| `idle-tasks [name] [--pause TASK \| --resume TASK]` | List the idle tasks plugins registered with `ctx.register_idle_task` in this profile (status, run count, last and next run, last summary or error), or pause/resume one task of the named plugin. |
+| `idle-tasks [name] [--pause TASK \| --resume TASK]` | List the idle tasks plugins registered with `ctx.register_idle_task` in this agent (status, run count, last and next run, last summary or error), or pause/resume one task of the named plugin. |
 | `doctor [path-or-id] [--ci]` | Validate a native plugin through the real manifest parser, loader, and registration path. `--ci` exits 1 on errors. |
 | `pack install <path-or-url> [--force]` | Install a plugin pack (`nastech-pack.yaml`) — a declarative set of plugins each pinned to an exact 40-character commit SHA. Shows a mandatory review screen (every plugin, source, pinned ref, declared capabilities), asks one confirmation for the pack contents, then runs ordinary pinned installs. Each plugin's declared capabilities still go through the standard per-plugin consent — a pack never bulk-grants. Partial failures are reported per plugin; exits non-zero when any plugin failed. Interactive only (no `--yes`). |
 | `pack export [--enabled-only] [--name NAME]` | Emit a pack YAML on stdout from the current install: repo + exact SHA of each git-installed plugin plus sanitized non-secret `plugins.entries` config. Local-only plugins (no git provenance) are listed as warning comments, never as installable entries. Secrets, capability grants, and `allow_*` gates are always stripped. |
@@ -1754,7 +1784,7 @@ Provider plugin selections are saved to `config.yaml`:
 
 General plugin disabled list is stored in `config.yaml` under `plugins.disabled`.
 Git installs also record only their canonical source, exact installed revision, and
-pin status in the profile-local `plugins/.install-metadata.json` sidecar. It does
+pin status in the agent-local `plugins/.install-metadata.json` sidecar. It does
 not contain plugin config, environment values, secrets, or capability grants.
 
 See [Plugins](../user-guide/features/plugins.md) and [Build a Nastech Plugin](../developer-guide/plugins/index.md).
@@ -1829,7 +1859,7 @@ TUI use for image paste: macOS `pngpaste`, then `osascript`; Windows PowerShell 
 `pwsh`); Linux `powershell.exe` under WSL, then `wl-paste` on Wayland, then `xclip`. The result is a
 PNG, except that a copied image *file* (Windows/WSL file drop) is copied as it is. The command
 reads only this machine's clipboard: it needs no running gateway and reads no session store or
-profile file, so a client whose gateway runs on another machine calls it where the user is.
+agent files, so a client whose gateway runs on another machine calls it where the user is.
 Under NixOS container mode the command runs inside the managed container, like every `nastech`
 subcommand, so it cannot see the host's clipboard and `--out` is a path inside the container.
 
@@ -1900,8 +1930,8 @@ Subcommands:
 | `repair` | Repair a malformed `state.db` schema (e.g. `table messages_fts already exists`) so hidden sessions reappear; a backup is made first. |
 | `repair-routing` | Re-attach gateway conversations stranded in session rows that lost their routing identity (a chat "jumping back in time" after a restart). Dry-run by default; `--apply` performs the adoptions (stop the gateway first); `--max-gap-seconds N` tunes the contiguity window. Only unambiguous cases are repaired. See [Sessions → Repair Stranded Gateway Sessions](../user-guide/sessions.md#repair-stranded-gateway-sessions). |
 | `repair-prompts` | Report stored system prompts provably degraded by the pre-#122822 maintenance-compaction bug. Report-only by default; `--apply` clears verified rows so the next turn rebuilds them, `--json` is machine-readable (and non-interactive when combined with `--apply`), and an explicit `session_id` is a destructive override that can clear even a healthy prompt. Rows without a readable tools[] pin, or with a memory-only pin, are reported as unverifiable and left unchanged by the scan (a resumed memory-only session re-pins its full tool surface, after which a scan can clear it). Restart a running gateway after `--apply` so repaired rows take effect. See [Sessions → Repair Degraded Stored Prompts](../user-guide/sessions.md#repair-degraded-stored-prompts). |
-| `refresh-prompts` | Make continuing sessions rebuild their stored system prompt from the current `SOUL.md`, skills and context files on their next turn, keeping conversation history and session ids. Run it after updating a profile's prompt sources. `--session ID` (id or unique prefix) limits the request to one session, `--json` prints the recorded epoch and the session count, `-p/--profile` targets another profile. Works with the gateway running (no restart needed) and survives restarts. Each refreshed session pays one prompt-cache miss. See [Sessions → Refresh Prompts After a Profile Update](../user-guide/sessions.md#refresh-prompts-after-a-profile-update). |
-| `repair-profiles` | Settle session, routing, Telegram-topic and voice-mode state that landed under the wrong profile (rows in another profile's store, labels disagreeing with the session key, parent links crossing profiles, index rows for deleted profiles). Dry-run by default; `--apply` performs the repairs after snapshotting every store (stop the gateway first); `--legacy-main rekey\|move` decides what `agent:main` rows inside a named profile's store are; `--json` for automation. See [Sessions → Repair State Crossed Between Profiles](../user-guide/sessions.md#repair-state-crossed-between-profiles). |
+| `refresh-prompts` | Make continuing sessions rebuild their stored system prompt from the current `SOUL.md`, skills and context files on their next turn, keeping conversation history and session ids. Run it after updating an agent's prompt sources. `--session ID` (id or unique prefix) limits the request to one session, `--json` prints the recorded epoch and the session count, `-p/--profile` targets another agent. Works with the gateway running (no restart needed) and survives restarts. Each refreshed session pays one prompt-cache miss. See [Sessions → Refresh Prompts After an Agent Update](../user-guide/sessions.md#refresh-prompts-after-a-profile-update). |
+| `repair-profiles` | Settle session, routing, Telegram-topic and voice-mode state that landed under the wrong agent (rows in another agent's store, labels disagreeing with the session key, parent links crossing agents, index rows for deleted agents). Dry-run by default; `--apply` performs the repairs after snapshotting every store (stop the gateway first); `--legacy-main rekey\|move` decides what `agent:main` rows inside a named agent's store are; `--json` for automation. See [Sessions → Repair State Crossed Between Agents](../user-guide/sessions.md#repair-state-crossed-between-profiles). |
 | `recover` | Offline, non-destructive recovery of a damaged `state.db` into a separate clean database. |
 | `retitle-skills` | Regenerate titles for sessions opened with a `/skill`, using what the user actually typed; lists changes unless `--apply` is passed. |
 
@@ -1991,9 +2021,9 @@ nastech serve [options]
 
 Start the Nastech **backend server** — the JSON-RPC/WebSocket gateway the [desktop app](../user-guide/desktop.md) and remote clients connect to. It is the same server `nastech dashboard` runs, but **headless**: it never opens a browser UI. The desktop app launches its own `nastech serve` backend; use this command directly when you want a headless backend on a remote host. Accepts the same `--host` / `--port` / `--insecure` / `--skip-build` / `--stop` / `--status` options as `nastech dashboard` below (a non-loopback bind engages the same auth gate). Requires the `[web]` extra; the embedded Chat socket additionally needs `[pty]` on a POSIX host.
 
-Chats a client opens over `/api/ws` run in the gateway for the same profile, which serve starts when none runs. That gateway also runs the profile's scheduled jobs and configured messaging platforms, and keeps running after serve exits when it has such work. Set `dashboard.sessions: legacy` to run them in serve's own process as before ([details](../user-guide/features/web-dashboard.md#dashboard-chats-run-in-the-gateway-dashboardsessions)). The same applies to `nastech dashboard`.
+Chats a client opens over `/api/ws` run in the gateway for the same agent, which serve starts when none runs. That gateway also runs the agent's scheduled jobs and configured messaging platforms, and keeps running after serve exits when it has such work. Set `dashboard.sessions: legacy` to run them in serve's own process as before ([details](../user-guide/features/web-dashboard.md#dashboard-chats-run-in-the-gateway-dashboardsessions)). The same applies to `nastech dashboard`.
 
-**Port conflicts:** if the requested port (default `9119`) is already held by another process (e.g. a second `nastech serve` or the gateway), the command prints a machine-readable sentinel line `BACKEND_PORT_IN_USE port=<port>` to stdout, a human hint naming the likely holder, and exits with code **75** (`EX_TEMPFAIL`) instead of a generic error — so scripts and the desktop app can tell "port occupied" apart from "backend broken". Pass `--port 0` to bind a free ephemeral port (the successful boot announces the chosen port via `NASTECH_BACKEND_READY port=<port>`). When the holder is this profile's own gateway (a host whose Webapp the gateway now serves on that address), the hint says so, that the address serves the Webapp and not the Web Dashboard's pages, and that the old command cannot start on that port (`--port <other>` runs it beside the gateway), and the exit code is **78** (`EX_CONFIG`) instead: no retry can free the port. After a backend migration has retired the old backend (`backend_migration.json` in the home), the old command gets the same exit 78 even where the operating system would allow the second bind (macOS lets `127.0.0.1:<port>` bind beside the gateway's `*:<port>`), so it never runs beside the gateway on its port (only then is the gateway asked before the bind). The sentinel line stays first. The gateway is asked only after the port is found held, so a free port starts exactly as before. A supervisor still restarts the old command on 78 unless it is told not to: a systemd unit needs `RestartPreventExitStatus=78` (`Restart=always` otherwise retries 78 as it retries 75), and a launchd job with `KeepAlive` relaunches on any exit, so unload and disable it (`launchctl bootout` and `launchctl disable`). On Windows, disable the Task Scheduler task or remove the Startup-folder entry that starts it.
+**Port conflicts:** if the requested port (default `9119`) is already held by another process (e.g. a second `nastech serve` or the gateway), the command prints a machine-readable sentinel line `BACKEND_PORT_IN_USE port=<port>` to stdout, a human hint naming the likely holder, and exits with code **75** (`EX_TEMPFAIL`) instead of a generic error — so scripts and the desktop app can tell "port occupied" apart from "backend broken". Pass `--port 0` to bind a free ephemeral port (the successful boot announces the chosen port via `NASTECH_BACKEND_READY port=<port>`). When the holder is this agent's own gateway (a host whose Webapp the gateway now serves on that address), the hint says so, that the address serves the Webapp and not the Web Dashboard's pages, and that the old command cannot start on that port (`--port <other>` runs it beside the gateway), and the exit code is **78** (`EX_CONFIG`) instead: no retry can free the port. After a backend migration has retired the old backend (`backend_migration.json` in the home), the old command gets the same exit 78 even where the operating system would allow the second bind (macOS lets `127.0.0.1:<port>` bind beside the gateway's `*:<port>`), so it never runs beside the gateway on its port (only then is the gateway asked before the bind). The sentinel line stays first. The gateway is asked only after the port is found held, so a free port starts exactly as before. A supervisor still restarts the old command on 78 unless it is told not to: a systemd unit needs `RestartPreventExitStatus=78` (`Restart=always` otherwise retries 78 as it retries 75), and a launchd job with `KeepAlive` relaunches on any exit, so unload and disable it (`launchctl bootout` and `launchctl disable`). On Windows, disable the Task Scheduler task or remove the Startup-folder entry that starts it.
 ## `nastech dashboard`
 
 ```bash
@@ -2011,41 +2041,17 @@ Launch the web dashboard to manage configuration, API keys, and sessions. For a 
 | `--no-open` | — | Don't auto-open the browser |
 | `--insecure` | off | **Deprecated / no-op.** Formerly bypassed auth on a non-loopback bind. Since the June 2026 hardening a public bind *always* requires an auth provider (password or OAuth). Bind `127.0.0.1` and tunnel to keep it local. |
 | `--skip-build` | off | Skip the web UI build step and serve the existing `dist` directly. Useful for non-interactive contexts (Windows Scheduled Tasks, CI) where pnpm isn't available. Pre-build with `cd web && pnpm run build`. |
-| `--isolated` | off | When launched from a named profile (`worker dashboard`), run a dedicated per-profile server instead of routing to the machine dashboard. It lists only that profile. Routing/ops convenience, **not** a security boundary: profiles under one OS user can read each other; isolate tenants with separate OS users or containers. |
-| `--stop` | — | Stop the running `nastech dashboard` / `nastech serve` backend **of this Nastech home** and exit (`-p <profile>` / `NASTECH_HOME` select which; backends of other profiles, other installs on the machine, and the shell you typed the command into are never touched — a backend whose owner cannot be read is left alone). SIGTERM, a 10s grace, then SIGKILL; a hosted Chat TUI that outlives its backend is stopped too (it would otherwise keep the deleted `state.db-wal` open and block the next start). Messaging-gateway bots started from the dashboard are not touched. |
-| `--status` | — | List running `nastech dashboard` / `nastech serve` processes and exit (always exit code 0). The `nastech` launcher it runs under is not listed, even when the port it names (`--port`, default `9119`) is held; when this profile's gateway serves the Webapp on that port, a line names the gateway and the Webapp's address. |
+| `--isolated` | off | When launched from a named agent (`worker dashboard`), run a dedicated per-agent server instead of routing to the machine dashboard. It lists only that agent. Routing/ops convenience, **not** a security boundary: agents under one OS user can read each other; isolate tenants with separate OS users or containers. |
+| `--stop` | — | Stop the running `nastech dashboard` / `nastech serve` backend **of this Nastech home** and exit (`-p <profile>` / `NASTECH_HOME` select which; backends of other agents, other installs on the machine, and the shell you typed the command into are never touched — a backend whose owner cannot be read is left alone). SIGTERM, a 10s grace, then SIGKILL; a hosted Chat TUI that outlives its backend is stopped too (it would otherwise keep the deleted `state.db-wal` open and block the next start). Messaging-gateway bots started from the dashboard are not touched. |
+| `--status` | — | List running `nastech dashboard` / `nastech serve` processes and exit (always exit code 0). The `nastech` launcher it runs under is not listed, even when the port it names (`--port`, default `9119`) is held; when this agent's gateway serves the Webapp on that port, a line names the gateway and the Webapp's address. |
 
 ### `nastech dashboard password`
 
-Set or change the username and password the dashboard sign-in asks for, without the interactive prompt `nastech dashboard --host 0.0.0.0` offers. It stores exactly what that prompt stores, in this Nastech home's `config.yaml` under `dashboard.basic_auth`: the username, an scrypt hash of the password (never the password itself), and a signing secret when there is none yet, so sign-ins survive restarts. It also re-enables the bundled `basic` sign-in plugin when `plugins.disabled` lists it.
-
-`-p <profile>` sets that profile's own sign-in. Dashboard sign-in belongs to the home a listener was started from, so it is used by `nastech -p <profile> dashboard --isolated` (or `serve --isolated`) and by a gateway that profile runs by itself. `nastech -p <profile> dashboard` without `--isolated` opens the machine dashboard, and a gateway that serves several profiles signs in with its own home's credentials: set those with `nastech -p default dashboard password`. When such a gateway serves the profile, the command names its home instead of a restart hint. Every command the output suggests names its home (`nastech -p default ...` for the default home, `nastech --profile <name> ...` for a profile), because after `nastech profile use <name>` a bare `nastech ...` would act on that sticky profile instead.
-
-The same sign-in works on `nastech dashboard` / `nastech serve` and on the gateway's Webapp. Each reads it when it starts, so restart a running one; the command says which one is running. A listener started with a new password ends every sign-in made with the old one. `NASTECH_DASHBOARD_BASIC_AUTH_USERNAME`, `_PASSWORD` and `_PASSWORD_HASH` override `config.yaml`: the command removes them from this home's `.env` (it names them, never their values). When that `.env` holds a quoted value over several lines (a PEM key), it removes whole assignments as the loader reads them, so a look-alike line inside another value stays and every other byte, line endings included, is written back as it was; such a file that is not UTF-8 is refused before anything is written when it has one of those keys to remove (with none, it is left alone). It refuses, before changing anything, when your administrator pins one in the managed `.env`, when the managed `config.yaml` pins `dashboard.basic_auth.password_hash` or pins the username to another name, when the checkout's own `.env` (loaded after the home's on every start of a source checkout) would supply one (judged the way the loader applies it: `${...}` expanded, and only filling gaps when the home has its own `.env`, so an empty or unresolved value overrides nothing; the command never edits that shared file), or when `dashboard.basic_auth.username` is a `${...}` reference to a key it would remove (make the username literal first). On Windows, where environment names ignore case, it also refuses when this home's `.env` or the checkout's has one of those keys spelled in another case (such as `nastech_dashboard_basic_auth_password`): it names the file, line and key (never the value); delete or rename that line, then run it again. Lines are read one at a time, so a look-alike line inside a quoted multi-line value counts too. When the environment the command runs in sets one, it warns: a gateway or backend started from that environment still signs in with that value, so unset it there too.
-
-| Option | Description |
-|--------|-------------|
-| `--username` | Username to sign in with (default: the one in effect now: this home's `.env`, else `config.yaml`, else `admin`). Spaces are refused. |
-| `--password-stdin` | Read the password from standard input, for scripts and UIs. Standard input must be a pipe or a file, not a terminal (typed text would show; leave the option out to get the hidden prompt). Only the first line counts, without its `\n` or `\r\n`; it must be UTF-8 text of at most 1024 bytes and not empty. Without this option the command asks twice on the terminal, and exits 2 when there is no terminal. |
-
-The password is never accepted as an argument, so it never appears in the process list or the shell history. Pipe it from a file or a secret store instead of typing it into a command line:
-
-```bash
-nastech dashboard password --username admin --password-stdin < /run/secrets/dashboard_password
-nastech gateway restart
-```
-
-Exit codes: `0` stored, `2` refused (no password; an empty, overlong or non-UTF-8 one; `--password-stdin` on a terminal; prompts that don't match; a username with spaces; nothing is changed), `1` the prompt was cancelled, a refusal above (an administrator pin, the checkout's `.env`, a username reference, a multi-line `.env` that is not UTF-8 and has a key to remove; nothing is changed), `config.yaml` could not be written, an overriding key could not be removed from `.env` after `config.yaml` was updated (the message names the key and the file), or the install is managed (Nix or a package manager owns its configuration).
+**Deprecated compatibility shim.** Use [`nastech webapp password`](#nastech-webapp-password) instead.
 
 ### `nastech dashboard register`
 
-Register this install as a self-hosted dashboard with your Nastech Portal account. Creates an OAuth client, writes `NASTECH_DASHBOARD_OAUTH_CLIENT_ID` into `~/.nastech/.env`, and prints how to engage the login gate. Requires being logged in (`nastech setup`).
-
-| Option | Description |
-|--------|-------------|
-| `--name` | Human-readable label for the dashboard (default: auto-generated). |
-| `--redirect-uri` | Public HTTPS OAuth redirect URI (e.g. `https://nastech.example.com/auth/callback`). Omit for localhost-only use. |
-| `--portal-url` | Override the Nastech Portal base URL for registration (default: the portal you logged into). Also settable via `NASTECH_DASHBOARD_PORTAL_URL`. |
+**Deprecated compatibility shim.** Use [`nastech webapp register`](#nastech-webapp-register) instead.
 
 ```bash
 # Default — opens browser to http://127.0.0.1:9119
@@ -2063,13 +2069,16 @@ worker dashboard
 
 ```bash
 nastech webapp [options]
+nastech webapp register [--lan | --public-url URL | --redirect-uri URI] [--name NAME] [--portal-url URL]
+nastech webapp password [--username USERNAME] [--password-stdin]
 ```
 
 Open the Nastech Desktop workspace in a normal browser. The gateway serves it on its own listener when
 `webapp.enabled` is `true` in the config ([Configuration → Webapp](../user-guide/configuration.md#webapp)).
 This command turns that on when it is off, builds the Webapp bundle when it is out of date, starts the
 gateway if it is not running, and opens a one-use sign-in link. Chats run on that gateway, the same one
-the CLI, Desktop and messaging use. See [Desktop App → Use the Desktop workspace from a browser](../user-guide/desktop.md#use-the-desktop-workspace-from-a-browser).
+the CLI, Desktop and messaging use. See [Desktop App → Use the Desktop workspace from a browser](../user-guide/desktop.md#use-the-desktop-workspace-from-a-browser)
+and [Webapp Authentication](../user-guide/features/webapp-auth.md).
 
 The link is valid for 60 seconds and works once; the browser exchanges it for the sign-in it keeps in
 that tab. Only your own OS user can get a link: the gateway answers this command over its private
@@ -2082,8 +2091,8 @@ on WSL, it prints the link for you to open. On macOS a browser can open where yo
 SSH, on the Mac's own screen): if none did, run `nastech webapp --no-open` for the link. Until it is
 used it signs a browser in as you, so keep it private.
 
-For a named profile served by the default gateway (`nastech -p work webapp`), the Webapp opens on that
-profile.
+For a named agent served by the default gateway (`nastech -p work webapp`), the Webapp opens on that
+agent.
 
 When `webapp.enabled` is `false` or unset, the command sets `webapp.enabled: true` in the gateway home's
 `config.yaml` (comments and layout stay as they are) and says so. It leaves the file alone and explains
@@ -2098,15 +2107,15 @@ and opens the Webapp. `--detach` replaces a gateway started by hand in the backg
 manager restarts its own. When that restart fails (live chats refuse it, for example), the command prints why and asks you
 to run it. `--status`, `--sign-out` and `--build-only` never change `config.yaml`.
 
-Behind the dashboard sign-in gate (`webapp.host: 0.0.0.0`, `::` or one IP address of this machine, or
+Behind the sign-in gate (`webapp.host: 0.0.0.0`, `::` or one IP address of this machine, or
 `webapp.public_url` set), the command opens the Webapp's address instead of a one-use link, where
 sign-in returns: with `webapp.public_url` set, that URL; with `webapp.host` set to an IP address, the
-address the running gateway is bound to (when Web Access Start registered Nastech sign-in for another
+address the running gateway is bound to (when Nastech sign-in was registered for another
 address, the command says that sign-in cannot finish there instead of opening that address); on the
-LAN, the address Web Access Start registered Nastech sign-in for (`webapp/sign-in-registration.json`),
+LAN, the address `nastech webapp register` or Web Access Start registered Nastech sign-in for (`webapp/sign-in-registration.json`),
 while it is still this machine's LAN address and the Webapp's port; otherwise the loopback address,
 which serves a password provider or sign-in set up by
-hand for it. You sign in there with your dashboard account. On an IP address, `--status` prints
+hand for it. You sign in there with your configured sign-in provider. On an IP address, `--status` prints
 `Serving at http://<address>:<port> (this machine's own clients use http://127.0.0.1:<port>)` for the
 address the gateway is bound to, and names a different `webapp.host` in `config.yaml` that the gateway
 serves after a restart. When the gateway cannot
@@ -2116,7 +2125,7 @@ exception: this command builds it, and the running gateway serves it at once.
 
 | Option | Description |
 |--------|-------------|
-| `--host <address>` | Serve the Webapp on this address, saved as `webapp.host` (default `127.0.0.1`): `127.0.0.1`, `::1`, `localhost`, `0.0.0.0`, `::` or one IP address of this machine. An address beyond this machine puts the Webapp behind the dashboard sign-in, and the gateway keeps it off until a sign-in provider is set (`nastech dashboard password`); `nastech webapp --host 127.0.0.1` moves it back |
+| `--host <address>` | Serve the Webapp on this address, saved as `webapp.host` (default `127.0.0.1`): `127.0.0.1`, `::1`, `localhost`, `0.0.0.0`, `::` or one IP address of this machine. An address beyond this machine puts the Webapp behind the sign-in gate, and the gateway keeps it off until a sign-in provider is set (`nastech webapp register` or `nastech webapp password`); `nastech webapp --host 127.0.0.1` moves it back |
 | `--port <port>` | Serve the Webapp on this port, saved as `webapp.port` (default `9120`) |
 | `--no-open` | Print the one-use link (or, behind the sign-in gate, the address) instead of opening a browser |
 | `--skip-build` | Use the existing `apps/desktop/dist-webapp` as is |
@@ -2124,6 +2133,69 @@ exception: this command builds it, and the running gateway serves it at once.
 | `--build-only` | Build the bundle and stop |
 | `--status` | Show whether the running gateway serves the Webapp, and at which address |
 | `--sign-out` | Sign out every browser: tabs a link signed in need a new link, and behind the sign-in gate every login must sign in again; the account tokens those logins held stop working on the Webapp too. Native apps that signed in on their own stay signed in. Their connections close and the command reports how many. Waits for a gateway that is still starting; with none running, replaces the stored credential |
+
+### `nastech webapp register`
+
+Register the Webapp with Nastech Portal for remote sign-in. Stores the Webapp's own OAuth client in
+`<gateway_home>/webapp/sign-in-registration.json` (never touching `NASTECH_DASHBOARD_OAUTH_CLIENT_ID`
+in `.env`). Requires being logged into Nastech Portal (`nastech auth add nastech` or `nastech setup --portal`).
+See [Webapp Authentication → Nastech Research](../user-guide/features/webapp-auth.md#nastech-research).
+
+| Option | Description |
+|--------|-------------|
+| `--lan` | Register for LAN / Tailscale access (`http://<ip>:<port>/auth/callback`). Sets `webapp.enabled: true` and `webapp.host: 0.0.0.0` (preserving an existing specific IP), and clears `webapp.public_url`. |
+| `--public-url URL` | Register `<public_url>/auth/callback` for a reverse proxy or tunnel. Sets `webapp.enabled: true` and `webapp.public_url`. |
+| `--redirect-uri URI` | Register an explicit `http(s)://.../auth/callback` callback URL. Also sets `webapp.public_url` for non-loopback `https://` callbacks. |
+| `--name NAME` | Optional human-readable label in Nastech Portal. |
+| `--portal-url URL` | Optional Nastech Portal base URL override. |
+
+Without a target flag (`--lan`, `--public-url`, or `--redirect-uri`), `nastech webapp register`
+auto-detects from `webapp.public_url`, else a specific `webapp.host`, else this machine's LAN IPv4
+address + `webapp.port`.
+
+```bash
+# Register for LAN / Tailscale access
+nastech webapp register --lan
+nastech webapp --host 0.0.0.0
+
+# Register behind an HTTPS reverse proxy or tunnel
+nastech webapp register --public-url https://nastech.example.com
+nastech webapp --host 0.0.0.0
+```
+
+### `nastech webapp password`
+
+Set or change the username and password for Webapp sign-in. Writes `username`, an scrypt
+`password_hash` (never plaintext), and a signing `secret` (when missing) to this Nastech home's
+`config.yaml` under `dashboard.basic_auth`, and re-enables the bundled `basic` plugin if
+`plugins.disabled` lists it. See [Webapp Authentication → Username and password](../user-guide/features/webapp-auth.md#username-password).
+
+`-p <profile>` sets a standalone agent's own sign-in. A gateway that serves several agents signs
+in with its own home's credentials: set those with `nastech -p default webapp password`. Each gateway
+reads credentials at startup, so restart a running gateway (`nastech gateway restart`) after changing
+the password; starting with a new password invalidates all earlier sign-ins. Overriding
+`NASTECH_DASHBOARD_BASIC_AUTH_USERNAME`, `_PASSWORD`, and `_PASSWORD_HASH` keys in this home's `.env`
+are removed automatically (names are printed, never values).
+
+| Option | Description |
+|--------|-------------|
+| `--username USERNAME` | Username to sign in with (default: existing configured username, else `admin`). Spaces are refused. |
+| `--password-stdin` | Read the password from the first line of stdin (for scripts, containers, and services). Stdin must be a pipe or file, not a terminal; UTF-8, max 1024 bytes, non-empty. Without this flag, prompts twice on the terminal with echo disabled. |
+
+The password is never accepted as a command-line argument so it stays out of process lists and shell history:
+
+```bash
+# Interactive prompt
+nastech webapp password --username admin
+
+# Non-interactive from a secret file
+nastech webapp password --username admin --password-stdin < /run/secrets/webapp_password
+nastech gateway restart
+```
+
+Exit codes: `0` stored, `2` invalid input (empty/overlong/non-UTF-8 password, `--password-stdin` on a
+terminal, mismatched prompts, username with spaces; nothing changed), `1` prompt cancelled, managed
+config refusal (Nix/admin pin or checkout `.env` override), or write error.
 
 ```bash
 # Turn it on and open it (restarts a running gateway once when needed)
@@ -2139,22 +2211,22 @@ nastech webapp --port 9200
 nastech profile <subcommand>
 ```
 
-Manage profiles — multiple isolated Nastech instances, each with its own config, sessions, skills, and home directory.
+Manage agents — multiple isolated Nastech instances, each with its own config, sessions, skills, and home directory.
 
 | Subcommand | Description |
 |------------|-------------|
-| `list` | List all profiles. |
-| `use <name>` | Set a sticky default profile. |
-| `create <name> [--clone] [--clone-all] [--clone-from <source>] [--no-alias] [--isolated-auth] [--no-credentials]` | Create a new profile. By default it gets the active profile's API keys (bot tokens left out) and model and shares the default profile's logins (from a named profile, that profile's logins are copied instead). `--isolated-auth` copies the logins instead; `--no-credentials` copies none of these. `--clone` copies config, `.env`, `SOUL.md`, skills, and the curated `MEMORY.md`/`USER.md` memory files from the active profile. `--clone-all` copies all state. `--clone-from` specifies a source profile and implies config clone unless paired with `--clone-all`. |
-| `delete <name> [-y]` | Delete a profile. |
-| `show <name>` | Show profile details (home directory, config, etc.). |
-| `alias <name> [--remove] [--name NAME]` | Manage wrapper scripts for quick profile access. |
-| `rename <old> <new>` | Rename a profile. |
-| `export <name> [-o FILE]` | Export a profile to a `.tar.gz` archive (local backup). |
-| `import <archive> [--name NAME]` | Import a profile from a `.tar.gz` archive (local restore). |
-| `install <source> [--name N] [--alias] [--force] [-y]` | Install a profile distribution from a git URL or local directory. |
+| `list` | List all agents. |
+| `use <name>` | Set a sticky default agent. |
+| `create <name> [--clone] [--clone-all] [--clone-from <source>] [--no-alias] [--isolated-auth] [--no-credentials]` | Create a new agent. By default it gets the active agent's API keys (bot tokens left out) and model and shares the default agent's logins (from a named agent, that agent's logins are copied instead). `--isolated-auth` copies the logins instead; `--no-credentials` copies none of these. `--clone` copies config, `.env`, `SOUL.md`, skills, and the curated `MEMORY.md`/`USER.md` memory files from the active agent. `--clone-all` copies all state. `--clone-from` specifies a source agent and implies config clone unless paired with `--clone-all`. |
+| `delete <name> [-y]` | Delete an agent. |
+| `show <name>` | Show agent details (home directory, config, etc.). |
+| `alias <name> [--remove] [--name NAME]` | Manage wrapper scripts for quick agent access. |
+| `rename <old> <new>` | Rename an agent. |
+| `export <name> [-o FILE]` | Export an agent to a `.tar.gz` archive (local backup). |
+| `import <archive> [--name NAME]` | Import an agent from a `.tar.gz` archive (local restore). |
+| `install <source> [--name N] [--alias] [--force] [-y]` | Install an agent distribution from a git URL or local directory. |
 | `update <name> [--force-config] [-y]` | Re-pull a distribution; preserves user data (memories, sessions, auth). |
-| `info <name>` | Show a profile's distribution manifest (version, requirements, source). |
+| `info <name>` | Show an agent's distribution manifest (version, requirements, source). |
 
 Examples:
 
@@ -2177,7 +2249,7 @@ nastech -p work chat -q "Hello from work profile"
 nastech completion [bash|zsh|fish]
 ```
 
-Print a shell completion script to stdout. Source the output in your shell profile for tab-completion of Nastech commands, subcommands, and profile names.
+Print a shell completion script to stdout. Source the output in your shell profile for tab-completion of Nastech commands, subcommands, and agent names.
 
 Examples:
 
@@ -2228,7 +2300,7 @@ external update owner. See [Updating & Uninstalling](../getting-started/updating
 
 `nastech update` follows this installation's update channel. A source checkout of the official repository defaults to `stable`, the latest published `vX.Y.Z` GitHub release at its exact commit; forks and mirrors default to `main`. To follow every commit on `main` instead, run `nastech update --set-channel main`; `nastech update --set-channel stable` switches back. On the `main` channel, a checkout on another branch may be switched to the update branch before pulling. Commit branch work before updating when you want to keep it outside the update autostash flow.
 
-After an update, when this profile still runs an old `nastech dashboard` / `nastech serve` backend, `nastech update` prints one paragraph naming it and the command that shows the move to the gateway without changing anything: `nastech -p <profile> gateway migrate --backends --apply --dry-run` (`nastech -p default` for the default profile). When `NASTECH_HOME` names a root other than the platform default (such as `/srv/team-nastech`), the command pins it, because `-p` looks profiles up under the shell's own `NASTECH_HOME`: `NASTECH_HOME=/srv/team-nastech nastech -p default ...`, or `$env:NASTECH_HOME='C:\team-nastech'; nastech -p default ...` in PowerShell; a home that is not a profile is named the same way with its own path (see [Planning a move to the gateway](../user-guide/features/web-dashboard.md#planning-a-move-to-the-gateway-dry-run) and [Moving a dashboard backend to the gateway](../user-guide/features/web-dashboard.md#moving-a-dashboard-backend-to-the-gateway)). The paragraph also says that a move makes the address serve the Webapp, that the Web Dashboard's pages are not served at that address, and that the dry run lists what changes (see [What changes in the browser](../user-guide/features/web-dashboard.md#what-changes-in-the-browser)). The paragraph is only a notice: it never stops, restarts, migrates or prompts. A backend the update did not restart may still run a Nastech older than v2026.7.30, which has no `/api/health`: the dry run then says to restart it with the updated nastech first. The update looks for such a backend (the way `nastech gateway migrate --backends` reports them) only when it already met a serve/dashboard backend of this profile (not a Desktop's, not another profile's) while restarting services, so an update without one prints and runs exactly what it did before. Once a backend migration has stopped the old backend (`backend_migration.json` in the home, also when that file cannot be read), the update's dashboard restart leaves a stopped `nastech-dashboard.service` stopped.
+After an update, when this agent still runs an old `nastech dashboard` / `nastech serve` backend, `nastech update` prints one paragraph naming it and the command that shows the move to the gateway without changing anything: `nastech -p <profile> gateway migrate --backends --apply --dry-run` (`nastech -p default` for the default agent). When `NASTECH_HOME` names a root other than the platform default (such as `/srv/team-nastech`), the command pins it, because `-p` looks agents up under the shell's own `NASTECH_HOME`: `NASTECH_HOME=/srv/team-nastech nastech -p default ...`, or `$env:NASTECH_HOME='C:\team-nastech'; nastech -p default ...` in PowerShell; a home that is not an agent is named the same way with its own path (see [Planning a move to the gateway](../user-guide/features/web-dashboard.md#planning-a-move-to-the-gateway-dry-run) and [Moving a dashboard backend to the gateway](../user-guide/features/web-dashboard.md#moving-a-dashboard-backend-to-the-gateway)). The paragraph also says that a move makes the address serve the Webapp, that the Web Dashboard's pages are not served at that address, and that the dry run lists what changes (see [What changes in the browser](../user-guide/features/web-dashboard.md#what-changes-in-the-browser)). The paragraph is only a notice: it never stops, restarts, migrates or prompts. A backend the update did not restart may still run a Nastech older than v2026.7.30, which has no `/api/health`: the dry run then says to restart it with the updated nastech first. The update looks for such a backend (the way `nastech gateway migrate --backends` reports them) only when it already met a serve/dashboard backend of this agent (not a Desktop's, not another agent's) while restarting services, so an update without one prints and runs exactly what it did before. Once a backend migration has stopped the old backend (`backend_migration.json` in the home, also when that file cannot be read), the update's dashboard restart leaves a stopped `nastech-dashboard.service` stopped.
 
 | Option | Description |
 |--------|-------------|
@@ -2238,7 +2310,7 @@ After an update, when this profile still runs an old `nastech dashboard` / `nast
 | `--branch NAME` | Select a source branch for this invocation; takes precedence over source channel selection. |
 | `--gateway` | Internal mode used by the messaging `/update` command. Uses file-based IPC for prompts and progress streaming instead of reading from terminal stdin. Not a gateway restart flag. |
 | `--check` | Check whether an update is available without pulling, installing dependencies, or restarting anything. |
-| `--plan` | Print the update plan and exit without changing anything: install kind (git/Docker/Nix/apt), every running Nastech service across all profiles with its supervisor and running code version, and how each will be restarted. On image- or package-managed installs, reports the correct external update command instead. Read-only. |
+| `--plan` | Print the update plan and exit without changing anything: install kind (git/Docker/Nix/apt), every running Nastech service across all agents with its supervisor and running code version, and how each will be restarted. On image- or package-managed installs, reports the correct external update command instead. Read-only. |
 | `--no-backup` | Skip all pre-update backups for this run (both the quick state snapshot and the full zip), regardless of `updates.pre_update_backup`. |
 | `--backup` | Force a **full** pre-update backup for this run: the quick state snapshot plus a complete zip of `NASTECH_HOME` (config, auth, sessions, skills, pairing data). The default mode is `quick` — a lightweight state snapshot only. Set the permanent mode via `updates.pre_update_backup: quick | full | off` in `config.yaml`. |
 | `--yes`, `-y` | Assume yes for interactive prompts such as config migration and stash restore. API-key entry is skipped; run `nastech config migrate` separately for those. |
@@ -2246,9 +2318,9 @@ After an update, when this profile still runs an old `nastech dashboard` / `nast
 
 Additional behavior:
 
-- **Gateway restart.** After a successful update, Nastech attempts to restart all running gateway profiles of the home being updated (its root and every `profiles/<name>` under it) automatically so they pick up the new code. Gateways and `nastech-gateway*` services that belong to a different `NASTECH_HOME` on the same machine — another install, or a scratch home running `nastech update` — are named in the output and left alone. Use `nastech gateway restart` when you want to restart a gateway without applying an update.
-- **Restart-phase recovery.** If the in-process restart phase aborts while importing the freshly pulled tree, supervised gateway profiles are retried through a clean Python process. Only restarts independently confirmed by systemd (`systemctl --user is-active`) are reported as verified; a relaunch that merely exited 0 is recorded as `relaunch_attempted` and the restart stays owed (a `gateway_restart` follow-up; the update itself still exits 0 because the code is in place). Manual gateways and serve/dashboard runtimes are never killed without a relaunch authority; they are recorded as skipped with a reason and remain in the incomplete-update report with the exact restart command.
-- **Update receipts + fleet version check.** Every run writes a machine-readable receipt to `~/.nastech/logs/update_receipts/` in the root Nastech home, even from a sticky profile (pre-update fleet plan, steps, skips with reasons, restart outcome, follow-ups; `latest-update.json` points at the newest update and reads `running` while one is in progress; `latest.json` names the newest receipt of any kind, PM syncs included). After the restart phase the updater verifies each live gateway's running code against the updated checkout and prints a per-profile version matrix. A gateway still on pre-update code does not fail the update once the new code is in place: the update prints a `⚠` line with the exact restart command, exits 0, records a `gateway_restart` follow-up, and keeps the restart owed — every CLI start warns about it and the next `nastech update` retries it.
+- **Gateway restart.** After a successful update, Nastech attempts to restart the running gateways of every agent in the home being updated (its root and every `profiles/<name>` under it) automatically so they pick up the new code. Gateways and `nastech-gateway*` services that belong to a different `NASTECH_HOME` on the same machine — another install, or a scratch home running `nastech update` — are named in the output and left alone. Use `nastech gateway restart` when you want to restart a gateway without applying an update.
+- **Restart-phase recovery.** If the in-process restart phase aborts while importing the freshly pulled tree, supervised agent gateways are retried through a clean Python process. Only restarts independently confirmed by systemd (`systemctl --user is-active`) are reported as verified; a relaunch that merely exited 0 is recorded as `relaunch_attempted` and the restart stays owed (a `gateway_restart` follow-up; the update itself still exits 0 because the code is in place). Manual gateways and serve/dashboard runtimes are never killed without a relaunch authority; they are recorded as skipped with a reason and remain in the incomplete-update report with the exact restart command.
+- **Update receipts + fleet version check.** Every run writes a machine-readable receipt to `~/.nastech/logs/update_receipts/` in the root Nastech home, even from a sticky agent (pre-update fleet plan, steps, skips with reasons, restart outcome, follow-ups; `latest-update.json` points at the newest update and reads `running` while one is in progress; `latest.json` names the newest receipt of any kind, PM syncs included). After the restart phase the updater verifies each live gateway's running code against the updated checkout and prints a per-agent version matrix. A gateway still on pre-update code does not fail the update once the new code is in place: the update prints a `⚠` line with the exact restart command, exits 0, records a `gateway_restart` follow-up, and keeps the restart owed — every CLI start warns about it and the next `nastech update` retries it.
 - **Local source changes.** For git installs, dirty tracked files are auto-stashed before branch checkout or pull, together with any untracked file at a path the update adds. Other untracked files and folders stay where they are, untouched, because they cannot block the update. Interactive terminal updates ask "Keep these changes after updating?" before anything is stashed: yes stashes them and puts them back after the pull, no deletes them right away, so no stash entry is left behind. A run with nothing to pull does not ask. Non-interactive updates restore it by default; set `updates.non_interactive_local_changes: discard` only on managed installs where local source edits should be thrown away after a successful pull. If stash restore conflicts or the pull fails, the stash is left in place for manual recovery.
 - **npm lockfile churn.** Before stashing or switching branches, Nastech makes a best-effort cleanup of tracked `package-lock.json` diffs that npm installs leave in the npm projects (the WhatsApp bridge and the Photon sidecar). `pnpm-lock.yaml` is never reverted: installs do not rewrite it. Commit or manually stash intentional lockfile edits before running `nastech update`.
 - **Pairing data snapshot.** Even when `--backup` is off, `nastech update` takes a lightweight snapshot of `~/.nastech/pairing/` and the Feishu comment rules before `git pull`. You can roll it back with `nastech backup restore --state pre-update` if a pull rewrites a file you were editing.

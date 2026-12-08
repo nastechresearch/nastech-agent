@@ -3,6 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ErrorBanner } from '@/components/ui/error-state'
+import { useI18n } from '@/i18n'
+import { openExternalLink } from '@/lib/external-link'
+import { Copy, ExternalLink, QrCode } from '@/lib/icons'
 import type { ProfileScope } from '@/nastech'
 import {
   getRelayLinks,
@@ -13,9 +16,6 @@ import {
   requestRelayLink,
   unlinkRelayAccount
 } from '@/nastech'
-import { useI18n } from '@/i18n'
-import { openExternalLink } from '@/lib/external-link'
-import { Copy, ExternalLink, QrCode } from '@/lib/icons'
 import { confirmInScope } from '@/store/confirm'
 import { notify, notifyError } from '@/store/notifications'
 import { usePortalShell } from '@/store/shell-variant'

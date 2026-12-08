@@ -1,8 +1,8 @@
 import { useStore } from '@nanostores/react'
 import { useEffect, useState } from 'react'
 
-import { getLogs } from '@/nastech'
 import { startCompletionPoll } from '@/lib/completion-poll'
+import { getLogs } from '@/nastech'
 import { $activeGatewayProfile } from '@/store/profile'
 
 import { useSettingsOwner } from '../../settings/profile-scope'

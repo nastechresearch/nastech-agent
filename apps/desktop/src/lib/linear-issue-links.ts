@@ -9,10 +9,10 @@ import { type QueryKey, queryOptions, useQuery } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 
 import { $apiRequestLocalMode, $apiRequestScope } from '@/api/client'
-import { nastechApi } from '@/nastech'
 import { type GithubPrOwner, githubPrOwnerFor, type GithubPrScopeOwner } from '@/lib/github-pr-links'
 import { queryClient } from '@/lib/query-client'
 import { useStoresSelector } from '@/lib/use-session-slice'
+import { nastechApi } from '@/nastech'
 
 export type LinearIssueStateType = 'backlog' | 'canceled' | 'completed' | 'started' | 'triage' | 'unstarted'
 

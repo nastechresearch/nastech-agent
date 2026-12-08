@@ -12,8 +12,8 @@ import {
 import { Field, FieldHint } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import type { ProfileScope } from '@/nastech'
 import { useI18n } from '@/i18n'
+import type { ProfileScope } from '@/nastech'
 import { confirm } from '@/store/confirm'
 import type { NastechConfigRecord } from '@/types/nastech'
 

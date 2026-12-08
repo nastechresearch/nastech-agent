@@ -4,10 +4,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type * as NastechApi from '@/nastech'
-import type { CronJob, SessionInfo } from '@/nastech'
 import { en } from '@/i18n/en'
 import { queryClient } from '@/lib/query-client'
+import type * as NastechApi from '@/nastech'
+import type { CronJob, SessionInfo } from '@/nastech'
 import { $cronFocusJobId, $cronJobs, $cronJobsFailedScope, setCronFocusJobId, setCronJobs } from '@/store/cron'
 import { $cronChangeTick, notifyCronChanged, setChangeEventsAvailable } from '@/store/live-sync'
 import { $shellChoice } from '@/store/shell-variant'

@@ -1,5 +1,5 @@
-import { LOCAL_CONNECTION_ID } from '@nastech/shared'
 import { useStore } from '@nanostores/react'
+import { LOCAL_CONNECTION_ID } from '@nastech/shared'
 import { useState } from 'react'
 
 import type { DesktopProfileRoute } from '@/global'

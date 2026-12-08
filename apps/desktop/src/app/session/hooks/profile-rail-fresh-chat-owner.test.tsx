@@ -1,13 +1,13 @@
-import { type GatewayEvent, registryBackendScopeKey } from '@nastech/shared'
 import { useStore } from '@nanostores/react'
+import { type GatewayEvent, registryBackendScopeKey } from '@nastech/shared'
 import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { useEffect, useMemo, useRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 
 import { createSessionRpcDispatcher } from '@/app/contrib/session-rpc-dispatcher'
 import { prepareDefaultNewSession } from '@/app/session/new-session-route'
-import { getSession } from '@/nastech'
 import { stampRowsWithOwningConnection } from '@/lib/session-owner-stamp'
+import { getSession } from '@/nastech'
 import { $defaultProfileRoute } from '@/store/default-profile'
 import {
   activeGateway,

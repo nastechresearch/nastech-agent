@@ -32,6 +32,7 @@ _MAIN_LOGGER_NAMES = frozenset({
     "nastech_state_reconcile",
     "nastech_state_registry",
     "agent.subagents.background",
+    "agent.subagents.spawn",
 })
 
 

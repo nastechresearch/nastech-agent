@@ -1,3 +1,4 @@
+import { useStore } from '@nanostores/react'
 import type { ModelOptionProvider, ModelOptionsResult, ModelPricing } from '@nastech/shared'
 import {
   DEFAULT_REASONING_EFFORT,
@@ -8,7 +9,6 @@ import {
   usageBasis,
   usageChip
 } from '@nastech/shared'
-import { useStore } from '@nanostores/react'
 import { useQuery } from '@tanstack/react-query'
 import {
   createContext,
@@ -41,7 +41,6 @@ import {
 import { HighlightMatches } from '@/components/ui/highlight-matches'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tip, TipHintLabel } from '@/components/ui/tooltip'
-import type { NastechGateway } from '@/nastech'
 import { useI18n } from '@/i18n'
 import { contextBudgetLabel } from '@/lib/context-variant'
 import { triggerHaptic } from '@/lib/haptics'
@@ -52,6 +51,7 @@ import { accountResetMs, formatReset, modelResetMs } from '@/lib/provider-limit'
 import { reasoningEffortLabel } from '@/lib/reasoning-effort'
 import { foldIncludes, normalize } from '@/lib/text'
 import { cn } from '@/lib/utils'
+import type { NastechGateway } from '@/nastech'
 import { $customModels, addCustomModel, customModelCandidate } from '@/store/custom-models'
 import { $favoriteModels, favoriteModelKey, foldFavoriteKeys, toggleFavoriteModel } from '@/store/favorite-models'
 import { $localModelsEnabled, localModelsSelectable } from '@/store/local-models-flag'
@@ -1177,17 +1177,22 @@ function ModelFamilyRow({
         {/* The star IS the favorite control: filled when starred, a quiet
             outline otherwise. Its click never reaches the row, so starring
             neither selects the model nor closes the menu. Not a tab stop —
-            the search field owns keyboard focus (Shift+Enter stars). */}
+            the search field owns keyboard focus (Shift+Enter stars). At rest a
+            starred row keeps this glyph visible; an unstarred row keeps the
+            fixed 1rem box (so the name never shifts) and fades the outline in
+            on hover, keyboard row focus, or its own focus ring — the portal
+            rule lives in model-picker-filters.css, leaving Classic as it was. */}
         <Tip label={<TipHintLabel hint={favorite ? undefined : copy.favoriteShortcut} text={favoriteLabel} />}>
           <button
             aria-label={favoriteLabel}
             aria-pressed={favorite}
             className={cn(
-              '-mx-0.5 grid size-4 shrink-0 place-items-center rounded-sm transition-colors duration-100 hover:text-foreground hover:transition-none',
+              'mp-favorite-star -mx-0.5 grid size-4 shrink-0 place-items-center rounded-sm transition-colors duration-100 hover:text-foreground hover:transition-none',
               favorite
                 ? 'text-(--ui-text-primary)'
                 : 'text-(--ui-text-quaternary) group-hover/model:text-(--ui-text-tertiary) group-hover/model:transition-none group-data-[kb-active]/model:text-(--ui-text-tertiary)'
             )}
+            data-favorite={favorite ? 'true' : 'false'}
             onClick={event => {
               event.preventDefault()
               event.stopPropagation()
@@ -1246,6 +1251,7 @@ function ModelFamilyRow({
         daybreak={daybreak}
         defaultEffort={defaultEffort}
         effort={effEffort}
+        effortLevels={((activeId && provider.capabilities?.[activeId]) || caps)?.reasoning_efforts}
         effortWire={isCurrent ? current.effortWire : undefined}
         fastControl={fastControl}
         isActive={isCurrent}

@@ -10,7 +10,7 @@ import { memoArgs } from '@/lib/memo-args'
 
 import { BENTO_COLUMNS, packBento } from './catalog-bento'
 import type { CatalogCardVariant } from './catalog-card'
-import { pluginTier, type PluginTier } from './catalog-curation'
+import { type PluginTier, pluginTier } from './catalog-curation'
 import { type CatalogEntry, type CatalogKind, catalogLabel } from './catalog-data'
 import { CatalogDeveloper } from './catalog-developer'
 import { CatalogFeaturedSlider } from './catalog-featured-slider'

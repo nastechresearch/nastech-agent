@@ -8,8 +8,8 @@
 import { atom } from 'nanostores'
 
 import {
-  browserNotificationPermission,
   type BrowserNotificationPermission,
+  browserNotificationPermission,
   requestBrowserNotificationPermission
 } from '@/lib/browser-notifications'
 

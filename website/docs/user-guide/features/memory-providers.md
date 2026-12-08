@@ -80,7 +80,7 @@ The legacy `nastech honcho setup` command still works (it now redirects to `nast
 
 **Headless / remote machines:** for cloud auth on a box without a browser (SSH, remote VM), pick **device** at the wizard's auth-method prompt. The CLI prints a short code and a verification link; open the link in a browser on any other machine, approve, and setup completes — no API key copy-paste. The wizard defaults to this option automatically when it detects no usable local browser.
 
-**Config:** `$NASTECH_HOME/honcho.json` (profile-local) or `~/.honcho/config.json` (global). Resolution order: `$NASTECH_HOME/honcho.json` > `~/.nastech/honcho.json` > `~/.honcho/config.json`. See the [plugin README](https://github.com/plastic-labs/honcho/tree/main/hermes-plugin-honcho) and the [Honcho integration guide](https://docs.honcho.dev/v3/guides/integrations/hermes).
+**Config:** `$NASTECH_HOME/honcho.json` (agent-local) or `~/.honcho/config.json` (global). Resolution order: `$NASTECH_HOME/honcho.json` > `~/.nastech/honcho.json` > `~/.honcho/config.json`. See the [plugin README](https://github.com/plastic-labs/honcho/tree/main/hermes-plugin-honcho) and the [Honcho integration guide](https://docs.honcho.dev/v3/guides/integrations/hermes).
 
 <details>
 <summary>Full config reference</summary>
@@ -90,7 +90,7 @@ The legacy `nastech honcho setup` command still works (it now redirects to `nast
 | `apiKey` | -- | API key from [app.honcho.dev](https://app.honcho.dev) |
 | `baseUrl` | -- | Base URL for self-hosted Honcho |
 | `peerName` | -- | User peer identity |
-| `aiPeer` | host key | AI peer identity (one per profile) |
+| `aiPeer` | host key | AI peer identity (one per agent) |
 | `workspace` | host key | Shared workspace ID |
 | `contextTokens` | `null` (uncapped) | Token budget for auto-injected context per turn. Truncates at word boundaries |
 | `contextCadence` | `1` | Minimum turns between `context()` API calls (base layer refresh) |
@@ -157,18 +157,18 @@ If you previously used `nastech honcho setup`, your config and all server-side d
 
 **Multi-peer setup:**
 
-Honcho models conversations as peers exchanging messages — one user peer plus one AI peer per Nastech profile, all sharing a workspace. The workspace is the shared environment: the user peer is global across profiles, each AI peer is its own identity. Every AI peer builds an independent representation / card from its own observations, so a `coder` profile stays code-oriented while a `writer` profile stays editorial against the same user.
+Honcho models conversations as peers exchanging messages — one user peer plus one AI peer per Nastech agent, all sharing a workspace. The workspace is the shared environment: the user peer is global across agents, each AI peer is its own identity. Every AI peer builds an independent representation / card from its own observations, so a `coder` agent stays code-oriented while a `writer` agent stays editorial against the same user.
 
 The mapping:
 
 | Concept | What it is |
 |---------|-----------|
-| **Workspace** | Shared environment. All Nastech profiles under one workspace see the same user identity. |
-| **User peer** (`peerName`) | The human. Shared across profiles in the workspace. |
-| **AI peer** (`aiPeer`) | One per Nastech profile. Host key `nastech` → default; `nastech.<profile>` for others. |
+| **Workspace** | Shared environment. All Nastech agents under one workspace see the same user identity. |
+| **User peer** (`peerName`) | The human. Shared across agents in the workspace. |
+| **AI peer** (`aiPeer`) | One per Nastech agent. Host key `nastech` → default; `nastech.<profile>` for others. |
 | **Observation** | Per-peer toggles controlling what Honcho models from whose messages. `directional` (default, all four on) or `unified` (single-observer pool). |
 
-### New profile, fresh Honcho peer
+### New agent, fresh Honcho peer {#new-profile-fresh-honcho-peer}
 
 ```bash
 nastech profile create coder --clone
@@ -176,17 +176,17 @@ nastech profile create coder --clone
 
 `--clone` (which carries `memory.provider: honcho`) lets the Honcho plugin create a `nastech_coder` host block in `honcho.json` with `aiPeer: "coder"`, shared `workspace`, inherited `peerName`, `recallMode`, `writeFrequency`, `observation`, etc. The AI peer is eagerly created in Honcho so it exists before the first message. `nastech profile rename` lets the plugin re-key that host block, keeping its peers. Both need a Honcho plugin version with the profile hooks.
 
-### Existing profiles, backfill Honcho peers
+### Existing agents, backfill Honcho peers {#existing-profiles-backfill-honcho-peers}
 
 ```bash
 nastech honcho sync
 ```
 
-Scans every Nastech profile, creates host blocks for any profile without one, inherits settings from the default `nastech` block, and creates the new AI peers eagerly. Idempotent — skips profiles that already have a host block. `nastech update` no longer does this for you: run it once for profiles created before Honcho was set up.
+Scans every Nastech agent, creates host blocks for any agent without one, inherits settings from the default `nastech` block, and creates the new AI peers eagerly. Idempotent — skips agents that already have a host block. `nastech update` no longer does this for you: run it once for agents created before Honcho was set up.
 
-### Per-profile observation
+### Per-agent observation {#per-profile-observation}
 
-Each host block can override the observation config independently. Example: a code-focused profile where the AI peer observes the user but doesn't self-model:
+Each host block can override the observation config independently. Example: a code-focused agent where the AI peer observes the user but doesn't self-model:
 
 ```json
 "nastech.coder": {
@@ -227,7 +227,7 @@ The peer model above covers CLI, TUI, and desktop sessions, where every conversa
 Off-gateway these keys do nothing. `nastech memory setup` only prompts for them when it detects a connected gateway platform. See the [Honcho page](./honcho.md#gateway-identity-mapping) for the resolver ladder and the setup flow.
 
 <details>
-<summary>Full honcho.json example (multi-profile)</summary>
+<summary>Full honcho.json example (multi-agent)</summary>
 
 ```json
 {
@@ -286,7 +286,7 @@ See the [plugin README](https://github.com/plastic-labs/honcho/tree/main/hermes-
 
 #### Upgrading from the bundled Honcho
 
-Earlier Nastech releases shipped Honcho in-tree. If a profile still has `memory.provider: honcho`, Nastech installs the catalog plugin automatically the next time it starts or runs `nastech update` — your `~/.honcho/config.json` (or `$NASTECH_HOME/honcho.json`), host blocks, peers and session mappings are read exactly as before, so no memory is lost. To do it by hand, or on a machine without network access at startup, run `nastech plugins install honcho`.
+Earlier Nastech releases shipped Honcho in-tree. If an agent still has `memory.provider: honcho`, Nastech installs the catalog plugin automatically the next time it starts or runs `nastech update` — your `~/.honcho/config.json` (or `$NASTECH_HOME/honcho.json`), host blocks, peers and session mappings are read exactly as before, so no memory is lost. To do it by hand, or on a machine without network access at startup, run `nastech plugins install honcho`.
 
 
 ---
@@ -323,8 +323,8 @@ nastech config set memory.provider openviking
 ```
 
 `nastech memory setup` can reuse or copy connection values from
-`~/.openviking/ovcli.conf`. Manual setup uses the active profile's `.env` file;
-for the default profile that is `~/.nastech/.env`, and for named profiles use
+`~/.openviking/ovcli.conf`. Manual setup uses the active agent's `.env` file;
+for the default agent that is `~/.nastech/.env`, and for named agents use
 `~/.nastech/profiles/<profile>/.env`.
 
 ```text
@@ -376,7 +376,7 @@ does not add a separate request.
 
 OpenViking used to ship inside the Nastech tree. If your `config.yaml` already has `memory.provider: openviking`, there is nothing to do for most users:
 
-- `nastech update` installs the catalog plugin into every profile home that names the provider.
+- `nastech update` installs the catalog plugin into every agent home that names the provider.
 - If the plugin is still missing on the first agent start (`nastech chat`, the gateway, Desktop), Nastech installs it and tells you it did.
 - With `security.allow_lazy_installs: false` the agent-start path does not install anything; it prints the exact `nastech plugins install openviking` command instead.
 
@@ -473,7 +473,7 @@ The plugin authenticates with `X-API-Key` and uses the server's `/search` / `/me
 
 Mem0 used to ship inside the Nastech tree (and as the `nastech-agent[mem0]` pip extra). If your `config.yaml` already has `memory.provider: mem0`, there is nothing to do for most users:
 
-- `nastech update` installs the catalog plugin into every profile home that names the provider.
+- `nastech update` installs the catalog plugin into every agent home that names the provider.
 - If the plugin is still missing on the first agent start (`nastech chat`, the gateway, Desktop), Nastech installs it and tells you it did.
 - With `security.allow_lazy_installs: false` the agent-start path does not install anything; it prints the exact `nastech plugins install mem0` command instead.
 
@@ -507,7 +507,7 @@ nastech config set memory.provider hindsight
 echo "HINDSIGHT_API_KEY=your-key" >> ~/.nastech/.env
 ```
 
-The plugin lands in `~/.nastech/plugins/hindsight/` (per profile home). A memory provider is activated by `memory.provider` in `config.yaml`, not `plugins.enabled`: accepting the install prompt (or passing `--enable`) sets it, and declining leaves it unchanged so `nastech memory setup` can pick it later. `nastech plugins enable hindsight` does not activate a memory provider. `nastech memory setup`, `nastech memory status`, `nastech plugins list` and the dashboard Memory settings all work with the catalog-installed plugin. In local embedded mode the plugin installs `hindsight-all` on first use through Nastech' lazy-install path, which honours `security.allow_lazy_installs`.
+The plugin lands in `~/.nastech/plugins/hindsight/` (per agent home). A memory provider is activated by `memory.provider` in `config.yaml`, not `plugins.enabled`: accepting the install prompt (or passing `--enable`) sets it, and declining leaves it unchanged so `nastech memory setup` can pick it later. `nastech plugins enable hindsight` does not activate a memory provider. `nastech memory setup`, `nastech memory status`, `nastech plugins list` and the dashboard Memory settings all work with the catalog-installed plugin. In local embedded mode the plugin installs `hindsight-all` on first use through Nastech' lazy-install path, which honours `security.allow_lazy_installs`.
 
 **Local mode UI:** `hindsight-embed -p nastech ui start`
 
@@ -535,15 +535,15 @@ See the [upstream Nastech integration docs](https://hindsight.vectorize.io/sdks/
 
 Hindsight used to ship inside the Nastech tree (and as the `nastech-agent[hindsight]` pip extra). If your `config.yaml` already has `memory.provider: hindsight`, there is nothing to do for most users:
 
-- `nastech update` installs the catalog plugin into every profile home that names the provider. Each line names the profile it is about. In a terminal it asks before preparing the plugin's Python dependencies; when several profiles use the provider, the questions are asked once and the answers apply to all of them. Without a terminal (the Desktop app, a script, a service) nobody can answer, so each profile prepares them unattended when its `security.allow_lazy_installs` is on (the default); a profile with it off gets the exact `nastech -p <profile> plugins install hindsight` command instead, and the other profiles still migrate.
+- `nastech update` installs the catalog plugin into every agent home that names the provider. Each line names the agent it is about. In a terminal it asks before preparing the plugin's Python dependencies; when several agents use the provider, the questions are asked once and the answers apply to all of them. Without a terminal (the Desktop app, a script, a service) nobody can answer, so each agent prepares them unattended when its `security.allow_lazy_installs` is on (the default); an agent with it off gets the exact `nastech -p <profile> plugins install hindsight` command instead, and the other agents still migrate.
 - If the plugin is still missing on the first agent start (`nastech chat`, Desktop, the gateway, …), Nastech installs it, dependencies included, and shows ``✓ Memory provider 'hindsight' moved out of core — installed its plugin from the catalog (memory.provider and your stored memories are unchanged; check its settings with `nastech memory status`).`` Messaging platforms get the line with the first reply.
-- When the agent-start install cannot happen, you see why instead of silently running without external memory: with `security.allow_lazy_installs: false` the warning names the install command for that profile; offline or declined installs show the error and the same command. After a failed attempt, agent starts in the next hour skip the install and only repeat the command; `nastech update` always retries.
-- Agent start never asks a question (the chat prompt owns the terminal). A catalog provider that never shipped with Nastech (for example `mnemosyne`) is therefore not installed on agent start: the warning names `nastech plugins install <name>` for that profile, or install it from the dashboard/Desktop Plugins page.
+- When the agent-start install cannot happen, you see why instead of silently running without external memory: with `security.allow_lazy_installs: false` the warning names the install command for that agent; offline or declined installs show the error and the same command. After a failed attempt, agent starts in the next hour skip the install and only repeat the command; `nastech update` always retries.
+- Agent start never asks a question (the chat prompt owns the terminal). A catalog provider that never shipped with Nastech (for example `mnemosyne`) is therefore not installed on agent start: the warning names `nastech plugins install <name>` for that agent, or install it from the dashboard/Desktop Plugins page.
 
 What changes on disk: the plugin appears in `~/.nastech/plugins/hindsight/` and `config.yaml` gains `plugins.enabled: [hindsight]`. `memory.provider`, `$NASTECH_HOME/hindsight/config.json`, `HINDSIGHT_API_KEY` in `.env` and your memory bank data are untouched. Verify with `nastech memory status` (provider active) and `nastech plugins list` (plugin installed and enabled).
 
 :::warning Where the plugin reads its config
-Hindsight reads `$NASTECH_HOME/hindsight/config.json` (per profile home), `~/.hindsight/config.json` (legacy shared), and the `HINDSIGHT_*` variables in `.env`. It does not read a `memory.hindsight` section of `config.yaml`: a `memory.hindsight.*` key there is ignored. Edit the plugin's own `config.json` (key table above) or use `nastech memory setup`.
+Hindsight reads `$NASTECH_HOME/hindsight/config.json` (per agent home), `~/.hindsight/config.json` (legacy shared), and the `HINDSIGHT_*` variables in `.env`. It does not read a `memory.hindsight` section of `config.yaml`: a `memory.hindsight.*` key there is ignored. Edit the plugin's own `config.json` (key table above) or use `nastech memory setup`.
 :::
 
 ---
@@ -593,7 +593,7 @@ The catalog plugin has its own release notes and options beyond this list; see i
 
 Holographic used to ship inside the Nastech tree. If your `config.yaml` already has `memory.provider: holographic`, there is nothing to do:
 
-- `nastech update` installs the catalog plugin into every profile home that names the provider.
+- `nastech update` installs the catalog plugin into every agent home that names the provider.
 - If the plugin is still missing on the first agent start (`nastech chat`, the gateway, Desktop), Nastech installs it and tells you it did.
 - With `security.allow_lazy_installs: false` the agent-start path does not install anything; it prints the exact `nastech plugins install holographic` command instead.
 
@@ -653,7 +653,7 @@ stays local.
 | Key | Default | Description |
 |-----|---------|-------------|
 | `base_url` | `https://api.supermemory.ai` | API endpoint for hosted or self-hosted Supermemory. Takes priority over `SUPERMEMORY_BASE_URL`. |
-| `container_tag` | `nastech` | Container tag used for search and writes. Supports `{identity}` template for profile-scoped tags. |
+| `container_tag` | `nastech` | Container tag used for search and writes. Supports `{identity}` template for agent-scoped tags. |
 | `auto_recall` | `true` | Inject relevant memory context before turns |
 | `auto_capture` | `true` | Store cleaned user-assistant turns after each response |
 | `max_recall_results` | `10` | Max recalled items to format into context |
@@ -672,7 +672,7 @@ Base URL precedence is `supermemory.json` → `SUPERMEMORY_BASE_URL` → `https:
 - Failed turn writes are retried (at-least-once) on the next turn, session end, `/reset`, or shutdown
 - End-to-end self-hosted routing — SDK and probe requests use the same configured endpoint
 - Profile facts injected on first turn and at configurable intervals
-- **Profile-scoped containers** — use `{identity}` in `container_tag` (e.g. `nastech-{identity}` → `nastech-coder`) to isolate memories per Nastech profile
+- **Agent-scoped containers** — use `{identity}` in `container_tag` (e.g. `nastech-{identity}` → `nastech-coder`) to isolate memories per Nastech agent
 - **Multi-container mode** — enable `enable_custom_container_tags` with a `custom_containers` list to let the agent read/write across named containers. Automatic operations stay on the primary container.
 
 <details>
@@ -695,7 +695,7 @@ Base URL precedence is `supermemory.json` → `SUPERMEMORY_BASE_URL` → `https:
 
 Supermemory used to ship inside the Nastech tree (and as the `nastech-agent[supermemory]` pip extra). If your `config.yaml` already has `memory.provider: supermemory`, there is nothing to do for most users:
 
-- `nastech update` installs the catalog plugin into every profile home that names the provider. Without a terminal (the Desktop app, a script, a service) a profile with `security.allow_lazy_installs: false` gets the `nastech -p <profile> plugins install supermemory` command instead.
+- `nastech update` installs the catalog plugin into every agent home that names the provider. Without a terminal (the Desktop app, a script, a service) an agent with `security.allow_lazy_installs: false` gets the `nastech -p <profile> plugins install supermemory` command instead.
 - If the plugin is still missing on the first agent start (`nastech chat`, the gateway, …), Nastech installs it and prints `✓ Memory provider 'supermemory' moved out of core — installed its plugin from the catalog (your memory.supermemory settings and data are unchanged).`
 - With `security.allow_lazy_installs: false`, the agent-start path instead logs one line — ``Memory provider 'supermemory' is not installed; security.allow_lazy_installs is off — run `nastech plugins install supermemory`.`` — and you run `nastech plugins install supermemory` yourself.
 
@@ -707,10 +707,10 @@ What changes on disk: the plugin appears in `~/.nastech/plugins/supermemory/` an
 ByteRover and RetainDB used to ship inside Nastech. They now install from the plugin catalog as
 [Nastech Labs](https://github.com/NastechResearch/nastech-labs-plugins) plugins: built by Nastech Research,
 **not supported**, and likely not maintained going forward. Fixes from the community are welcome.
-A profile that already had `memory.provider: byterover` or `retaindb` gets the plugin installed
+An agent that already had `memory.provider: byterover` or `retaindb` gets the plugin installed
 automatically (same migration as the other providers below) with a one-time notice saying so.
 When a cron job migrates first, the notice waits for your next CLI, TUI, Desktop or chat session.
-A profile whose `plugins.disabled` lists the provider is left alone. The plugins need Nastech 0.22.0
+An agent whose `plugins.disabled` lists the provider is left alone. The plugins need Nastech 0.22.0
 or newer.
 :::
 
@@ -727,7 +727,7 @@ nastech config set memory.provider byterover
 
 **RetainDB** — cloud memory API (paid RetainDB account, `RETAINDB_API_KEY`; `RETAINDB_BASE_URL`
 for a self-hosted instance) with hybrid search over seven memory types, a user profile,
-remember/forget tools and a file store. Project names are derived per profile.
+remember/forget tools and a file store. Project names are derived per agent.
 
 ```bash
 nastech plugins install retaindb
@@ -787,14 +787,14 @@ package command. Restart Nastech after successful dependency preparation.
 | **RetainDB** (Nastech Labs, unsupported) | Cloud | Paid | 10 | `nastech plugins install retaindb` | Delta compression |
 | **Memori** | Cloud | Free/Paid | 5 | `nastech-memori` | Tool-aware memory + structured recall |
 
-## Profile Isolation
+## Agent Isolation {#profile-isolation}
 
-Each provider's data is isolated per [profile](../profiles.md):
+Each provider's data is isolated per [agent](../profiles.md):
 
-- **Local storage providers** (Holographic, ByteRover) use `$NASTECH_HOME/` paths which differ per profile
-- **Config file providers** (Honcho, Mem0, Hindsight, Supermemory) store config in `$NASTECH_HOME/` so each profile has its own credentials
-- **Cloud providers** (RetainDB) auto-derive profile-scoped project names
-- **Env var providers** (OpenViking) are configured via each profile's `.env` file
+- **Local storage providers** (Holographic, ByteRover) use `$NASTECH_HOME/` paths which differ per agent
+- **Config file providers** (Honcho, Mem0, Hindsight, Supermemory) store config in `$NASTECH_HOME/` so each agent has its own credentials
+- **Cloud providers** (RetainDB) auto-derive agent-scoped project names
+- **Env var providers** (OpenViking) are configured via each agent's `.env` file
 
 ## Providers Moving to the Plugin Catalog
 
@@ -809,7 +809,7 @@ maintained by itpartypattaya, see
 [Migrating from bundled Holographic](#migrating-from-bundled-holographic)). Nothing changes for you: the
 provider name, the settings it reads, its data directory and its tools stay the same.
 When a provider you have configured stops shipping with Nastech, `nastech update` installs its
-catalog plugin for every profile that names it (only providers that shipped with Nastech: a
+catalog plugin for every agent that names it (only providers that shipped with Nastech: a
 `memory.provider` naming any other catalog plugin is never installed for you); if you update through the Desktop app, the
 agent does the same the first time it starts. Every outcome is shown to you — in the terminal,
 in Desktop, or with the first reply on a messaging platform. If the install cannot happen
@@ -819,7 +819,7 @@ in Desktop, or with the first reply on a messaging platform. If the install cann
 ByteRover and RetainDB found no maintainer, so they moved to the
 [Nastech Labs](https://github.com/NastechResearch/nastech-labs-plugins) repository instead (built by
 Nastech Research, not supported). They migrate the same way: `nastech update` or the next agent start
-installs the catalog plugin for a profile that names one, and that install line adds once that it
+installs the catalog plugin for an agent that names one, and that install line adds once that it
 is now an unsupported Nastech Labs plugin. Your config, data directory and keys stay as they are.
 
 ## Building a Memory Provider

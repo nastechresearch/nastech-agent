@@ -5,8 +5,8 @@ import { useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
-import type { CronJob } from '@/nastech'
 import { useI18n } from '@/i18n'
+import type { CronJob } from '@/nastech'
 
 import type { AgentSettingsOwner } from '../agent-settings/data'
 import { agentOverviewQueries } from '../agent-settings/overview-queries'

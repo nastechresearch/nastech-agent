@@ -3,11 +3,11 @@ import type { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import type { DelegationRouting, ProfileScope } from '@/nastech'
 import { useI18n } from '@/i18n'
 import type { DelegationRoutingTranslations } from '@/i18n/types_delegation_routing'
 import { AlertTriangle, Check, GitFork, Plug, RefreshCw, SlidersHorizontal } from '@/lib/icons'
 import { cn } from '@/lib/utils'
+import type { DelegationRouting, ProfileScope } from '@/nastech'
 import {
   $agentPluginsPendingRestart,
   agentPluginRestartNotificationId,

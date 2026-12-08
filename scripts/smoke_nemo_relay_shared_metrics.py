@@ -403,6 +403,7 @@ def _validate_gateway_turn_rows(rows: dict[str, list[dict[str, Any]]]) -> None:
 # The metric names the scenario must produce, exactly, in SQLite and in the export.
 EXPECTED_METRIC_NAMES = frozenset({
     "nastech.client.active",
+    "nastech.config.off_default",  # the smoke config changes several shipped settings
     "nastech.context_peak.count",
     "nastech.extension.install.count",  # iuf c1
     "nastech.gateway.reply_latency",

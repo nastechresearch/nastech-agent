@@ -1,5 +1,5 @@
-import './e2e/run-tmp'
 import './e2e/fix-electron-tracing'
+import './e2e/run-tmp'
 
 import { defineConfig, type ReporterDescription } from '@playwright/test'
 

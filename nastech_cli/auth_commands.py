@@ -12,6 +12,8 @@ from types import SimpleNamespace
 from typing import Any, Callable
 import uuid
 
+import httpx
+
 from agent.credential_pool import (
     AUTH_TYPE_API_KEY, AUTH_TYPE_OAUTH, CUSTOM_POOL_PREFIX, SOURCE_MANUAL,
     SOURCE_MANUAL_DEVICE_CODE, STATUS_DEAD, STATUS_EXHAUSTED, STRATEGY_FILL_FIRST, STRATEGY_ROUND_ROBIN,
@@ -21,6 +23,7 @@ from agent.credential_pool import (
 from agent.credential_pool_admin import CredentialNotSavedError
 import nastech_cli.auth as auth_mod
 from nastech_cli.auth import PROVIDER_REGISTRY
+from nastech_cli.auth_error_copy import SignInCopyError, sign_in_failure_lines
 from nastech_cli.auth_plugin_providers import (
     canonical_registry_rows, dispatch_plugin_auth, is_refreshable_oauth_provider, plugin_missing_auth_handler_error)
 from nastech_constants import OPENROUTER_BASE_URL
@@ -406,9 +409,13 @@ def _add_nastech_oauth_credential(args, provider: str) -> PooledCredential:
     from nastech_cli.anon_auth import is_guest_state
     from nastech_cli.auth_nastech import nastech_grant_expiring
 
-    # A shared grant about to expire renews nothing when imported: ask for a fresh approval instead.
-    if ((shared := auth_mod._read_shared_nastech_state()) and not is_guest_state(shared)
-            and not nastech_grant_expiring(shared)):
+    # A shared grant about to expire renews nothing when imported, and an already-signed-in profile
+    # running `nastech auth add nastech` is renewing consent (e.g. for `cloud_agents:manage`), so both
+    # go straight to a fresh device-code approval.
+    current = auth_mod.get_provider_auth_state("nastech")
+    already_signed_in = bool(current and current.get("access_token") and not is_guest_state(current))
+    if (not already_signed_in and (shared := auth_mod._read_shared_nastech_state())
+            and not is_guest_state(shared) and not nastech_grant_expiring(shared)):
         try:
             found = f"Found existing Nastech OAuth credentials at {auth_mod._nastech_shared_store_path()}"
         except RuntimeError:
@@ -424,12 +431,19 @@ def _add_nastech_oauth_credential(args, provider: str) -> PooledCredential:
             # Expired refresh_token, portal down, etc. — fall through to device-code.
             print("Could not refresh shared credentials — falling back to device-code login.")
 
-    creds = auth_mod._nastech_device_code_login(
-        portal_base_url=getattr(args, "portal_url", None),
-        inference_base_url=getattr(args, "inference_url", None),
-        client_id=getattr(args, "client_id", None), scope=getattr(args, "scope", None),
-        open_browser=not getattr(args, "no_browser", False), timeout_seconds=timeout,
-        insecure=bool(getattr(args, "insecure", False)), ca_bundle=getattr(args, "ca_bundle", None))
+    try:
+        creds = auth_mod._nastech_device_code_login(
+            portal_base_url=getattr(args, "portal_url", None),
+            inference_base_url=getattr(args, "inference_url", None),
+            client_id=getattr(args, "client_id", None), scope=getattr(args, "scope", None),
+            open_browser=not getattr(args, "no_browser", False), timeout_seconds=timeout,
+            insecure=bool(getattr(args, "insecure", False)), ca_bundle=getattr(args, "ca_bundle", None))
+    except auth_mod.AuthError:
+        raise  # auth_add_command words these
+    except (SignInCopyError, OSError, httpx.HTTPError) as exc:
+        # The device flow also ends in a code that ran out (DeviceCodeExpired, an OSError), one the
+        # portal refused (SignInCopyError) or an unreachable portal: the copy `nastech model` prints.
+        raise SystemExit("\n".join(sign_in_failure_lines(exc, retry_command="nastech auth add nastech"))) from exc
     return _persist(creds, "Saved")
 
 

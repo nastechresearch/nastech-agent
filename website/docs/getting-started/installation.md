@@ -67,7 +67,7 @@ installation and builds the desktop app. See [Nastech Desktop](../user-guide/des
 
 There is no separate remote-only Desktop download. To use Desktop with a Nastech
 backend on another machine, install one of the packages above and connect it
-from **Settings → Gateways**; see
+from **Settings → Machines**; see
 [Connecting to a remote backend](../user-guide/desktop.md#connecting-to-a-remote-backend).
 
 :::note Desktop bundle OS requirements and fallbacks
@@ -190,7 +190,7 @@ That logs you in, sets Nastech as your provider, and turns on the Tool Gateway i
 :::
 
 :::tip Already running Nastech on another machine?
-You don't need to rebuild your setup from scratch. Restore a full backup with `nastech import` (see [Exporting Nastech to another machine](../reference/faq.md#exporting-nastech-to-another-machine)), or bring over a single agent with `nastech profile import` (see [Moving a single profile to another machine](../reference/faq.md#moving-a-single-profile-to-another-machine)). Note that a profile export excludes credentials by design, so an export alone is not a full backup — [`nastech backup` vs `nastech profile export`](../reference/faq.md#nastech-backup-vs-nastech-profile-export) explains which to use.
+You don't need to rebuild your setup from scratch. Restore a full backup with `nastech import` (see [Exporting Nastech to another machine](../reference/faq.md#exporting-nastech-to-another-machine)), or bring over a single agent with `nastech profile import` (see [Moving a single agent to another machine](../reference/faq.md#moving-a-single-profile-to-another-machine)). Note that an agent export excludes credentials by design, so an export alone is not a full backup — [`nastech backup` vs `nastech profile export`](../reference/faq.md#nastech-backup-vs-nastech-profile-export) explains which to use.
 :::
 
 ---

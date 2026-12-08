@@ -1,7 +1,7 @@
 import { atom } from 'nanostores'
 
 import { Codecs, persistentAtom } from '@/lib/persisted'
-import { portalAgentSwatch, type PortalAgentSwatch } from '@/lib/portal-profile-color'
+import { type PortalAgentSwatch, portalAgentSwatch } from '@/lib/portal-profile-color'
 import { resolveProfileColor } from '@/lib/profile-color'
 import { normalizeProfileKey } from '@/store/profile'
 /** Total avatars in the Figma Artwork sheet (DUK4TVmEOoIrej6IJVq6uc, node 17030:3: 16×16). */

@@ -8,8 +8,8 @@ import { $apiRequestScope } from '@/api/client'
 import { newAgentTarget } from '@/app/agent-settings/new-agent-button'
 import { StableNavigateProvider } from '@/app/stable-navigate'
 import { RootTooltipProvider } from '@/components/ui/tooltip'
-import type { SessionInfo } from '@/nastech'
 import { en } from '@/i18n/en'
+import type { SessionInfo } from '@/nastech'
 import { $botMeta, $lastRoster } from '@/plugins/nastech-bots/data'
 import { botsText } from '@/plugins/nastech-bots/i18n'
 import { rosterSectionRenderers } from '@/plugins/nastech-bots/roster-pane-sections'
@@ -400,6 +400,18 @@ it('HADESK-334: states the matching count during a search, never the backend pro
 
   expect(screen.getByText('No chats yet')).toBeTruthy()
   expect(screen.queryByText('7 chats')).toBeNull()
+})
+
+it('never counts an open unsent draft as one of the agent’s chats', () => {
+  const one = agent('studio', 'ops', 'Studio')
+  const chats = new Map([
+    [agentKey(one), [{ id: 'draft', provisional: true } as SessionInfo, { id: 'real-1' } as SessionInfo]]
+  ])
+
+  mount([one], {}, () => {}, '', chats)
+
+  expect(screen.getByText('1 chat')).toBeTruthy()
+  expect(screen.queryByText('2 chats')).toBeNull()
 })
 
 it('HADESK-334: hides an all-hidden machine heading while keeping its Hidden agents recovery', () => {

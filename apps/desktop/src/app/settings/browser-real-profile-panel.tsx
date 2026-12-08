@@ -1,10 +1,10 @@
 import { useCallback, useState } from 'react'
 
 import type { PreviewSigninsResult } from '@/global'
-import { type ProfileScope, saveNastechConfigRecord } from '@/nastech'
 import { useI18n } from '@/i18n'
 import { claimPreviewSigninsSync, syncPreviewSignins } from '@/lib/preview-signins'
 import { realProfileUnavailableText } from '@/lib/real-profile-unavailable'
+import { type ProfileScope, saveNastechConfigRecord } from '@/nastech'
 import { notify, notifyError } from '@/store/notifications'
 
 import { nastechConfigCacheWriter, useNastechConfigRecord } from '../hooks/use-config-record'

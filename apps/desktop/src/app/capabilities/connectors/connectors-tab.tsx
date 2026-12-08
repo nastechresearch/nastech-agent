@@ -4,8 +4,8 @@ import { useLocation, useNavigate } from 'react-router'
 
 import { capabilityScoped } from '@/api/client'
 import { Button } from '@/components/ui/button'
-import type { NastechGateway, ProfileScope } from '@/nastech'
 import { useI18n } from '@/i18n'
+import type { NastechGateway, ProfileScope } from '@/nastech'
 import { $freeTierStatus } from '@/store/free-tier'
 import { $freeTierSignIn, $openAppWindows } from '@/store/free-tier-sign-in'
 

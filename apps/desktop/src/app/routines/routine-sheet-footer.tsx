@@ -2,10 +2,10 @@ import { useEffect, useRef } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
-import type { CronJob } from '@/nastech'
 import { useI18n } from '@/i18n'
 import { firstRunText, nextFirstRun } from '@/lib/routine-first-run'
 import { useToastFloor } from '@/lib/toast-floor'
+import type { CronJob } from '@/nastech'
 import { $composerDraft, setComposerDraft } from '@/store/composer'
 
 import { startSimplifiedAgentSession } from '../chat/sidebar/simplified-new-session-model'

@@ -17,8 +17,8 @@ the agent's behavior** — the sprite is a display concern only. The feature is
 
 ## How it works
 
-- Pets are installed into your profile's `pets/` directory
-  (`<NASTECH_HOME>/pets/<slug>/`), so each [profile](../profiles.md) keeps its
+- Pets are installed into your agent's `pets/` directory
+  (`<NASTECH_HOME>/pets/<slug>/`), so each [agent](../profiles.md) keeps its
   own set.
 - Selecting a pet writes `display.pet.slug` and `display.pet.enabled` to
   `config.yaml` — nothing is stored as a secret or env var.
@@ -227,7 +227,7 @@ Common gotchas:
 - A pet only shows once one is **installed AND selected** (`enabled: true`).
 - Inside a pipe/redirect (no TTY), terminal rendering is disabled by design.
 - The petdex npm CLI installs to `~/.codex/pets`; Nastech uses its own
-  profile-scoped `<NASTECH_HOME>/pets/` instead — install through `nastech pets`.
+  agent-scoped `<NASTECH_HOME>/pets/` instead — install through `nastech pets`.
 
 ## See also
 

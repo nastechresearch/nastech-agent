@@ -87,10 +87,10 @@ def client(tmp_path, monkeypatch, portal):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from nastech_cli.cloud_agents import passes
+    from nastech_cli.cloud_agents import state
     from nastech_cli.web_routers import cloud
 
-    passes._passes.clear()  # the process-lifetime pass cache: each test is a fresh gateway
+    state.reset()  # the process-lifetime Cloud store: each test is a fresh gateway
     home = tmp_path / "nastech"
     home.mkdir()
     monkeypatch.setenv("NASTECH_HOME", str(home))

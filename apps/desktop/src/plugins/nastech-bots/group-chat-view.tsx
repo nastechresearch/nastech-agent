@@ -94,7 +94,7 @@ import { focusComposerEnd, GroupClarifyCard, GroupImageControls, GroupMentionInp
 import type { GroupRoomPrompt } from './group-chat-parts'
 import { GroupMemberPicker } from './group-chat-view-members'
 import { compressGroupMemberHistory } from './group-compress'
-import { gatewayGroupEngine, type GatewayGroupEngine } from './group-engine'
+import { type GatewayGroupEngine, gatewayGroupEngine } from './group-engine'
 import { sweepExternalGroupWrites } from './group-external-writes'
 import { GroupHoldStatus } from './group-hold-status'
 import {

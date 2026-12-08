@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { Codicon } from '@/components/ui/codicon'
 import { SearchField } from '@/components/ui/search-field'
 import { Skeleton } from '@/components/ui/skeleton'
-import type { CronJob } from '@/nastech'
 import { useI18n } from '@/i18n'
+import type { CronJob } from '@/nastech'
 
 import { PageCard, PageSection } from '../redesign/page-section'
 

@@ -31,8 +31,7 @@ CANARY_NEEDS = ("validate", "build-win32-x64", "build-win32-arm64",
                 "build-darwin-arm64",
                 "build-linux-x64", "build-linux-arm64", "builds-table",
                 "assemble-win32-bundle", "smoke-darwin-arm64",
-                "smoke-win32-arm64", "smoke-win32-x64",
-                "publish-win32-updater", "publish-darwin-updater")
+                "smoke-win32-arm64", "smoke-win32-x64")
 
 
 def select_channel(publisher: ChannelPublisher, policy: str) -> str:
@@ -116,9 +115,10 @@ def match_accepted_packages(manifest: dict, accepted: dict) -> None:
 
 
 def canary_windows_version(tag: str) -> str:
-    from nastech_cli.update_channel import canary_timestamp
+    from nastech_cli.update_channel import published_canary_timestamp
 
-    stamp = canary_timestamp(tag)
+    # Published legacy canary tags keep their channel readability.
+    stamp = published_canary_timestamp(tag)
     if stamp is None:
         raise ChannelError("Invalid canary release identity")
     instant = datetime.strptime(stamp, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
@@ -130,7 +130,7 @@ def admit_transaction(policy: str, env: dict, *, require_published: bool = False
     """A callable CLI is not permission to bypass the existing workflow gate."""
     from scripts.releases.semver import is_release_version
     from nastech_cli.release_channels import require_commit, validate_repository
-    from nastech_cli.update_channel import is_canary_tag
+    from nastech_cli.update_channel import published_canary_timestamp, release_version
 
     repository = validate_repository(env.get("GITHUB_REPOSITORY"))
     tag = env.get("RELEASE_TAG", "")
@@ -139,9 +139,14 @@ def admit_transaction(policy: str, env: dict, *, require_published: bool = False
         if parse_attempt_ref(tag) is None:
             raise ChannelError("Invalid protected release tag")
     else:
-        if not tag.startswith("v") or not is_release_version(tag[1:]):
+        # A published legacy canary tag (vX.Y.Z+canary.<stamp>) keeps advancing
+        # its head; its version is the semver-metadata form release_version
+        # no longer parses.
+        legacy_version = tag[1:] if tag.startswith("v") and is_release_version(tag[1:]) else ""
+        version = release_version(tag) or legacy_version
+        if not is_release_version(version):
             raise ChannelError("Invalid protected release tag")
-        if (policy == "canary-release") != is_canary_tag(tag):
+        if (policy == "canary-release") != (published_canary_timestamp(tag) is not None):
             raise ChannelError("Protected release policy/tag mismatch")
     if env.get("GITHUB_ACTIONS") != "true":
         raise ChannelError("Protected heads require the accepted release workflow")
@@ -314,8 +319,8 @@ def verify_bootstrap(request: dict, manifest: dict, base: str, repository: str) 
     tag = request.get("releaseTag", "")
     if not tag or manifest.get("request") != request:
         raise ChannelError("Bootstrap requires published release metadata")
-    from nastech_cli.update_channel import is_canary_tag
-    canary = is_canary_tag(tag)
+    from nastech_cli.update_channel import published_canary_timestamp
+    canary = published_canary_timestamp(tag) is not None
     reader = ChannelReader(base, repository)
     payload_tag = tag
     if canary:

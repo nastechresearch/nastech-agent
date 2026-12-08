@@ -3,10 +3,10 @@ import { useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { RowButton } from '@/components/ui/row-button'
-import type { SessionInfo } from '@/nastech'
 import { useI18n } from '@/i18n'
 import { ChevronDown, ChevronRight, EyeOff } from '@/lib/icons'
 import { coarseElapsed } from '@/lib/time'
+import type { SessionInfo } from '@/nastech'
 import { $hiddenSidebarAgentsExpanded, setSidebarAgentHidden } from '@/store/agent-sidebar-preferences'
 
 import { useHiddenAgentCopy } from '../hidden-agent-copy'

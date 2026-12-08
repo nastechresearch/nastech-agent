@@ -8,8 +8,8 @@ import type {
   NastechReviewList,
   NastechReviewShipInfo
 } from '@/global'
-import { nastechApi } from '@/nastech'
 import { cleanPath, comparisonPath, isUnderPath } from '@/lib/path-compare'
+import { nastechApi } from '@/nastech'
 
 import { desktopFsProfile, isDesktopFsRemoteMode } from './desktop-fs'
 

@@ -1,7 +1,7 @@
 import type { SessionInfo } from '@/nastech'
 import type { AgentChatOrder } from '@/store/agent-sidebar-preferences'
 import type { SidebarOrdering } from '@/store/layout'
-import { type SessionDotState, sessionStatusBucket, type SessionStatusBucket, sessionStatusRank } from '@/store/session-dot-state'
+import { type SessionDotState, type SessionStatusBucket, sessionStatusBucket, sessionStatusRank } from '@/store/session-dot-state'
 import { sessionCostUsd } from '@/store/sidebar-archive'
 
 import { orderAgentChats } from './agent-chat-order'

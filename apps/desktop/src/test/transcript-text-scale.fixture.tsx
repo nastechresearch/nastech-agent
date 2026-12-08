@@ -1,6 +1,6 @@
 import '@/app/redesign/tokens/index.css'
-import '@/styles.css'
 import '@/components/assistant-ui/thread/redesign.css'
+import '@/styles.css'
 
 import { AssistantRuntimeProvider, type ThreadMessage, useExternalStoreRuntime } from '@assistant-ui/react'
 import { createRoot } from 'react-dom/client'

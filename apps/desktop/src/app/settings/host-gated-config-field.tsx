@@ -1,8 +1,8 @@
 import type { ComponentType } from 'react'
 
-import { getTerminalBackends, type ProfileScope } from '@/nastech'
 import { useI18n } from '@/i18n'
 import { realProfileUnavailableText } from '@/lib/real-profile-unavailable'
+import { getTerminalBackends, type ProfileScope } from '@/nastech'
 import type { TerminalBackendInfo } from '@/types/nastech'
 
 import { useHostScopedQuery, useHostSupport } from '../hooks/use-host-support'

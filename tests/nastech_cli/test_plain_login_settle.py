@@ -87,7 +87,26 @@ def test_the_terminal_sign_in_prints_what_moved(portal, free_account, monkeypatc
     monkeypatch.setattr(auth_nastech, "_nastech_device_code_login", lambda **kw: _account())
 
     surface(monkeypatch)
-
     out = capsys.readouterr().out
     assert f"Your apps moved to {EMAIL}: Gmail." in out
     assert f"Reconnect in {EMAIL}: Slack." in out
+
+
+def test_auth_add_nastech_forces_fresh_device_login_when_profile_already_signed_in(portal, monkeypatch):
+    """Running ``nastech auth add nastech`` on a profile that already holds a Nastech login must run a
+    fresh device-code login (for new consent such as ``cloud_agents:manage``) instead of offering
+    to re-import the existing shared credential."""
+    from nastech_cli import auth, auth_commands
+
+    existing = _account()
+    auth.persist_nastech_credentials(existing)
+    asked = []
+    fresh_logins = []
+    monkeypatch.setattr(auth_commands, "_ask", lambda prompt: asked.append(prompt) or "y")
+    monkeypatch.setattr(auth, "_read_shared_nastech_state", lambda: existing)
+    monkeypatch.setattr(auth, "_nastech_device_code_login", lambda **kw: fresh_logins.append(kw) or _account())
+
+    auth_commands._add_nastech_oauth_credential(SimpleNamespace(label=None, timeout=None, no_browser=True), "nastech")
+
+    assert asked == []
+    assert len(fresh_logins) == 1

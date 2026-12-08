@@ -1,8 +1,8 @@
 import { isGatewayReauthRequired, resolveGatewayWsUrl } from '@nastech/shared'
 
 import type { NastechConnection } from '@/global'
-import type { NastechGateway } from '@/nastech'
-import { cloudSignInRefusalOf, offerCloudSignInRefusal } from '@/lib/browser-transport'
+import { UnservedProfileError } from '@/lib/browser-served-profiles'
+import { CloudMachineAsleepError, cloudSignInRefusalOf, offerCloudSignInRefusal } from '@/lib/browser-transport'
 import { cloudSignInNoticeId } from '@/lib/cloud-signin-refusal'
 import { wakingWhile } from '@/lib/cloud-waking'
 import {
@@ -11,6 +11,7 @@ import {
   SOURCE_SWITCH_DIAL_TIMEOUT_MS,
   withTimeout
 } from '@/lib/with-timeout'
+import type { NastechGateway } from '@/nastech'
 import { $connectionsRegistry } from '@/store/connection-registry-state'
 import { keptRouteOpened } from '@/store/gateway-kept-routes'
 import { $notifications, dismissNotification } from '@/store/notifications'
@@ -37,6 +38,11 @@ export const ACTIVE_GATEWAY_OPEN_WAIT_MS = 8_000
  *  it parks the scope until the user's next open, so focus, wake and backoff never redial it. */
 export const parksUntilSignIn = (error: unknown): error is Error =>
   isGatewayReauthRequired(error) || cloudSignInRefusalOf(error) !== null
+
+/** A refusal only the user's own open answers: a profile that gateway does not serve, or a sleeping
+ *  Cloud machine an automatic dial would have woken. No scheduled redial runs until then. */
+export const parksUntilOpen = (error: unknown): error is Error =>
+  error instanceof UnservedProfileError || error instanceof CloudMachineAsleepError
 
 /** One secondary (pool) socket the gateway registry (store/gateway.ts) keeps. */
 export interface Secondary {
@@ -138,6 +144,10 @@ export async function joinedDialOpened(entry: Secondary, wake: boolean): Promise
     if (entry.connectPromise === joined) {
       entry.connectPromise = null
     }
+
+    // The joined automatic dial may have parked the entry (a sleeping Cloud machine): the user's
+    // own open re-arms it, or the socket it opens next would be closed at once.
+    entry.wantOpen = true
 
     return false
   }

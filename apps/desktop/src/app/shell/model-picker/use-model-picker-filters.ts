@@ -1,5 +1,5 @@
-import { type ModelOptionProvider, randomUuid } from '@nastech/shared'
 import { useStore } from '@nanostores/react'
+import { type ModelOptionProvider, randomUuid } from '@nastech/shared'
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useI18n } from '@/i18n'
@@ -9,7 +9,7 @@ import type { ModelFamily } from '@/store/model-visibility'
 
 import type { ModelMenuController } from '../model-catalog-menu'
 
-import { modelPickerCopy, type ModelPickerCopy } from './copy'
+import { type ModelPickerCopy, modelPickerCopy } from './copy'
 import {
   $recentModels,
   applyModelPickerFilters,

@@ -22,7 +22,7 @@ import { setTerminalTakeover } from '../store'
 
 import { NewTerminalButton } from './rail-new-terminal'
 import { toggleTerminalPane } from './reveal-focus'
-import { terminalHost, type TerminalHost } from './terminal-gateway'
+import { type TerminalHost, terminalHost } from './terminal-gateway'
 import {
   $activeTerminalId,
   $terminalHostsMixed,

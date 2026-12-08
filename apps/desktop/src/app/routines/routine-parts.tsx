@@ -1,8 +1,8 @@
 import { useStore } from '@nanostores/react'
 
 import { Button } from '@/components/ui/button'
-import type { CronJob } from '@/nastech'
 import { useI18n } from '@/i18n'
+import type { CronJob } from '@/nastech'
 import { $profiles, profileLabel } from '@/store/profile'
 
 import { StatusLabel, type StatusLabelTone } from '../redesign/status-label'

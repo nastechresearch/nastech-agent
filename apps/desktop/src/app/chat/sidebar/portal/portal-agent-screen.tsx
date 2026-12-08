@@ -1,5 +1,5 @@
-import { Codicon, host } from '@nastech/plugin-sdk'
 import { useStore } from '@nanostores/react'
+import { Codicon, host } from '@nastech/plugin-sdk'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'

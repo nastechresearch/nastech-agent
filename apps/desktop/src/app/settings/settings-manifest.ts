@@ -1,8 +1,8 @@
 import type { Translations } from '@/i18n'
 import { getRuntimeI18nLocale } from '@/i18n/runtime'
 import { isLocalGatewayTarget } from '@/lib/gateway-autostart'
-import { servedByNastechCloud } from '@/lib/nastech-cloud-host'
 import { hostHas } from '@/lib/host-capabilities'
+import { servedByNastechCloud } from '@/lib/nastech-cloud-host'
 import { isBrowserHostedDesktop } from '@/lib/platform'
 import { NATIVE_NOTIFICATION_KINDS } from '@/store/native-notifications'
 import { canUseQuickEntry } from '@/store/quick-entry'
@@ -10,7 +10,7 @@ import { $connection } from '@/store/session'
 import { $portalShell, PORTAL_SHELL_RELEASE_ENABLED } from '@/store/shell-variant'
 import { TRANSLUCENCY_SUPPORTED } from '@/store/translucency'
 
-import { appearanceAdvancedCopy, type AppearanceAdvancedCopy } from './appearance-advanced-copy'
+import { type AppearanceAdvancedCopy, appearanceAdvancedCopy } from './appearance-advanced-copy'
 import { appearanceOverviewCopy } from './appearance-overview-copy'
 import type { AppearanceSubpageId } from './appearance-subpages'
 import { nativeHostOnly } from './other-subpages'
@@ -183,7 +183,30 @@ export const SETTINGS_MANIFEST = {
     },
     interfaceMode: {
       subpage: 'window-layout',
-      keywords: ['simple', 'advanced', 'mode', 'interface', 'chrome', 'minimal', 'focus'],
+      keywords: [
+        'simple',
+        'advanced',
+        'mode',
+        'interface',
+        'interface mode',
+        'simple mode',
+        'advanced mode',
+        'switch to simple mode',
+        'switch to advanced mode',
+        'turn on simple mode',
+        'turn off simple mode',
+        'chrome',
+        'minimal',
+        'focus',
+        'layout'
+      ],
+      extraKeywords: t => [
+        t.interfaceMode.title,
+        t.interfaceMode.simple.label,
+        t.interfaceMode.advanced.label,
+        t.interfaceMode.actions.switchToSimple,
+        t.interfaceMode.actions.switchToAdvanced
+      ],
       copy: t => ({ label: t.interfaceMode.title, description: t.interfaceMode.hint })
     },
     // One id, two rows: classic's session list density, the redesign's Spacing.

@@ -100,7 +100,7 @@ You should see Nastech call `web_search` (through the gateway) and respond with 
 ```bash
 /model anthropic/claude-sonnet-4.6     # best general-purpose agentic
 /model openai/gpt-5.4                  # strong reasoning + tool calling
-/model google/gemini-2.5-pro           # huge context window
+/model google/gemini-3.8-flash         # huge context window
 /model deepseek/deepseek-v3.2          # cost-effective coder
 /model anthropic/claude-opus-4.6       # heavyweight for hard problems
 ```
@@ -170,9 +170,9 @@ nastech cron create "0 9 * * *" \
 
 The cron job runs unattended, calls the model + web search + summarization all through your Portal subscription.
 
-## Profiles and multi-user setups
+## Agents and multi-user setups {#profiles-and-multi-user-setups}
 
-If you use [Nastech profiles](../user-guide/profiles.md) (e.g. a separate config per project), each profile is an independent credential island: a profile that has never signed in to the Portal fails closed instead of adopting another profile's session. Sign in once per profile with `nastech -p <name> portal` — when a shared Portal session already exists on the machine it offers to import it without a browser round-trip, and from then on the shared token store keeps that profile's token current. See [Profile setup](../integrations/nastech-portal.md#profile-setup).
+If you use [Nastech agents](../user-guide/profiles.md) (e.g. a separate config per project), each agent is an independent credential island: an agent that has never signed in to the Portal fails closed instead of adopting another agent's session. Sign in once per agent with `nastech -p <name> portal` — when a shared Portal session already exists on the machine it offers to import it without a browser round-trip, and from then on the shared token store keeps that agent's token current. See [Agent setup](../integrations/nastech-portal.md#profile-setup).
 
 For team setups where multiple humans share a machine, each human has their own Portal account → each home directory holds its own `~/.nastech/auth.json` → no token sharing across users. This is the right boundary.
 
@@ -243,7 +243,7 @@ If a model is genuinely unavailable, [open an issue](https://github.com/NastechR
 
 - `model.provider` set to `openrouter`/`anthropic`/etc. instead of `nastech`
 - An OAuth refresh failure that fell back to a different configured provider
-- Multiple Nastech profiles where you're using the wrong one (check `nastech profile list`)
+- Multiple Nastech agents where you're using the wrong one (check `nastech profile list`)
 
 ### Want to revoke and start clean
 
@@ -273,4 +273,4 @@ That's the deal. If you're using more than two of those backends anyway, the sub
 - **[Subscription proxy](../user-guide/features/subscription-proxy.md)** — Use your Portal subscription from non-Nastech tools
 - **[Voice mode](../user-guide/features/voice-mode.md)** — Set up voice conversations on the Portal subscription
 - **[OAuth over SSH](./oauth-over-ssh.md)** — Remote / headless login patterns
-- **[Profiles](../user-guide/profiles.md)** — Share one Portal login across multiple Nastech configurations
+- **[Agents](../user-guide/profiles.md)** — Share one Portal login across multiple Nastech configurations

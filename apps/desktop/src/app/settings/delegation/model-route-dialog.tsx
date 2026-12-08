@@ -14,9 +14,9 @@ import { Field, FieldHint } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import type { DelegationModelRoute, ProfileScope } from '@/nastech'
 import { useI18n } from '@/i18n'
 import { findCatalogProvider } from '@/lib/model-options'
+import type { DelegationModelRoute, ProfileScope } from '@/nastech'
 
 import { displayProviders, useOwnerCatalog } from '../delegation-model-provider-field'
 import { ModelSelect } from '../model-select'
@@ -27,8 +27,8 @@ import {
   type ModelRouteDraft,
   type RouteField,
   routeFromDraft,
-  routeModelChoice,
   type RouteModelChoice,
+  routeModelChoice,
   SERVICE_TIERS,
   validateRouteDraft
 } from './routes'

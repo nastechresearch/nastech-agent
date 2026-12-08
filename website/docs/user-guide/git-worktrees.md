@@ -202,7 +202,7 @@ later. A clean tree whose commits are pushed is removed without asking.
 
 Every repository Nastech creates a worktree in (`nastech -w`, `/worktree new`,
 subagent worktree isolation, the desktop app's git pane) is recorded in
-`<NASTECH_HOME>/worktree_repos.json` for the active profile. At `nastech -w`
+`<NASTECH_HOME>/worktree_repos.json` for the active agent. At `nastech -w`
 startup and every 6 hours from the cron ticker, Nastech sweeps each of those
 repositories' `.worktrees/`:
 

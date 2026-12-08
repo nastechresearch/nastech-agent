@@ -70,7 +70,7 @@ export NASTECH_WRITE_SAFE_ROOT=/path/to/project:/home/you/.nastech
 Sensitive paths inside the safe root are still blocked — pointing it at `$HOME` does not allow writing `~/.ssh/id_rsa`.
 
 :::caution
-Don't add this to `~/.nastech/.env` casually. If you set it to a project directory only, the agent cannot write to `~/.nastech/cron/jobs.json`, profile skills, or other Nastech state outside that prefix. Include your Nastech home as a second root, as above.
+Don't add this to `~/.nastech/.env` casually. If you set it to a project directory only, the agent cannot write to `~/.nastech/cron/jobs.json`, agent skills, or other Nastech state outside that prefix. Include your Nastech home as a second root, as above.
 :::
 
 ### Move command execution off the host

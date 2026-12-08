@@ -21,10 +21,10 @@ import { CopyButton } from '@/components/ui/copy-button'
 import { ErrorState } from '@/components/ui/error-state'
 import { PathText } from '@/components/ui/path-text'
 import { Switch } from '@/components/ui/switch'
-import { getProfileSoul, updateProfileSoul } from '@/nastech'
 import { useI18n } from '@/i18n'
 import { PORTAL_AGENT_MASKS } from '@/lib/portal-profile-color'
 import { PROFILE_SWATCHES, resolveProfileColor } from '@/lib/profile-color'
+import { getProfileSoul, updateProfileSoul } from '@/nastech'
 import { notifyError } from '@/store/notifications'
 import { $portalAgentAvatars, $portalAgentPhotos, resolvePortalAgentAvatar } from '@/store/portal-agent-avatar'
 import {
@@ -282,7 +282,14 @@ export function AgentInstructionsSettings({ owner }: { owner: AgentSettingsOwner
             filePath="SOUL.md"
             framed
             initialValue={draft.text ?? soul.data.content}
-            onChange={text => setDraft(current => ({ ...current, text, revision: current.revision + 1 }))}
+            // Typing back to the saved text is not a draft: Save rests and leaving does not ask.
+            onChange={text =>
+              setDraft(current => ({
+                ...current,
+                text: text === soul.data.content ? null : text,
+                revision: current.revision + 1
+              }))
+            }
             onSave={() => void save()}
           />
           <div className="agent-settings-instructions-footer">

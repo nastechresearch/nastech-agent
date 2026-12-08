@@ -4,15 +4,15 @@ import { togglePaneReveal } from '@/components/pane-shell'
 import { $narrowOverlayPaneIds } from '@/components/pane-shell/narrow-overlay-state'
 import {
   allPaneIds,
-  group as createGroup,
-  split as createSplit,
   findGroupOfPane,
+  group as createGroup,
   type GroupNode,
   isOutsideChatRow,
   type LayoutNode,
   normalize,
   removePane,
   rowHoldingChat,
+  split as createSplit,
   type SplitNode
 } from '@/components/pane-shell/tree/model'
 import type { PaneSizing } from '@/components/pane-shell/tree/renderer/track-model'

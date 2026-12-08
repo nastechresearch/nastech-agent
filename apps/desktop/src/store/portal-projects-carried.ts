@@ -1,7 +1,7 @@
 import { atom } from 'nanostores'
 
-import type { SessionInfo } from '@/nastech'
 import { Codecs, persistentAtom } from '@/lib/persisted'
+import type { SessionInfo } from '@/nastech'
 import { agentSidebarKey, type AgentSidebarOwner } from '@/store/agent-sidebar-preferences'
 import { sessionMatchesStoredId } from '@/store/session'
 import {

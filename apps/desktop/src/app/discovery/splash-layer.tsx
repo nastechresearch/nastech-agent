@@ -2,7 +2,7 @@ import { useStore } from '@nanostores/react'
 import { computed, type ReadableAtom } from 'nanostores'
 import { type ComponentType, type ReactNode, useEffect } from 'react'
 
-import { existingUserVerdict, type ExistingUserVerdict } from '@/lib/existing-user'
+import { type ExistingUserVerdict, existingUserVerdict } from '@/lib/existing-user'
 import { $cronJobs } from '@/store/cron'
 import { $firstTimeSplash, closeFirstTimeSplash, considerFirstTimeSplash } from '@/store/first-time-splash'
 import { observeIaState } from '@/store/ia-metrics'

@@ -54,6 +54,7 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   'nastech.desktop.sidebarSortKey',
   // Status bar.
   'nastech.desktop.statusbarHidden.v2',
+  'nastech.desktop.statusbarOrder.v1',
   'nastech.desktop.statusbarVisible.v2',
   // Transcript and tools.
   'nastech.desktop.hideThreadTimeline',

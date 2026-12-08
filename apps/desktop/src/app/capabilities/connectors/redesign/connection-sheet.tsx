@@ -4,9 +4,9 @@ import { useStore } from '@nanostores/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Sheet, SheetContent } from '@/components/ui/sheet'
-import type { ProfileScope } from '@/nastech'
 import { useI18n } from '@/i18n'
 import { useRootAttribute } from '@/lib/root-attribute'
+import type { ProfileScope } from '@/nastech'
 import { notify, readableError } from '@/store/notifications'
 
 import type { McpServersController } from '../../mcp/use-mcp-servers'

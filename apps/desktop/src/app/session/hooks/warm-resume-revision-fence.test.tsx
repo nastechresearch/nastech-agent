@@ -4,8 +4,8 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { useRef } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import { getLatestSessionMessages } from '@/nastech'
 import { resetInFlightTurnJournalStateForTests } from '@/lib/inflight-turn-journal'
+import { getLatestSessionMessages } from '@/nastech'
 import { $activeGatewayProfile } from '@/store/profile'
 import {
   $currentModel,

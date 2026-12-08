@@ -10,8 +10,8 @@ import { useI18n } from '@/i18n'
 import { ChevronLeft, ChevronRight, Download, ZoomIn, ZoomOut } from '@/lib/icons'
 import {
   LIGHTBOX_SRC_ATTR,
-  lightboxNeighbors,
   type LightboxNeighbors,
+  lightboxNeighbors,
   NO_LIGHTBOX_NEIGHBORS,
   revealLightboxThumbnail
 } from '@/lib/lightbox-gallery'

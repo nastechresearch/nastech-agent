@@ -1,6 +1,6 @@
-import '@/styles.css'
 import '@/app/chat/sidebar/portal/portal-sidebar-indicators.css'
 import '@/app/shell/model-picker/model-picker-filters.css'
+import '@/styles.css'
 
 import { QueryClientProvider } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'

@@ -1,6 +1,6 @@
 import { $apiRequestScope, resolveOwnerNow } from '@/api/client'
-import { getNastechConfigRecord, getProfileSoul, getSkills, getToolsets } from '@/nastech'
 import { queryClient } from '@/lib/query-client'
+import { getNastechConfigRecord, getProfileSoul, getSkills, getToolsets } from '@/nastech'
 import { $activeConnectionId } from '@/store/connections'
 import { $defaultProfileRoute } from '@/store/default-profile'
 import { $fleetRoster } from '@/store/fleet-roster'

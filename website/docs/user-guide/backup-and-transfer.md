@@ -15,7 +15,7 @@ On a Webapp that Nastech Cloud itself serves, the section is called **Backup** a
 
 ## Back up
 
-**Back up** runs [`nastech backup`](../reference/cli-commands.md#nastech-backup) on the agent Settings is showing, then asks where to save the zip. The zip holds the whole Nastech home: every profile, memory, persona, skills, conversations, scheduled jobs, settings, and your keys and logins (`.env`, `auth.json`). Keep it private. To restore it, run `nastech import <zip>`.
+**Back up** runs [`nastech backup`](../reference/cli-commands.md#nastech-backup) on the agent Settings is showing, then asks where to save the zip. The zip holds the whole Nastech home: every agent, memory, persona, skills, conversations, scheduled jobs, settings, and your keys and logins (`.env`, `auth.json`). Keep it private. To restore it, run `nastech import <zip>`.
 
 ## Transfer to Nastech Cloud
 
@@ -25,7 +25,7 @@ On a Webapp that Nastech Cloud itself serves, the section is called **Backup** a
 
 Nastech checks that the cloud agent can receive a transfer (one older than this feature says it needs a Nastech update), backs up this agent, copies the backup to the cloud agent a few megabytes at a time, and the cloud agent restores it with `nastech import --keep-host --messaging-off --routines-paused`. Once its gateway has finished what it was doing, and before it changes anything, the cloud agent backs itself up. That backup is the undo point. **Cancel** is there while backing up and copying; once the restore has started it cannot be stopped, so the button goes away.
 
-**What comes over:** memory, persona (SOUL.md), skills, conversations, scheduled jobs, every profile, settings, and your API keys and logins (other than Nastech Portal). It replaces the agent: what the backup does not have is removed. A profile only the cloud agent has stays as it is. Never removed: the cloud agent's workspace and its own dotfiles (`.ssh`, `.gitconfig`, `.config`).
+**What comes over:** memory, persona (SOUL.md), skills, conversations, scheduled jobs, every agent, settings, and your API keys and logins (other than Nastech Portal). It replaces the agent: what the backup does not have is removed. An agent that only exists on the cloud side stays as it is. Never removed: the cloud agent's workspace and its own dotfiles (`.ssh`, `.gitconfig`, `.config`).
 
 **What the cloud agent keeps:** its Nastech Portal sign-in, its model and provider, its Nastech Cloud tools (web, images, voice), its dashboard sign-in, and its scheduler settings. Nastech Cloud set these up, and they already work there.
 
@@ -37,10 +37,23 @@ Nastech checks that the cloud agent can receive a transfer (one older than this 
 
 **Signing in from the Webapp:** the Webapp uses this install's own Nastech Portal sign-in (Settings ▸ Providers). If the browser is on another computer, the sign-in to the cloud agent ends on an address that computer can't open; paste that address into the field the section shows to finish.
 
-**New cloud agent** opens Nastech Portal, where you create one. Nastech Desktop cannot create agents yet.
+**New cloud agent** opens Nastech Portal, where you create one. Nastech Desktop cannot create agents yet; `nastech cloud transfer --new` can (below).
 
 ## From the command line
 
+On a computer with no screen, such as a VPS, `nastech cloud` does the same transfer over SSH. It uses this install's Nastech Portal sign-in. If you signed in before this command existed, sign in once more with `nastech auth add nastech` and keep **Open, create and start your Nastech Cloud machines** ticked on the Connect screen.
+
+```bash
+nastech cloud list                          # your Nastech Cloud agents
+nastech cloud transfer                      # pick one to replace, or create a new one
+nastech cloud transfer --agent my-agent     # replace this cloud agent
+nastech cloud transfer --new my-agent       # create a cloud agent and move into it
+nastech cloud undo --agent my-agent --archive <undo point>
+```
+
+What comes over and what the cloud agent keeps are the same as above: bots arrive switched off, routines arrive paused, and the cloud agent backs itself up first. The command prints that undo point and the exact `nastech cloud undo` line when it finishes, or when a restore fails part-way. A stopped or sleeping cloud agent is started first. `--new` checks with Nastech Portal that your team can create an agent, says what it costs a day, and waits for the new agent to be running before it copies anything. `--yes` skips the confirmation, for scripts.
+
+To do it by hand instead:
 ```bash
 nastech backup -o my-agent.zip                 # on this computer
 # copy my-agent.zip to the cloud agent, then on it:

@@ -63,5 +63,18 @@ export const frGatewayHost: GatewayHostTranslations = {
     multiAccount: providers =>
       `La connexion via ${providers} peut admettre plus d'un compte. Toute personne connectée agit en votre nom, avec les mêmes discussions, la même mémoire, le même agent et le même terminal. Donnez à chacun son propre profil ou sa propre instance Nastech.`,
     multiAccountDocs: 'Un seul propriétaire par Nastech'
+  },
+  userDevice: {
+    section: 'Votre ordinateur',
+    title: 'Exécution sur cet ordinateur',
+    description:
+      'Autorisez les agents de vos autres machines et de Nastech Cloud à exécuter des commandes, lire et modifier des fichiers et utiliser des apps sur cet ordinateur. Les approbations de commandes de Nastech s’appliquent toujours.',
+    modes: { off: 'Désactivé', ask: 'Demander à chaque fois', always: 'Toujours autoriser' },
+    status: (os, shell) => `${os} · ${shell}`,
+    noGitBash:
+      'Git for Windows est nécessaire pour exécuter des commandes ici. Installez-le depuis git-scm.com, puis redémarrez Nastech.',
+    computerUseOn: 'Le contrôle de l’ordinateur est disponible.',
+    computerUseOff: 'Le contrôle de l’ordinateur n’est pas installé sur cet ordinateur.',
+    failed: 'Impossible de modifier ce réglage'
   }
 }

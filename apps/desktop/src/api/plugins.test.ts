@@ -2,8 +2,8 @@
 import { RECONNECT_STABLE_OPEN_MS } from '@nastech/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { setApiRequestConnection, setApiRequestProfile } from '@/nastech'
 import { RECONNECT_ATTEMPT_TIMEOUT_MS } from '@/lib/with-timeout'
+import { setApiRequestConnection, setApiRequestProfile } from '@/nastech'
 
 import { activeConnection, pluginSocket } from './plugins'
 

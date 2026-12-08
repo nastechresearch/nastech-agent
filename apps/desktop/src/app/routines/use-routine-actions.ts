@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
-import { cancelCronJobRun, type CronJob, pauseCronJob, resumeCronJob, triggerCronJob } from '@/nastech'
 import { useI18n } from '@/i18n'
+import { cancelCronJobRun, type CronJob, pauseCronJob, resumeCronJob, triggerCronJob } from '@/nastech'
 import { notify, notifyError } from '@/store/notifications'
 
 import { truncateText } from '../cron/job-state'

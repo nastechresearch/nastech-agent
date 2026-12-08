@@ -598,8 +598,9 @@ def _gated_note(host: str) -> str | None:
     if not should_require_auth(host):
         return None
     return (f"webapp.host {host} reaches beyond this machine, so the gateway serves the Webapp only behind "
-            "sign-in, and keeps it off without a sign-in provider. Set a password with nastech dashboard "
-            "password, or keep 127.0.0.1 and use an SSH tunnel.")
+            "sign-in, and keeps it off without a sign-in provider. Register Nastech Portal sign-in with "
+            "nastech webapp register, set a password with nastech webapp password, or keep 127.0.0.1 "
+            "and use an SSH tunnel.")
 
 
 def _save_and_launch(target: Path, home: Path, changes: dict, *, asked: bool) -> dict | None:

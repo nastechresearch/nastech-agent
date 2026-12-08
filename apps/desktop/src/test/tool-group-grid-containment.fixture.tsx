@@ -1,6 +1,6 @@
-import '@/styles.css'
 import '@/app/redesign/tokens/index.css'
 import '@/components/assistant-ui/thread/redesign.css'
+import '@/styles.css'
 
 import {
   AssistantRuntimeProvider,

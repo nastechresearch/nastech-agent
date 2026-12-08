@@ -12,11 +12,11 @@ import {
 import { EmptyState } from '@/components/ui/empty-state'
 import { Loader } from '@/components/ui/loader'
 import type { DesktopRegistryConnection } from '@/global'
+import { runCloudNastechSignIn } from '@/lib/cloud-signin'
 import { Check, Cloud, Loader2, MoreHorizontal, RefreshCw } from '@/lib/icons'
 import { refreshConnectionsRegistry } from '@/store/connections'
 import { refreshFleetRoster } from '@/store/fleet-roster'
 import { notifyError } from '@/store/notifications'
-import { startCloudNastechSignIn } from '@/store/onboarding'
 import { usePortalShell } from '@/store/shell-variant'
 
 import type {
@@ -219,7 +219,7 @@ function CloudAccountCard({ bridge, entry, publish, snapshot, use }: CloudAccoun
       {scopeRequired && (
         <ListRow
           action={
-            <Button onClick={startCloudNastechSignIn} size="sm" variant="outline">
+            <Button onClick={runCloudNastechSignIn} size="sm" variant="outline">
               {copy.signInNastech}
             </Button>
           }
@@ -523,7 +523,9 @@ export function useCloudRegistryWiring(
 
     const team = accountTeamName(origin.account)
 
-    return snapshot?.canDisconnect ? copy.removeAutoDesc(target.label, team) : copy.removeAutoLegacyDesc(target.label, team)
+    return snapshot?.canDisconnect
+      ? copy.removeAutoDesc(target.label, team)
+      : copy.removeAutoLegacyDesc(target.label, team)
   }
 
   const refreshSnapshot = async (): Promise<void> => {

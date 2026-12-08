@@ -5,8 +5,8 @@ import { createElement, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { $apiRequestScope, setApiRequestConnection } from '@/api/client'
-import type * as Nastech from '@/nastech'
 import { queryClient as sharedQueryClient } from '@/lib/query-client'
+import type * as Nastech from '@/nastech'
 import { $connection } from '@/store/session'
 import type { StatusResponse, TerminalBackendInfo, TerminalBackendsResponse } from '@/types/nastech'
 

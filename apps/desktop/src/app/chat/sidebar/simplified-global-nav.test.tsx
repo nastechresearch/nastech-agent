@@ -7,8 +7,8 @@ import { connectionsCopy } from '@/app/capabilities/connectors/redesign/connecti
 import { group, split } from '@/components/pane-shell/tree/model'
 import { $layoutTree, noteActiveTreeGroup } from '@/components/pane-shell/tree/store'
 import { RootTooltipProvider } from '@/components/ui/tooltip'
-import type { CronJob } from '@/nastech'
 import { en } from '@/i18n/en'
+import type { CronJob } from '@/nastech'
 import { $cronJobs } from '@/store/cron'
 import {
   $globalNavCollapsed,

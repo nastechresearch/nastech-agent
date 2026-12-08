@@ -1,6 +1,6 @@
+import { translateNow } from '@/i18n'
 import type { ProfileScope, SessionInfo } from '@/nastech'
 import { getAllSessionMessages } from '@/nastech'
-import { translateNow } from '@/i18n'
 import { notify, notifyError } from '@/store/notifications'
 
 interface ExportSessionParams {

@@ -99,6 +99,9 @@ else
         || fail "tag $TAG not found in $REPO_ABS"
     PY_VERSION="${TAG#v}"
 fi
+if [ -n "$TAG" ]; then
+    log "Payload version: $(python3 "$HERE/deb_version.py" --release-version "$TAG")" || fail "version derivation failed for tag $TAG"
+fi
 [ -n "$TUI_PRODUCT" ] || fail "--tui-product is required (run scripts/termux/build.py)"
 TUI_PRODUCT="$(cd "$TUI_PRODUCT" && pwd)"
 [ -f "$TUI_PRODUCT/dist/entry.js" ] && [ -f "$TUI_PRODUCT/package.json" ] || fail "incomplete TUI product"

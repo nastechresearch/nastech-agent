@@ -8,7 +8,6 @@ import {
   preserveLocalPendingTurnMessages,
   reconcileDurableHistory
 } from '@/app/session/hooks/use-session-actions/utils'
-import { getOlderSessionMessages } from '@/nastech'
 import { type ChatMessage, chatMessageText, toChatMessages, toolCallOwnerMessageId, upsertToolPart } from '@/lib/chat-messages'
 import {
   mergeInFlightMessages,
@@ -18,6 +17,7 @@ import {
   recoverInFlightTurnJournal,
   resetInFlightTurnJournalStateForTests
 } from '@/lib/inflight-turn-journal'
+import { getOlderSessionMessages } from '@/nastech'
 import type { SessionMessage } from '@/types/nastech'
 
 vi.mock('@/nastech', async original => ({

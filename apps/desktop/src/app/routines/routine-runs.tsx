@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { type CronJob, getCronJobRuns, type SessionInfo } from '@/nastech'
 import { useI18n } from '@/i18n'
+import { type CronJob, getCronJobRuns, type SessionInfo } from '@/nastech'
 import { $changeEventsAvailable, $cronChangeTick } from '@/store/live-sync'
 
 import { isCronRunRow, openCronRun, reconcileCronRunVerdicts } from '../cron/open-cron-run'

@@ -41,8 +41,8 @@ import {
   mergeSnapshots,
   sessionMarker
 } from '@/app/artifacts/item-index-snapshot'
-import { getSessionMessages, listAllProfileSessions } from '@/nastech'
 import { readJson, readKey, writeJson, writeKey } from '@/lib/storage'
+import { getSessionMessages, listAllProfileSessions } from '@/nastech'
 import type { SessionInfo, SessionMessage } from '@/types/nastech'
 
 import { $activeConnectionId } from './connections'

@@ -1,6 +1,6 @@
 import { toolsRoute } from '@/app/capabilities/tools-route'
-import { getTerminalBackends, selectTerminalBackend } from '@/nastech'
 import { translateNow } from '@/i18n'
+import { getTerminalBackends, selectTerminalBackend } from '@/nastech'
 import { notify, notifyError } from '@/store/notifications'
 import { $activeGatewayProfile } from '@/store/profile'
 import { requestRoute } from '@/store/recovery-requests'

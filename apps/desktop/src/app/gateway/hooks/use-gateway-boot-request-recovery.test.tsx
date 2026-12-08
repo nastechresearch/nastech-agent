@@ -2,8 +2,8 @@ import { GatewayReauthRequiredError, isGatewayReauthRequired } from '@nastech/sh
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { NastechGateway } from '@/nastech'
 import { WEBAPP_LAUNCH_REQUIRED } from '@/lib/browser-launch-session'
+import { NastechGateway } from '@/nastech'
 import { $desktopBoot, $webappSignedOut } from '@/store/boot'
 import { $gateway, closeSecondaryGateways, setPrimaryGateway } from '@/store/gateway'
 import { endGatewaySwitch } from '@/store/gateway-switch'

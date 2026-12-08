@@ -2,10 +2,10 @@ import { useCallback } from 'react'
 
 import { getToolsets, setToolsetEnabled } from '@/api/toolsets'
 import { type PluginRecord, setPluginEnabled } from '@/contrib/plugins-store'
-import type { ProfileScope } from '@/nastech'
 import { useI18n } from '@/i18n'
 import { DESKTOP_PLUGIN_TOOLSETS } from '@/lib/desktop-toolsets'
 import { queryClient } from '@/lib/query-client'
+import type { ProfileScope } from '@/nastech'
 import { notify, notifyError } from '@/store/notifications'
 
 import { TOOLSETS_QUERY_KEY } from '../toolsets/toolsets-data'

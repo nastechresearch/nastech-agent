@@ -9,8 +9,8 @@
 import { atom } from 'nanostores'
 
 import { type ResolvedOwner, resolveOwnerNow } from '@/api/client'
-import { cancelNastechUpdate, getUpdateActiveWork } from '@/nastech'
 import { isMissingRestEndpoint } from '@/lib/gateway-rpc'
+import { cancelNastechUpdate, getUpdateActiveWork } from '@/nastech'
 import { $connection } from '@/store/session'
 import type { ActionStatusResponse, UpdateActiveWorkUnit } from '@/types/nastech'
 

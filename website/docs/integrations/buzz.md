@@ -50,7 +50,7 @@ Full configuration reference (env vars, config.yaml, transport modes, access con
 - **Running a community relay and want an agent identity managed by Buzz** → ②.
 - **You already run Nastech as your agent and want Buzz as another channel** → ③. This is the deepest integration and the one that keeps every Nastech feature.
 
-①/② and ③ use different identities and transports; run ③ with its own dedicated Nostr keypair. The adapter takes a scoped lock on the relay+pubkey pair, so two Nastech profiles cannot accidentally drive one Buzz identity.
+①/② and ③ use different identities and transports; run ③ with its own dedicated Nostr keypair. The adapter takes a scoped lock on the relay+pubkey pair, so two Nastech agents cannot accidentally drive one Buzz identity.
 
 ## Credits
 

@@ -1,7 +1,7 @@
 import './compact-controls-sheet.css'
 
-import { DEFAULT_REASONING_EFFORT } from '@nastech/shared'
 import { useStore } from '@nanostores/react'
+import { DEFAULT_REASONING_EFFORT } from '@nastech/shared'
 import { atom } from 'nanostores'
 import { type MouseEvent, type MutableRefObject, useCallback, useEffect, useRef, useState } from 'react'
 

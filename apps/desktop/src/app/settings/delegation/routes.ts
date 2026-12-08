@@ -1,7 +1,7 @@
 import type { ModelOptionProvider } from '@nastech/shared'
 
-import type { DelegationModelMap, DelegationModelRoute, DelegationProfileRoutes } from '@/nastech'
 import { CONTEXT_VARIANT_SUFFIX, contextBudgetLabel } from '@/lib/context-variant'
+import type { DelegationModelMap, DelegationModelRoute, DelegationProfileRoutes } from '@/nastech'
 
 /** The fields the route dialog edits; every other key of a stored route round-trips untouched. */
 export interface ModelRouteDraft {
