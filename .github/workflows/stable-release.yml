@@ -198,7 +198,6 @@ jobs:
       release-phase: candidate
       jobs: darwin-arm64
       skip-tests: ${{ !fromJSON(needs.admit.outputs.lanes).smoke }}
-      skip-signed: true
 
   candidates-win32-arm64:
     name: Build signed release candidates (win32-arm64)
