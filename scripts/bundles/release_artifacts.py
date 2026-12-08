@@ -112,6 +112,33 @@ def require_squirrel_downloadable(package: Path) -> None:
     print(f"macOS update ZIP: {size:,} bytes, {(SQUIRREL_ZIP_LIMIT - size) / 1e6:.0f} MB under the 1 GiB limit")
 
 
+
+def _record_termux_row(root: Path, tag: str, commit: str, legacy_commit_build: bool) -> dict:
+    """The termux metadata row, provenance-checked against its in-package stamp."""
+    from nastech_cli.update_channel import is_commit_tag, tag_core
+    from scripts.termux.deb_version import deb_version_for_tag
+
+    package = single((root / "deb").glob("*.deb"))
+    fields = subprocess.check_output(["dpkg-deb", "--field", str(package), "Package", "Version", "Architecture"], text=True, encoding="utf-8", timeout=60)
+    parsed = dict(line.split(": ", 1) for line in fields.splitlines())
+    # A legacy claim builds through the tagless --commit path, which versions X.Y.Z+commit<sha12>.
+    expected_version = (f"{tag_core(tag)}+commit{commit[:12]}" if legacy_commit_build
+                        else deb_version_for_tag(tag))
+    if parsed["Version"] != expected_version:
+        raise ValueError("Termux artifact version differs from release tag")
+    if parsed["Architecture"] != "aarch64":
+        raise ValueError("Wrong Termux package architecture")
+    with tempfile.TemporaryDirectory() as temp:
+        subprocess.run(["dpkg-deb", "--extract", str(package), temp], check=True, timeout=60)
+        stamps = list(Path(temp).rglob("install-stamp.json"))
+        expected_tag = None if legacy_commit_build else tag
+        if not any((data := json.loads(p.read_text(encoding="utf-8-sig"))).get("commit") == commit
+                   and data.get("tag") == expected_tag
+                   and (data.get("source") == "commit-build") == is_commit_tag(tag) for p in stamps):
+            raise ValueError("Termux package has no matching provenance")
+    return {"identity": parsed["Package"], "version": parsed["Version"],
+            "filename": package.relative_to(root).as_posix()}
+
 def record(platform: str, arch: str, root: Path, tag: str, commit: str, out: Path,
            *, channel_request: dict | None = None, signed: bool = True,
            legacy_commit_build: bool = False) -> None:
@@ -189,27 +216,7 @@ def record(platform: str, arch: str, root: Path, tag: str, commit: str, out: Pat
         if row["version"] != version:
             raise ValueError("App version differs from requested version")
     elif platform == "termux":
-        package = single((root / "deb").glob("*.deb"))
-        fields = subprocess.check_output(["dpkg-deb", "--field", str(package), "Package", "Version", "Architecture"], text=True, encoding="utf-8")
-        parsed = dict(line.split(": ", 1) for line in fields.splitlines())
-        row.update(identity=parsed["Package"], version=parsed["Version"], filename=package.relative_to(root).as_posix())
-        from scripts.termux.deb_version import deb_version_for_tag
-
-        # A legacy claim builds through the tagless --commit path, which versions X.Y.Z+commit<sha12>.
-        expected_version = (f"{tag_core(tag)}+commit{commit[:12]}" if legacy_commit_build
-                            else deb_version_for_tag(tag))
-        if parsed["Version"] != expected_version:
-            raise ValueError("Termux artifact version differs from release tag")
-        if parsed["Architecture"] != "aarch64":
-            raise ValueError("Wrong Termux package architecture")
-        with tempfile.TemporaryDirectory() as temp:
-            subprocess.run(["dpkg-deb", "--extract", str(package), temp], check=True)
-            stamps = list(Path(temp).rglob("install-stamp.json"))
-            expected_tag = None if legacy_commit_build else tag
-            if not any((data := json.loads(p.read_text(encoding="utf-8-sig"))).get("commit") == commit
-                       and data.get("tag") == expected_tag
-                       and (data.get("source") == "commit-build") == is_commit_tag(tag) for p in stamps):
-                raise ValueError("Termux package has no matching provenance")
+        row.update(_record_termux_row(root, tag, commit, legacy_commit_build))
     else:
         raise ValueError("Unknown platform")
     if legacy_commit_build:
