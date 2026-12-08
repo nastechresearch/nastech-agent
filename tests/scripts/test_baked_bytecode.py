@@ -145,11 +145,11 @@ def test_uncovered_reports_parseable_module_without_pyc(tmp_path):
     root = _make_payload(tmp_path)
     bake_bytecode(root, _staged_python(root))
     from scripts.bundles.bytecode import _uncovered
-    missing, unparseable = _uncovered(root / "nastech-agent")
+    missing, unparseable = _uncovered(root / "nastech-agent", _staged_python(root))
     assert missing == [] and unparseable == 0
     pyc = Path(cache_from_source(root / "nastech-agent" / "pkg" / "mod.py"))
     pyc.unlink()
-    missing, _ = _uncovered(root / "nastech-agent")
+    missing, _ = _uncovered(root / "nastech-agent", _staged_python(root))
     assert [m.name for m in missing] == ["mod.py"]
 
 
