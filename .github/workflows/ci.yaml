@@ -86,6 +86,7 @@ jobs:
       npm_lock: ${{ steps.gate-lanes.outputs.npm_lock }}
       bootstrap: ${{ steps.gate-lanes.outputs.bootstrap }}
       desktop_updater: ${{ steps.gate-lanes.outputs.desktop_updater }}
+      windows_arm64: ${{ steps.gate-lanes.outputs.windows_arm64 }}
       rust: ${{ steps.gate-lanes.outputs.rust }}
       remote_backends: ${{ steps.gate-lanes.outputs.remote_backends }}
       catalog: ${{ steps.gate-lanes.outputs.catalog }}
@@ -176,6 +177,7 @@ jobs:
       # (tests/test_desktop_update_windows_*.py) only when that surface
       # changed; unit-level platforms("windows") tests always run.
       desktop_updater: ${{ needs.detect.outputs.desktop_updater == 'true' }}
+      windows_arm64: ${{ needs.detect.outputs.windows_arm64 == 'true' }}
       e2e: ${{ needs.detect.outputs.e2e == 'true' }}
       e2e_upgrade: ${{ needs.detect.outputs.e2e_upgrade == 'true' }}
       strict_acceptance: ${{ inputs.strict_acceptance || '' }}
@@ -476,6 +478,30 @@ jobs:
             echo "[View the full interactive report]($REPORT_URL)"
           } >> "$GITHUB_STEP_SUMMARY"
           cat ci-timings-summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check CI execution budgets
+        if: always() && hashFiles('ci-timings.json') != '' && hashFiles('scripts/ci/check_ci_budgets.py') != '' && hashFiles('scripts/ci/ci_budgets.json') != ''
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          REPORT_URL: ${{ steps.ci-timings-html.outputs.artifact-url }}
+        run: |
+          python3 scripts/ci/check_ci_budgets.py \
+            --timings ci-timings.json \
+            --budgets scripts/ci/ci_budgets.json \
+            --summary-out "$GITHUB_STEP_SUMMARY" \
+            --review-status-out ci-budgets-status/review-status.json \
+            --report-url "$REPORT_URL"
+
+      - name: Upload CI budget review status
+        if: always() && hashFiles('ci-budgets-status/review-status.json') != ''
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: review-status-ci-budgets
+          path: ci-budgets-status/review-status.json
+          retention-days: 14
 
       - name: Save timing baseline (main only)
         if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'

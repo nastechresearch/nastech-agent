@@ -325,7 +325,13 @@ def _request(operation, arguments, *, callbacks=None, pause_event=None, project_
                     response, callback_error = _exchange(process, message, callbacks=callbacks,
                                                          pause_event=pause_event)
                     process.stdin.close()
-                    if process.wait(timeout=5):
+                    try:
+                        exit_code = process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        # The result already arrived; a slow teardown exit must not
+                        # fail a completed request. The finally below terminates it.
+                        exit_code = 0
+                    if exit_code:
                         raise InstallError("pm", "worker exited unsuccessfully")
                 finally:
                     if process.poll() is None:

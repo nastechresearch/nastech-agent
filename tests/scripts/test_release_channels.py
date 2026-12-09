@@ -813,3 +813,50 @@ def test_termux_only_release_refuses_an_absent_signed_index(tmp_path, r2_server,
         channel_releases.advance_termux_apt(release, tmp_path / "unsigned")
     assert not any(key.startswith("releases/termux/stable/") and before.get(key) != r2_server.store.get(key)
                    for key in r2_server.store)
+
+
+def _stage_accepted_native(tmp_path, objects, identity, tag, commit, version, windows_version, feed):
+    """Stage the receipt-bound native handoffs of one release under releases/tag/<tag>/, as its
+    candidate jobs do, and return the accepted packages (the candidate manifest's rows)."""
+    from scripts.releases import desktop_targets
+    from scripts.releases.handoff import receipt_name
+    from nastech_cli.release_channels import canonical_json
+    import zipfile
+
+    prefix = f"releases/tag/{tag}/"
+    for platform, arch in desktop_targets.TARGETS:
+        native = "macos" if platform == "darwin" else "windows"
+        metadata = {"platform": native, "arch": arch, "tag": tag, "commit": commit,
+                    "version": version if platform == "darwin" else windows_version,
+                    "identity": identity["appId" if platform == "darwin" else "msixAppIdWithOrg"]}
+        files = {}
+        if platform == "darwin":
+            metadata["teamId"] = "ABCDEFGHIJ"
+            for suffix in ("zip", "dmg", "zip.blockmap", "dmg.blockmap"):
+                name = f"{identity['artifactNamePascal']}-{version}-mac-{arch}.{suffix}"
+                files[name] = (name + " fixture bytes").encode()
+            metadata["filename"] = f"{identity['artifactNamePascal']}-{version}-mac-{arch}.zip"
+            leg = {"version": version, "files": [
+                {"url": name, "size": len(files[name]),
+                 "sha512": base64.b64encode(hashlib.sha512(files[name]).digest()).decode("ascii")}
+                for name in (f"{identity['artifactNamePascal']}-{version}-mac-{arch}.{ext}" for ext in ("zip", "dmg"))]}
+            files[f"{arch}-{feed}-mac.yml"] = canonical_json(leg)
+        else:
+            metadata.update(publisher="CN=Fixture", applicationId=identity["appNamePascal"],
+                            executableVersion=windows_version)
+            files[f"{identity['artifactNamePascal']}-{version}-win-{arch}.msix"] = b"fixture msix"
+        files[f"metadata-{native}-{arch}.json"] = canonical_json(metadata)
+        rows = []
+        for name, body in files.items():
+            objects[prefix + name] = body
+            rows.append({"path": name, "size": len(body), "sha256": hashlib.sha256(body).hexdigest()})
+        receipt = {"schema": 1, "tag": tag, "commit": commit, "name": f"{platform}-{arch}", "files": rows}
+        objects[prefix + receipt_name(receipt["name"])] = canonical_json(receipt)
+    bundle_name = f"{identity['artifactNamePascal']}-{windows_version}-win.msixbundle"
+    with zipfile.ZipFile(tmp_path / bundle_name, "w") as archive:
+        archive.writestr("AppxMetadata/AppxBundleManifest.xml", f'<Bundle><Identity Name="{identity["msixAppIdWithOrg"]}" Publisher="CN=Fixture" Version="{windows_version}"/><Packages><Package Type="application" Architecture="arm64"/><Package Type="application" Architecture="x64"/></Packages></Bundle>')
+    body = (tmp_path / bundle_name).read_bytes()
+    objects[prefix + bundle_name] = body
+    receipt = {"schema": 1, "tag": tag, "commit": commit, "name": "windows-universal",
+               "files": [{"path": bundle_name, "size": len(body), "sha256": hashlib.sha256(body).hexdigest()}]}
+    objects[prefix + receipt_name(receipt["name"])] = canonical_json(receipt)

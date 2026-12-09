@@ -13,6 +13,7 @@ import tempfile
 import pytest
 import nastech_yaml as yaml
 
+from nastech_cli.update_channel import artifact_version
 from scripts.releases import darwin, gh_transport, r2
 from tests.scripts.test_gh_transport import FakeReleaseApi
 from tests.scripts.test_release_r2 import r2_server
@@ -29,7 +30,7 @@ def _inputs(version="0.28.0", light=False):
     bytes_by_key = {}
     legs = {}
     for i, arch in enumerate(darwin.ARCHES):
-        name = f"{'NastechLight' if light else 'NastechBundled'}-{version}-mac-{arch}.zip"
+        name = f"{'NastechLight' if light else 'NastechBundled'}-{artifact_version(version)}-mac-{arch}.zip"
         data = f"test artifact {arch}".encode()
         bytes_by_key[f"releases/tag/v{version}/{name}"] = data
         file_entry = {

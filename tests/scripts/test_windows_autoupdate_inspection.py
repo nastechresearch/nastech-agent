@@ -542,12 +542,27 @@ def test_a_real_candidate_records_windows_autoupdate_from_the_bundle_jobs_verdic
     _stage_darwin_handoff(built, "arm64")
     _stage_windows_handoff(built, "x64")
     _stage_windows_handoff(built, "arm64")
+    from scripts.releases import handoff
+
+    deb_path = built / "deb" / "product.deb"
+    deb_path.parent.mkdir(parents=True, exist_ok=True)
+    deb_path.write_bytes(b"deb fixture")
+    (built / "metadata-termux-aarch64.json").write_text(
+        json.dumps({
+            "platform": "termux", "arch": "aarch64", "tag": "v1.2.3", "commit": RECEIPT_COMMIT,
+            "identity": "Product", "version": "1.2.3-1", "filename": "deb/product.deb",
+        }),
+        encoding="utf-8",
+    )
+    handoff.stage(ATTEMPT, RECEIPT_COMMIT, "termux", built,
+                  ["deb/product.deb", "metadata-termux-aarch64.json"])
     staged, _ = _stage_universal_with_the_workflow_step(tmp_path, r2_server, base, tag="v1.2.3", archive=ATTEMPT)
     assert staged.returncode == 0, staged.stdout + staged.stderr
 
-    monkeypatch.setattr(stable, "stable_context", _fake_stable_context(lanes=lane_set.DEFAULT))
+    fixture_lanes = lane_set.DEFAULT | {"windows-store"}
+    monkeypatch.setattr(stable, "stable_context", _fake_stable_context(lanes=fixture_lanes))
     stable.main(["candidate-manifest"],
-                {**_receipt_env(tmp_path, base), "RELEASE_NEEDS": json.dumps(_calls(lane_set.DEFAULT))})
+                {**_receipt_env(tmp_path, base), "RELEASE_NEEDS": json.dumps(_calls(fixture_lanes))})
     manifest = json.loads(r2_server.store[f"releases/tag/{ATTEMPT}/release-candidates.json"][0])
     files = {item["path"]: item for item in manifest["files"]}
     assert manifest["windowsAutoUpdate"] == {

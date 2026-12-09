@@ -119,6 +119,10 @@ _CANARY_TAG_RE = re.compile(
     r"^v(?:0|[1-9]\d{0,2})\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)"
     r"\+canary\.20\d{6}T\d{6}Z$"
 )
+# Copy of nastech_cli.update_channel._COMMIT_TAG_RE (kind-tag grammar).
+_COMMIT_TAG_RE = re.compile(
+    r"^commit\.(?P<stamp>20\d{6}T\d{6}Z)-v(?P<core>(?:0|[1-9]\d{0,2})\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$"
+)
 
 # The nastech dark background (#0d1117) — fixed dark tile/background everywhere.
 DARK_HEX = "#0d1117"
@@ -859,7 +863,7 @@ def build_art(source: Path) -> tuple[IconArt, IconArt]:
     tag = os.environ.get("NASTECH_PAYLOAD_TAG", "")
     commit = os.environ.get("NASTECH_BUILD_COMMIT", "")
     if commit:
-        if tag:
+        if tag and not _COMMIT_TAG_RE.fullmatch(tag):
             raise ValueError("Commit builds cannot also select NASTECH_PAYLOAD_TAG")
         if not re.fullmatch(r"[a-f0-9]{40}", commit):
             raise ValueError("NASTECH_BUILD_COMMIT requires an exact full 40-character SHA")

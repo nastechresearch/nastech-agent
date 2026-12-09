@@ -12,7 +12,7 @@ from typing import Any, Callable
 
 from . import r2 as r2_module
 from .semver import compare, is_release_version
-from nastech_cli.update_channel import canary_timestamp, is_canary_tag, published_canary_timestamp
+from nastech_cli.update_channel import artifact_version, canary_timestamp, is_canary_tag, published_canary_timestamp
 
 ARCHES = ("arm64",)  # Apple Silicon only: no Intel macOS build ships
 _HASH_PATTERN = re.compile(r"^[A-Za-z0-9+/]{86}==$")
@@ -96,6 +96,7 @@ def merge_mac_feeds(legs: dict[str, str], tag: str, light: bool = False,
     version = release_version(tag) or (tag[1:] if isinstance(tag, str) and tag.startswith("v") else "")
     if not is_release_version(version):
         raise ValueError("Invalid macOS release tag")
+    file_version = artifact_version(version)
     selection = _darwin_feed("canary" if published_canary_timestamp(tag) else "stable", light)
     expected = [f"{arch}-{selection['fileName']}" for arch in ARCHES]
     if sorted(legs.keys()) != sorted(expected):
@@ -106,7 +107,7 @@ def merge_mac_feeds(legs: dict[str, str], tag: str, light: bool = False,
         leg = parse_mac_feed(legs[name])
         if str(leg.get("version")) != version:
             raise ValueError(f"Feed version does not match {tag}")
-        prefix = f"{'NastechLight' if light else 'NastechBundled'}-{version}-mac-{ARCHES[index]}"
+        prefix = f"{'NastechLight' if light else 'NastechBundled'}-{file_version}-mac-{ARCHES[index]}"
         if not any(f.get("url") == f"{prefix}.zip" for f in leg["files"]):
             raise ValueError(f"Missing native ZIP for {ARCHES[index]}")
         for file_entry in leg["files"]:
