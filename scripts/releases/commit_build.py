@@ -201,10 +201,17 @@ def dispatch_command(commit: str, repository: str, branch: str,
 
 def cmd_build_commit(args) -> None:
     from scripts import release
+    from scripts.releases import lanes as lane_set
     from scripts.releases import r2
     from scripts.releases.bundle_env import parse_assignments
 
     try:
+        # A commit build runs bundles + smoke only: lane selection under the
+        # commit policy refuses shared-cache lanes (ci, docker, ...) here,
+        # before any dispatch is prepared.
+        lane_set.select(only=lane_set.parse_list(args.only),
+                        with_=lane_set.parse_list(args.with_lanes) or (),
+                        without=lane_set.parse_list(args.without_lanes) or (), policy="commit")
         bundle_env = parse_assignments(args.bundle_env, args.bundle_unset)
         remote = release.resolve_push_remote(args.remote)
         repository = release.remote_github_repo(remote)

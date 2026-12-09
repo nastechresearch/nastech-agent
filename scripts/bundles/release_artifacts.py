@@ -67,7 +67,8 @@ def sha256_file(file: Path) -> str:
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
-def stamp_matches(stamp: dict, tag: str, commit: str, *, channel_request: dict | None = None) -> None:
+def stamp_matches(stamp: dict, tag: str, commit: str, *, channel_request: dict | None = None,
+                  legacy_commit_build: bool = False) -> None:
     if channel_request is not None and channel_request.get("receiverCandidate"):
         if (stamp.get("channelBuild") is not None or stamp.get("source") != "build"
                 or stamp.get("receiverProtocol") != 1 or stamp.get("displayVersion") != channel_request["version"]
@@ -80,8 +81,15 @@ def stamp_matches(stamp: dict, tag: str, commit: str, *, channel_request: dict |
                 or stamp.get("commit") != channel_request["commit"] or stamp.get("tag")):
             raise ValueError("Built package provenance does not match the channel request")
         return
-    from nastech_cli.update_channel import release_version
+    from nastech_cli.update_channel import is_commit_tag, release_version, tag_core
 
+    if legacy_commit_build:
+        if not is_commit_tag(tag):
+            raise ValueError("Legacy commit build mode is only allowed for commit claims")
+        if (stamp.get("source") != "commit-build" or stamp.get("commit") != commit
+                or stamp.get("tag") is not None or stamp.get("baseVersion") != tag_core(tag)):
+            raise ValueError("Built legacy commit package provenance does not match the claim")
+        return
     expected_base = release_version(tag) or (tag or "").removeprefix("v")
     if (stamp.get("commit") != commit or stamp.get("tag") != tag
             or stamp.get("baseVersion") != expected_base):
@@ -132,20 +140,51 @@ def require_squirrel_downloadable(package: Path) -> None:
     print(f"macOS update ZIP: {size:,} bytes, {(SQUIRREL_ZIP_LIMIT - size) / 1e6:.0f} MB under the 1 GiB limit")
 
 
+
+def _record_termux_row(root: Path, tag: str, commit: str, legacy_commit_build: bool) -> dict:
+    """The termux metadata row, provenance-checked against its in-package stamp."""
+    from nastech_cli.update_channel import is_commit_tag, tag_core
+    from scripts.termux.deb_version import deb_version_for_tag
+
+    package = single((root / "deb").glob("*.deb"))
+    fields = subprocess.check_output(["dpkg-deb", "--field", str(package), "Package", "Version", "Architecture"], text=True, encoding="utf-8", timeout=60)
+    parsed = dict(line.split(": ", 1) for line in fields.splitlines())
+    # A legacy claim builds through the tagless --commit path, which versions X.Y.Z+commit<sha12>.
+    expected_version = (f"{tag_core(tag)}+commit{commit[:12]}" if legacy_commit_build
+                        else deb_version_for_tag(tag))
+    if parsed["Version"] != expected_version:
+        raise ValueError("Termux artifact version differs from release tag")
+    if parsed["Architecture"] != "aarch64":
+        raise ValueError("Wrong Termux package architecture")
+    with tempfile.TemporaryDirectory() as temp:
+        subprocess.run(["dpkg-deb", "--extract", str(package), temp], check=True, timeout=60)
+        stamps = list(Path(temp).rglob("install-stamp.json"))
+        expected_tag = None if legacy_commit_build else tag
+        if not any((data := json.loads(p.read_text(encoding="utf-8-sig"))).get("commit") == commit
+                   and data.get("tag") == expected_tag
+                   and (data.get("source") == "commit-build") == is_commit_tag(tag) for p in stamps):
+            raise ValueError("Termux package has no matching provenance")
+    return {"identity": parsed["Package"], "version": parsed["Version"],
+            "filename": package.relative_to(root).as_posix()}
+
 def record(platform: str, arch: str, root: Path, tag: str, commit: str, out: Path,
-           *, channel_request: dict | None = None, signed: bool = True) -> None:
+           *, channel_request: dict | None = None, signed: bool = True,
+           legacy_commit_build: bool = False) -> None:
     """Read identities from the built packages, never from the workflow matrix.
 
     An unsigned desktop leg has no signing team to read. Its row is marked
     ``signed: false`` and stays bound to the release by its own install-stamp.
     """
     row: dict = {"platform": platform, "arch": arch, "tag": tag, "commit": commit}
-    from nastech_cli.update_channel import artifact_version, release_version
+    from nastech_cli.update_channel import artifact_version, is_commit_tag, release_version, tag_core
 
+    if legacy_commit_build and (channel_request is not None or not is_commit_tag(tag)):
+        raise ValueError("Legacy commit build mode is only allowed for commit claims")
     tag_version = release_version(tag) or (tag or "").removeprefix("v")
     if platform == "windows":
         package = single(p for p in root.glob(f"*-win-{arch}.msix") if not p.name.startswith("Store-"))
-        if channel_request is None and not package.name.endswith(f"-{artifact_version(tag_version)}-win-{arch}.msix"):
+        expected_file_version = tag_core(tag) if legacy_commit_build else tag_version
+        if channel_request is None and not package.name.endswith(f"-{artifact_version(expected_file_version)}-win-{arch}.msix"):
             raise ValueError("Windows artifact filename differs from release tag")
         with zipfile.ZipFile(package) as archive:
             manifest = ET.fromstring(archive.read("AppxManifest.xml"))
@@ -153,7 +192,8 @@ def record(platform: str, arch: str, root: Path, tag: str, commit: str, out: Pat
             application = desktop_application(manifest, channel_request)
             stamp_name = single(n for n in archive.namelist() if n.replace("\\", "/").endswith("/resources/install-stamp.json"))
             stamp = json.loads(archive.read(stamp_name))
-            stamp_matches(stamp, tag, commit, channel_request=channel_request)
+            stamp_matches(stamp, tag, commit, channel_request=channel_request,
+                            legacy_commit_build=legacy_commit_build)
         if identity.attrib["ProcessorArchitecture"].lower() != arch:
             raise ValueError("MSIX architecture differs from release target")
         row.update(identity=identity.attrib["Name"], publisher=identity.attrib["Publisher"],
@@ -176,7 +216,8 @@ def record(platform: str, arch: str, root: Path, tag: str, commit: str, out: Pat
         if stamp.get("receiverProtocol") == 1:
             row["receiverProtocol"] = 1
     elif platform == "macos":
-        version = channel_request["version"] if channel_request is not None else tag_version
+        version = channel_request["version"] if channel_request is not None else (
+            tag_core(tag) if legacy_commit_build else tag_version)
         package = single(root.glob(f"*-mac-{arch}.zip"))
         if not package.name.endswith(f"-{artifact_version(version)}-mac-{arch}.zip"):
             raise ValueError("macOS artifact filename differs from requested version")
@@ -194,7 +235,8 @@ def record(platform: str, arch: str, root: Path, tag: str, commit: str, out: Pat
             require_owner_write(archive)
             info = plistlib.loads(archive.read(single(n for n in archive.namelist() if re.fullmatch(r"[^/]+\.app/Contents/Info.plist", n))))
             stamp = json.loads(archive.read(single(n for n in archive.namelist() if re.fullmatch(r"[^/]+\.app/Contents/Resources/install-stamp.json", n))))
-        stamp_matches(stamp, tag, commit, channel_request=channel_request)
+        stamp_matches(stamp, tag, commit, channel_request=channel_request,
+                        legacy_commit_build=legacy_commit_build)
         if stamp.get("receiverProtocol") == 1:
             row["receiverProtocol"] = 1
         row.update(identity=info["CFBundleIdentifier"], version=info["CFBundleShortVersionString"],
@@ -202,23 +244,11 @@ def record(platform: str, arch: str, root: Path, tag: str, commit: str, out: Pat
         if row["version"] != version:
             raise ValueError("App version differs from requested version")
     elif platform == "termux":
-        package = single((root / "deb").glob("*.deb"))
-        fields = subprocess.check_output(["dpkg-deb", "--field", str(package), "Package", "Version", "Architecture"], text=True, encoding="utf-8")
-        parsed = dict(line.split(": ", 1) for line in fields.splitlines())
-        row.update(identity=parsed["Package"], version=parsed["Version"], filename=package.relative_to(root).as_posix())
-        from scripts.termux.deb_version import deb_version_for_tag
-
-        if parsed["Version"] != deb_version_for_tag(tag):
-            raise ValueError("Termux artifact version differs from release tag")
-        if parsed["Architecture"] != "aarch64":
-            raise ValueError("Wrong Termux package architecture")
-        with tempfile.TemporaryDirectory() as temp:
-            subprocess.run(["dpkg-deb", "--extract", str(package), temp], check=True)
-            stamps = list(Path(temp).rglob("install-stamp.json"))
-            if not any((data := json.loads(p.read_text(encoding="utf-8-sig"))).get("commit") == commit and data.get("tag") == tag for p in stamps):
-                raise ValueError("Termux package has no matching provenance")
+        row.update(_record_termux_row(root, tag, commit, legacy_commit_build))
     else:
         raise ValueError("Unknown platform")
+    if legacy_commit_build:
+        row["legacyCommitBuild"] = True
     if channel_request is not None:
         expected = channel_request["identity"]["msixAppIdWithOrg" if platform == "windows" else "appId"]
         version = channel_request["windowsVersion" if platform == "windows" else "version"]
@@ -830,7 +860,7 @@ def _verify_macos_dmg(
 
 
 def materialize(manifest: dict, root: Path, *, public_base: str, store_only: bool = False,
-                metadata_only: bool = False) -> None:
+                metadata_only: bool = False, only: Iterable[str] | None = None) -> None:
     validate_candidates(manifest, manifest["tag"], manifest["commit"], public_base,
                         archive=manifest["archive"])
     files = manifest.get("files", [])
@@ -842,6 +872,11 @@ def materialize(manifest: dict, root: Path, *, public_base: str, store_only: boo
     selected = [item for item in files if item["path"].startswith("Store-") and item["path"].endswith(".msixbundle")] if store_only else files
     if metadata_only:
         selected = [item for item in selected if not item["path"].endswith(PACKAGE_SUFFIXES)]
+    if only is not None:
+        wanted = set(only)
+        selected = [item for item in selected if item["path"] in wanted]
+        if {item["path"] for item in selected} != wanted:
+            raise ValueError("Requested candidate files are not in the manifest")
     if store_only and len(selected) != 1:
         raise ValueError("Expected one Store candidate")
     from scripts.releases.progress import log
