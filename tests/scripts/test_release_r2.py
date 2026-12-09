@@ -21,6 +21,7 @@ import html
 import http.client
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -355,7 +356,14 @@ class _R2StubHandler(BaseHTTPRequestHandler):
         if key in store:
             body, etag = store[key]
             headers = {**self.server.metadata.get(key, {}), "etag": etag}  # type: ignore[attr-defined]
-            if self.headers.get("Range"):
+            if range_header := self.headers.get("Range"):
+                match = re.fullmatch(r"bytes=(\d+)-(\d+)", range_header.strip())
+                if match:
+                    start, end = int(match.group(1)), int(match.group(2))
+                    end = min(end, len(body) - 1)
+                    headers["content-range"] = f"bytes {start}-{end}/{len(body)}"
+                    self._send(206, body[start:end + 1], headers)
+                    return
                 headers["content-range"] = f"bytes 0-0/{len(body)}"
                 self._send(206, body[:1], headers)
                 return
