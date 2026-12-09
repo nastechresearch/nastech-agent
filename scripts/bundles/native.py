@@ -25,7 +25,7 @@ _FIRST_USE_ON_MACOS = frozenset({"chromium"})
 
 def _bundle_package_names(target: str | None = None) -> list[str]:
     target = current_target() if target is None else target
-    left_out = _FIRST_USE_ON_MACOS if target.startswith("darwin-") else frozenset()
+    left_out = _FIRST_USE_ON_MACOS
     names = [
         n
         for n in _lockfile().names()

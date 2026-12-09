@@ -174,7 +174,7 @@ def _managed_allow_private_urls() -> Optional[bool]:
     """
     try:
         # health: allow HX018 -- a managed pin of allow_private_urls outranks the env and the profile
-        from nastech_cli.managed_scope import apply_managed_overlay  # health: allow PLC0415 -- inherited verbatim from upstream
+        from nastech_cli.managed_scope import apply_managed_overlay
     except ImportError:
         return None  # managed scope unavailable (early import): nothing is pinned
     managed = apply_managed_overlay({})  # fail-open: {} without a scope or when its file cannot be read
@@ -194,9 +194,9 @@ def _policy_config() -> dict:
     value. Raises like ``read_raw_config()``; the callers keep their secure defaults on failure.
     """
     # health: allow HX018 -- the SSRF policy keys (fake_ip_ranges, allow_private_urls) live in config.yaml
-    from nastech_cli.config import read_raw_config  # health: allow PLC0415 -- inherited verbatim from upstream
+    from nastech_cli.config import read_raw_config
     # health: allow HX018 -- managed scope is laid over those policy keys as load_config() lays it
-    from nastech_cli.managed_scope import apply_managed_overlay  # health: allow PLC0415 -- inherited verbatim from upstream
+    from nastech_cli.managed_scope import apply_managed_overlay
 
     return apply_managed_overlay(read_raw_config())
 

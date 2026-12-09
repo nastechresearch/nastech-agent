@@ -132,13 +132,31 @@ def _stage_stable_release(
             '<Package Type="application" Architecture="x64"/></Packages></Bundle>',
         )
     (built / f"Store-{bundle_name}").write_bytes(b"store bundle fixture")
-    handoff.stage(attempt, commit, "windows-universal", built, ["*.msixbundle"])
+    universal_includes = ["*.msixbundle"] if "windows-store" in lane_set.DEFAULT else [bundle_name]
+    handoff.stage(attempt, commit, "windows-universal", built, universal_includes)
+
+    deb_name = "deb/product.deb"
+    deb_path = built / deb_name
+    deb_path.parent.mkdir(parents=True, exist_ok=True)
+    deb_path.write_bytes(f"deb {version}".encode())
+    (built / "metadata-termux-aarch64.json").write_text(
+        json.dumps({
+            "platform": "termux", "arch": "aarch64", "tag": tag, "commit": commit,
+            "identity": "Product", "version": f"{version}-1", "filename": deb_name,
+        }),
+        encoding="utf-8",
+    )
+    for apt_name in ("pool/package.deb", "dists/nastech-stable/InRelease", "dists/nastech-stable/Release"):
+        apt_path = built / "apt" / apt_name
+        apt_path.parent.mkdir(parents=True, exist_ok=True)
+        apt_path.write_bytes(f"index fixture: {apt_name}".encode())
+    handoff.stage(attempt, commit, "termux", built, [deb_name, "metadata-termux-aarch64.json", "apt/**/*"])
 
     fetched = tmp_path / f"fetched-{version}-{attempt_num}"
     handoff.fetch(
         attempt,
         commit,
-        ["win32-x64", "win32-arm64", "darwin-arm64", "windows-universal"],
+        ["win32-x64", "win32-arm64", "darwin-arm64", "termux", "windows-universal"],
         fetched,
         ["metadata-*.json", "*.msixbundle"],
     )

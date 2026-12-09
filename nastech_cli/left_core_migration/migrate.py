@@ -264,10 +264,8 @@ def _stamp_created(home: Path, config: dict) -> None:
     """A missing config.yaml reads as the current schema, so no config step ever ran on this home: the file
     the conversion creates carries that stamp (unstamped, every boot warns it predates the support floor)
     and, as a plain save's first stamp does, the rows in use, or the stamp makes the home look post-split."""
-    from nastech_cli.config_defaults import DEFAULT_CONFIG
-    from nastech_cli.config_version_stamp import note_first_stamp
-    config["_config_version"] = DEFAULT_CONFIG["_config_version"]
-    note_first_stamp(home, {}, config)
+    from nastech_cli.config_version_stamp import stamp_new_config
+    stamp_new_config(home, config)
 
 
 def _pending(home: Path, *, say: Callable[[str], None], process_env: bool = False,
@@ -313,7 +311,7 @@ def _pending(home: Path, *, say: Callable[[str], None], process_env: bool = Fals
         converting = not _scope_kept(config, feature)
         try:
             _record_migration(home, feature)
-        except Exception as exc:  # health: allow BLE001 -- inherited verbatim from upstream
+        except Exception as exc:
             state = "kept-off" if kept_off else "present" if present else "absent"  # a new state is said anew
             _say_once(home, feature, f"unscoped-{state}", say, f"  ⚠ {feature.label} moved out of core into the "
                       f"'{feature.plugin}' plugin: its per-platform toolset selection could not be kept ({exc}). "

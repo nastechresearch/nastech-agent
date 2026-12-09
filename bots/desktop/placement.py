@@ -49,7 +49,7 @@ def _terminal_backend() -> str:
 
 
 def _plugin_streams(backend: str) -> bool:
-    from terminal_backends.config import _plugin_env_flag  # health: allow PLC0415 -- inherited verbatim from upstream
+    from terminal_backends.config import _plugin_env_flag
     return _plugin_env_flag(backend, "supports_streams") is True
 
 

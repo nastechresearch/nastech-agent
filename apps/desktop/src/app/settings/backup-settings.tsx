@@ -26,8 +26,8 @@ import {
   connectCloudAgent,
   discoverCloudAgents,
   PORTAL_AGENTS_URL,
-  transferAvailable,
-  transferRequest as request
+  transferRequest as request,
+  transferAvailable
 } from '@/lib/nastech-cloud-agents'
 import { $activeConnectionId } from '@/store/connections'
 import { notifyError } from '@/store/notifications'

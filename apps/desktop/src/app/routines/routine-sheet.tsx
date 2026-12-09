@@ -41,7 +41,7 @@ import { ROUTINE_FORM_ID, RoutineSheetFooter } from './routine-sheet-footer'
 import type { RoutineSource } from './routine-source'
 import { RoutineTemplates } from './routine-templates'
 import { useRoutinesCopy } from './routines-copy'
-import { $routineSheet, closeRoutineSheet, refOf, type RoutineSheet as SheetState, sameRoutine, selectRoutine } from './routines-store'
+import { $routineSheet, closeRoutineSheet, refOf, sameRoutine, selectRoutine, type RoutineSheet as SheetState } from './routines-store'
 
 /** Where each draft error sends focus: the field that has to change. */
 const ERROR_FIELD: Record<DraftError, string> = { prompt: 'routine-instruction', schedule: 'routine-frequency' }

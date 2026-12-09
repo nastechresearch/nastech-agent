@@ -225,9 +225,7 @@ env:
   # scripts/releases/ghpages.py commits records to this repository tree and
   # Deploy Site publishes them.
   RELEASE_CHANNEL_STORE: github
-  # The handoff plane (each leg's packages, blockmaps and receipts) uses the
-  # default R2 store. A GitHub-Releases handoff 404s on asset upload and leaves
-  # releases with zero assets.
+  RELEASE_HANDOFF_STORE: github
   RELEASE_CLAIM_TAG: ${{ inputs.claim-tag }}
   RELEASE_CLAIM_OBJECT: ${{ inputs.claim-object }}
 
@@ -800,15 +798,6 @@ jobs:
           for row in rows:
               print(f"{row['bytes'] / 1048576:8.1f} MB  {row['name']}")
           PY
-      - name: Upload artifact sizes
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: bundle-sizes-${{ matrix.target.label }}
-          path: bundle-artifact-sizes.json
-          if-no-files-found: warn
-          retention-days: 7
-
       - name: Record and stage channel windows packages
         if: needs.validate.outputs.channel-build != ''
         shell: bash
@@ -944,6 +933,7 @@ jobs:
     permissions: { contents: read }
     timeout-minutes: 15
     env:
+      GH_TOKEN: ${{ github.token }}
       TARGET: win32-x64
       COMMIT_ARTIFACT_ID: ${{ needs.build-win32-x64-commit.outputs.commit-artifact-id }}
       DOWNLOAD_PATH: staged-artifacts
@@ -1068,6 +1058,7 @@ jobs:
     permissions: { contents: read }
     timeout-minutes: 15
     env:
+      GH_TOKEN: ${{ github.token }}
       TARGET: win32-arm64
       COMMIT_ARTIFACT_ID: ${{ needs.build-win32-arm64-commit.outputs.commit-artifact-id }}
       DOWNLOAD_PATH: staged-artifacts
@@ -1432,15 +1423,6 @@ jobs:
           for row in rows:
               print(f"{row['bytes'] / 1048576:8.1f} MB  {row['name']}")
           PY
-      - name: Upload artifact sizes
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: bundle-sizes-${{ matrix.target.label }}
-          path: bundle-artifact-sizes.json
-          if-no-files-found: warn
-          retention-days: 7
-
       - name: Verify the build is signed and notarized
         # The backstop against a silent unsigned publish: assess the packed
         # app against the real Gatekeeper policy (requires a Developer ID
@@ -1621,6 +1603,7 @@ jobs:
     permissions: { contents: read }
     timeout-minutes: 15
     env:
+      GH_TOKEN: ${{ github.token }}
       TARGET: darwin-arm64
       COMMIT_ARTIFACT_ID: ${{ needs.build-darwin-arm64-commit.outputs.commit-artifact-id }}
       DOWNLOAD_PATH: staged-artifacts
@@ -1682,6 +1665,7 @@ jobs:
             python: python3.11
             alsa: libasound2
     env: &linux-env
+      GH_TOKEN: ${{ github.token }}
       LINUX_BUNDLE_TARGET: ${{ matrix.target.label }}
       DEBIAN_FRONTEND: noninteractive
       NASTECH_DESKTOP_VARIANT: bundled
@@ -1810,15 +1794,6 @@ jobs:
           for row in rows:
               print(f"{row['bytes'] / 1048576:8.1f} MB  {row['name']}")
           PY
-      - name: Upload artifact sizes
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: bundle-sizes-${{ matrix.target.label }}
-          path: bundle-artifact-sizes.json
-          if-no-files-found: warn
-          retention-days: 7
-
       - name: Audit the glibc floor
         shell: bash
         run: |
@@ -1922,6 +1897,7 @@ jobs:
       && needs.build-darwin-arm64.result == 'success'
     runs-on: ubuntu-latest
     environment: release-signing
+    cache-mode: read
     timeout-minutes: 15
     outputs:
       receipt-url: ${{ steps.receipt.outputs.receipt-url }}
@@ -2624,6 +2600,7 @@ jobs:
     outputs:
       commit-artifact-id: ${{ steps.commit_artifact.outputs.artifact-id }}
     env:
+      GH_TOKEN: ${{ github.token }}
       NASTECH_PAYLOAD_TAG: ${{ inputs.tag }}
       NASTECH_ARCHIVE_TAG: ${{ needs.validate.outputs.archive-tag }}
       NASTECH_BUILD_COMMIT: ${{ (inputs.build_commit != '' && needs.validate.outputs.channel-build == '' && needs.validate.outputs.sha) || (inputs.release-phase == 'candidate' && startsWith(inputs.tag, 'commit.') && needs.validate.outputs.sha) || '' }}
@@ -2705,6 +2682,7 @@ jobs:
     permissions: { contents: read }
     timeout-minutes: 15
     env:
+      GH_TOKEN: ${{ github.token }}
       TARGET: termux
       COMMIT_ARTIFACT_ID: ${{ needs.termux-deb-commit.outputs.commit-artifact-id }}
       DOWNLOAD_PATH: staged-artifacts/deb

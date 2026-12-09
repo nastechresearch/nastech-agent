@@ -72,7 +72,7 @@ Esto no es una barra de calidad — es una decisión de acoplamiento y mantenimi
 ### Preparar el entorno
 
 Se requieren Git y git-lfs. PM proporciona Python 3.14 (`>=3.14,<3.15`) y las herramientas fijadas.
-Sigue el [flujo de desarrollo de PM](website/docs/reference/package-management.md#developer-workflow).
+Sigue el [flujo de desarrollo de PM](apps/docs/content/en/reference/package-management.md#developer-workflow).
 Selecciona un `NASTECH_HOME` de desarrollo antes de preparar el checkout.
 
 En Bash, desde la raíz del repositorio:
@@ -178,7 +178,7 @@ nastech-agent/
 ├── skills/                   # Habilidades incluidas (copiadas a ~/.nastech/skills/ en la instalación)
 ├── optional-skills/          # Habilidades opcionales oficiales (descubribles vía hub, no activadas por defecto)
 ├── tests/                    # Suite de tests
-├── website/                  # Sitio de documentación (nastechresearch.github.io/nastech-agent)
+├── apps/docs/                # Sitio de documentación, instalación propia (nastechresearch.github.io/nastech-agent)
 │
 ├── cli-config.yaml.example   # Configuración de ejemplo (copiada a ~/.nastech/config.yaml)
 └── AGENTS.md                 # Guía de desarrollo para asistentes de codificación IA

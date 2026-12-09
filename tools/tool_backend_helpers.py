@@ -65,7 +65,7 @@ def has_direct_modal_credentials() -> bool:
     account never selects the direct backend for a multiplexed secondary. The host-wide
     ``~/.modal.toml`` login counts only for the process's own profile: ``ModalEnvironment``
     refuses it for a routed profile, so selection and status must not offer it there."""
-    from agent.secret_scope import UnscopedSecretError, get_secret, serves_routed_profile  # health: allow PLC0415 -- inherited verbatim from upstream
+    from agent.secret_scope import UnscopedSecretError, get_secret, serves_routed_profile
 
     names = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
     if serves_routed_profile():

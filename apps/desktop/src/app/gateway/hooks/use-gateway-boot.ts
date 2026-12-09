@@ -510,7 +510,6 @@ export function useGatewayBoot({
       probe: () => probeGatewayLiveness(gateway)
     })
 
-    // health: allow CC -- inherited verbatim from upstream
     const attemptReconnect = async (
       manual?: { profile: string; activationEpoch: number },
       source: ReconnectAttemptSource = 'backoff'

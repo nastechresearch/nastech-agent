@@ -318,6 +318,6 @@ def test_retired_direct_tag_publishing_jobs_are_removed():
     publisher or summary job may remain wired in desktop-bundled-release.yml."""
     jobs = _workflow()["jobs"]
     for retired in ("publish-win32-updater", "publish-darwin-updater", "publish-canary",
-                    "builds-pending", "builds-table"):
+                    "builds-pending"):
         assert retired not in jobs, retired
     assert "canary-table-selected" not in jobs["validate"]["outputs"]

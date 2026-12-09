@@ -84,9 +84,9 @@ class _McpBackend:
         """Flip ``enabled`` under the scope and lock the dashboard's toggle route uses
         (``PUT /api/mcp/servers/{name}/enabled``): the two read-modify-write paths run in one
         process, so an unserialised write here drops whichever landed first."""
-        from nastech_cli.config import load_config, save_config  # health: allow PLC0415 -- inherited verbatim from upstream
-        from nastech_cli.web_routers._common import config_write_scope  # health: allow PLC0415 -- inherited verbatim from upstream
-        from tools.mcp.models import write_mcp_server_enabled  # health: allow PLC0415 -- inherited verbatim from upstream
+        from nastech_cli.config import load_config, save_config
+        from nastech_cli.web_routers._common import config_write_scope
+        from tools.mcp.models import write_mcp_server_enabled
 
         with config_write_scope(None):
             config = load_config()

@@ -749,7 +749,7 @@ def _search_session(persistence, session_id: str, query: str, role_filter: Optio
         "session_search(session_id=<result session_id>, around_message_id=match_message_id)."))
 
 
-def _cross_profile_reads_confined() -> bool:
+def _cross_profile_reads_confined(*policy) -> bool:
     """True when the calling task may read only its own profile's store.
 
     One process serving several profiles (multiplexed gateway, a pooled or ``--isolated`` backend
@@ -760,13 +760,14 @@ def _cross_profile_reads_confined() -> bool:
     CLI/TUI/Desktop/ACP session (its frozen launch policy), whose All-profiles sidebar offers
     ``@session:`` chips from every profile; A2A peers, hosted rooms, cron and messaging stay confined.
     The caller is the active scope (``get_nastech_home()``), never ``os.environ``, which holds the
-    launch profile's home.
+    launch profile's home. *policy*: the session's frozen policy (``None``: none) when it is not
+    bound yet; omitted, the bound one is judged.
     """
     from agent.secret_scope import serves_routed_profile
     from nastech_cli.profiles import get_profile_dir
     from nastech_constants import get_nastech_home, nastech_home_key
     from approval.context import is_local_interactive_session
-    if not serves_routed_profile() or is_local_interactive_session():
+    if not serves_routed_profile() or is_local_interactive_session(*policy):
         return False
     return nastech_home_key(get_nastech_home()) != nastech_home_key(get_profile_dir("default"))
 

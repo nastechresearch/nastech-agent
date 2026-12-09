@@ -100,3 +100,101 @@ test('a missing input .msix is refused before any tool runs', () => {
     fs.rmSync(releaseDir, { recursive: true, force: true })
   }
 })
+
+test('canary bundle plans use underscore per-arch filenames and native quad universal filename', () => {
+  const releaseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-msixbundle-canary-'))
+  try {
+    const fileVersion = '0.23.6_canary.20261208T031250Z'
+    const plan = buildBundlePlan({ releaseDir, name: 'NastechBundled', version: '26.1208.3.1250', fileVersion })
+    expect(plan.map(spec => path.basename(spec.out))).toEqual([
+      'NastechBundled-26.1208.3.1250-win.msixbundle',
+      `NastechBundled-${fileVersion}-win-x64.msixbundle`,
+      `NastechBundled-${fileVersion}-win-arm64.msixbundle`
+    ])
+    expect(plan.every(spec => !path.basename(spec.out).includes('+'))).toBe(true)
+    expect(plan[0].inputs.map(file => path.basename(file))).toEqual([
+      `NastechBundled-${fileVersion}-win-x64.msix`,
+      `NastechBundled-${fileVersion}-win-arm64.msix`
+    ])
+  } finally {
+    fs.rmSync(releaseDir, { recursive: true, force: true })
+  }
+})
+
+test('commit claims accept legacy + inputs on the controller while canary stays strict on _', () => {
+  const commitDir = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-msixbundle-legacy-commit-'))
+  const canaryDir = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-msixbundle-legacy-canary-'))
+  try {
+    const commitTag = 'commit.20261208T031250Z-v0.23.6'
+    const commitLegacy = '0.23.6+commit.20261208T031250Z'
+    const commitFileVersion = '0.23.6_commit.20261208T031250Z'
+    for (const arch of ['x64', 'arm64']) {
+      fs.writeFileSync(path.join(commitDir, `NastechBundled-${commitLegacy}-win-${arch}.msix`), arch)
+    }
+
+    const commitPlan = buildBundlePlan({
+      releaseDir: commitDir,
+      name: 'NastechBundled',
+      version: '26.1208.3.1250',
+      fileVersion: commitFileVersion,
+      tag: commitTag
+    })
+    expect(commitPlan[0].inputs.map(file => path.basename(file))).toEqual([
+      `NastechBundled-${commitLegacy}-win-x64.msix`,
+      `NastechBundled-${commitLegacy}-win-arm64.msix`
+    ])
+    expect(commitPlan.map(spec => path.basename(spec.out))).toEqual([
+      'NastechBundled-26.1208.3.1250-win.msixbundle',
+      `NastechBundled-${commitFileVersion}-win-x64.msixbundle`,
+      `NastechBundled-${commitFileVersion}-win-arm64.msixbundle`
+    ])
+    const built = stageAndSignBundles({
+      plan: commitPlan,
+      version: '26.1208.3.1250',
+      makeappx: 'makeappx.exe',
+      signing: false,
+      execFile: (_cmd, args) => {
+        fs.writeFileSync(args.at(-1), 'bundle')
+      }
+    })
+    expect(built.map(file => path.basename(file))).toEqual([
+      'NastechBundled-26.1208.3.1250-win.msixbundle',
+      `NastechBundled-${commitFileVersion}-win-x64.msixbundle`,
+      `NastechBundled-${commitFileVersion}-win-arm64.msixbundle`
+    ])
+
+    const canaryTag = 'canary.20261208T031250Z-v0.23.6'
+    for (const arch of ['x64', 'arm64']) {
+      fs.writeFileSync(path.join(canaryDir, `NastechBundled-0.23.6+canary.20261208T031250Z-win-${arch}.msix`), arch)
+    }
+    const canaryPlan = buildBundlePlan({
+      releaseDir: canaryDir,
+      name: 'NastechBundled',
+      version: '26.1208.3.1250',
+      fileVersion: '0.23.6_canary.20261208T031250Z',
+      tag: canaryTag
+    })
+    expect(() =>
+      stageAndSignBundles({ plan: canaryPlan, version: '26.1208.3.1250', signing: false, execFile: () => {} })
+    ).toThrow(/need both per-arch msix/)
+
+    // When canonical '_' commit-claim inputs exist, they take precedence over legacy '+'.
+    for (const arch of ['x64', 'arm64']) {
+      fs.writeFileSync(path.join(commitDir, `NastechBundled-${commitFileVersion}-win-${arch}.msix`), arch)
+    }
+    const canonicalCommitPlan = buildBundlePlan({
+      releaseDir: commitDir,
+      name: 'NastechBundled',
+      version: '26.1208.3.1250',
+      fileVersion: commitFileVersion,
+      tag: commitTag
+    })
+    expect(canonicalCommitPlan[0].inputs.map(file => path.basename(file))).toEqual([
+      `NastechBundled-${commitFileVersion}-win-x64.msix`,
+      `NastechBundled-${commitFileVersion}-win-arm64.msix`
+    ])
+  } finally {
+    fs.rmSync(commitDir, { recursive: true, force: true })
+    fs.rmSync(canaryDir, { recursive: true, force: true })
+  }
+})
