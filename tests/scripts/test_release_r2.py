@@ -354,7 +354,7 @@ class _R2StubHandler(BaseHTTPRequestHandler):
         key = self._key()
         if key in store:
             body, etag = store[key]
-            headers = {"etag": etag}
+            headers = {**self.server.metadata.get(key, {}), "etag": etag}  # type: ignore[attr-defined]
             if self.headers.get("Range"):
                 headers["content-range"] = f"bytes 0-0/{len(body)}"
                 self._send(206, body[:1], headers)
@@ -367,15 +367,69 @@ class _R2StubHandler(BaseHTTPRequestHandler):
         self.server.requests.append(("HEAD", self.path, dict(self.headers)))  # type: ignore[attr-defined]
         key = self._key()
         if key in self.server.store:  # type: ignore[attr-defined]
-            body, _ = self.server.store[key]  # type: ignore[attr-defined]
+            body, etag = self.server.store[key]  # type: ignore[attr-defined]
             self.send_response(200)
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("ETag", '"abc"')
+            self.send_header("ETag", etag or '"abc"')
+            for name, value in self.server.metadata.get(key, {}).items():  # type: ignore[attr-defined]
+                self.send_header(name, value)
             self.end_headers()
         else:
             self.send_response(404)
             self.send_header("Content-Length", "0")
             self.end_headers()
+
+    def _stored_metadata(self) -> dict[str, str]:
+        out = {}
+        for name in ("Content-Type", "Cache-Control", "Content-Disposition"):
+            value = self.headers.get(name)
+            if value is not None:
+                out[name] = value
+        for name, value in self.headers.items():
+            if name.lower().startswith("x-amz-meta-"):
+                out[name.lower()] = value
+        return out
+
+    def _handle_copy(self, key: str) -> None:
+        from urllib.parse import unquote
+
+        server = self.server  # type: ignore[attr-defined]
+        copy_source = self.headers["x-amz-copy-source"]
+        if not copy_source.startswith("/"):
+            return self._send(400, b"<Error><Code>InvalidArgument</Code></Error>")
+        parts = unquote(copy_source).split("/", 2)
+        dest_bucket = unquote(urlsplit(self.path).path).split("/", 2)[1]
+        if len(parts) < 3 or parts[1] != dest_bucket:
+            return self._send(404, b"<Error><Code>NoSuchBucket</Code></Error>")
+        src_key = parts[2]
+        if src_key not in server.store:
+            return self._send(404, b"<Error><Code>NoSuchKey</Code></Error>")
+        src_body, src_etag = server.store[src_key]
+        if self.headers.get("x-amz-copy-source-if-match") and self.headers["x-amz-copy-source-if-match"] != src_etag:
+            return self._send(412, b"<Error><Code>PreconditionFailed</Code></Error>")
+        server.copy_attempts += 1
+        if server.copy_failure == "unavailable":
+            return self._send(503, b"<Error><Code>ServiceUnavailable</Code></Error>")
+        if server.copy_failure == "dropped" and server.copy_attempts == 1:
+            self.close_connection = True
+            return None
+        if server.copy_failure == "denied" or (server.copy_failure == "transient" and server.copy_attempts == 1):
+            code = "AccessDenied" if server.copy_failure == "denied" else "InternalError"
+            return self._send(200, f"<Error><Code>{code}</Code></Error>")
+        etag = f'"{hashlib.md5(src_body, usedforsecurity=False).hexdigest()}"'
+        server.store[key] = (src_body, etag)
+        directive = (self.headers.get("x-amz-metadata-directive") or "COPY").upper()
+        if directive == "REPLACE":
+            server.metadata[key] = self._stored_metadata()
+        else:
+            server.metadata[key] = dict(server.metadata.get(src_key, {}))
+        if key == getattr(server, "corrupt_put", None):
+            server.store[key] = (src_body + b"!", '"corrupt"')
+        self._send(
+            200,
+            f'<CopyObjectResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><ETag>{etag}</ETag></CopyObjectResult>',
+            {"content-type": "application/xml"},
+        )
 
     def do_PUT(self):
         server = self.server  # type: ignore[attr-defined]
@@ -388,6 +442,8 @@ class _R2StubHandler(BaseHTTPRequestHandler):
         query = parse_qs(urlsplit(self.path).query)
         if key == getattr(server, 'fail_put', None):
             return self._send(400, b'Interrupted upload')
+        if "x-amz-copy-source" in self.headers:
+            return self._handle_copy(key)
         if "partNumber" in query:
             state = server.multipart
             assert query["uploadId"] == ["a+/="]
@@ -484,7 +540,10 @@ class _R2StubHandler(BaseHTTPRequestHandler):
 def r2_server(monkeypatch):
     server = ThreadingHTTPServer(("127.0.0.1", 0), _R2StubHandler)
     server.store = {}
+    server.metadata = {}
     server.requests = []
+    server.copy_failure = None
+    server.copy_attempts = 0
     server.page_size = 1000
     server.last_modified = {}
     server.multipart = SimpleNamespace(parts={}, attempts={}, failure=None, created=0,

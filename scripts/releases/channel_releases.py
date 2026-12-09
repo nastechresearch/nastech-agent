@@ -591,17 +591,27 @@ def publish_release(policy: str, env: dict, root: Path) -> dict:
 
     publisher.verify_build = qualified
     if accepted is not None:
-        log("Writing releases/stable/release-candidates.json and promoting the stable feeds")
-        # The head already names the previous release after the first bundled one: replace it
-        # under its current ETag, since a create-only write refuses an existing object.
-        head = publisher.store.get("releases/stable/release-candidates.json")
-        publisher._write("releases/stable/release-candidates.json", accepted, head[1] if head else None)
-        if publisher.reader.read_bytes("releases/stable/release-candidates.json") != canonical_json(accepted):
-            raise ChannelError("Stable candidate pointer read-back differs")
+        # A release the head update would refuse must not advance feeds or overwrite the
+        # retention pointer, so the head's own ordering check runs before the first feed write.
+        publisher.require_protected_successor(request, policy=policy)
+        log("Promoting the stable feeds")
         promote_stable_feeds(accepted, root, publisher.public_base)
     log(f"Promoting build {request['buildId']} to the {name} head")
     result = publisher.promote_protected(request["buildId"], policy=policy, release_gate=release_gate)
     log(f"Channel {name} head is build {request['buildId']}")
+    if accepted is not None:
+        # Write the candidate retention pointer only after the head actually advances:
+        # a failed feed promotion or head CAS must leave the still-live release protected.
+        # The head already names the previous release after the first bundled one: replace it
+        # under its current ETag, since a create-only write refuses an existing object.
+        # Retrying the same promoted build converges here because promote_protected is idempotent.
+        expected_pointer = canonical_json(accepted)
+        head = publisher.store.get("releases/stable/release-candidates.json")
+        if head is None or head[0] != expected_pointer:
+            log("Writing releases/stable/release-candidates.json")
+            publisher._write("releases/stable/release-candidates.json", accepted, head[1] if head else None)
+            if publisher.reader.read_bytes("releases/stable/release-candidates.json") != expected_pointer:
+                raise ChannelError("Stable candidate pointer read-back differs")
     return result
 
 

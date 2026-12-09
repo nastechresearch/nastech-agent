@@ -96,7 +96,7 @@ def test_merges_native_legs_and_preserves_release_metadata():
     assert r2.cache_control_for(plan["key"]) == "no-store"
     selection = _darwin_feed("canary", True)
     light_legs, _ = _inputs("0.29.0+canary.20260906T000000Z", light=True)
-    light_plan = merge_mac_feeds(light_legs, "v0.29.0+canary.20260906T000000Z", light=True)
+    light_plan = merge_mac_feeds(light_legs, "canary.20260906T000000Z-v0.29.0", light=True)
     assert light_plan["key"] == f"{selection['directory']}/{selection['fileName']}"
     light_feed = parse_mac_feed(light_plan["text"])
     assert light_feed["version"] == "0.29.0+canary.20260906T000000Z"
