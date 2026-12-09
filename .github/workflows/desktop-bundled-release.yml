@@ -225,7 +225,9 @@ env:
   # scripts/releases/ghpages.py commits records to this repository tree and
   # Deploy Site publishes them.
   RELEASE_CHANNEL_STORE: github
-  RELEASE_HANDOFF_STORE: github
+  # The handoff plane (each leg's packages, blockmaps and receipts) uses the
+  # default R2 store. A GitHub-Releases handoff 404s on asset upload and leaves
+  # releases with zero assets.
   RELEASE_CLAIM_TAG: ${{ inputs.claim-tag }}
   RELEASE_CLAIM_OBJECT: ${{ inputs.claim-object }}
 

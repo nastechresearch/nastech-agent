@@ -76,7 +76,7 @@ permissions:
 
 env:
   RELEASE_CHANNEL_STORE: github
-  RELEASE_HANDOFF_STORE: github
+  # Handoff reads use the default R2 store, the same plane the release legs write.
 
 
 jobs:
