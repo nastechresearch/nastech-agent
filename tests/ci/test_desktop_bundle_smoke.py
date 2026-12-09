@@ -191,15 +191,15 @@ def runs_handoff(step):
 
 def test_one_store_serves_the_whole_desktop_run():
     jobs = _workflow()['jobs']
-    # Both halves of the plane that moves packages between jobs resolve the same store,
-    # from the workflow rather than per job: a leg that staged to one archive and a leg
-    # that fetched from another is a broken release, not a mismatched test.
-    assert _workflow()['env']['RELEASE_HANDOFF_STORE'] == 'github'
-    assert smoke_workflow()['env']['RELEASE_HANDOFF_STORE'] == 'github'
-    # A release-asset read is an authenticated call, and the runner's own token is the
-    # only credential it needs, so every leg that touches the handoff carries it.
-    for job in [name for name, job in jobs.items() if any(runs_handoff(s) for s in job.get('steps', []))]:
-        assert jobs[job].get('env', {}).get('GH_TOKEN'), job
+    # Both halves of the plane that moves packages between jobs resolve the same
+    # default R2 store, from the workflow rather than per job: neither workflow
+    # pins the handoff seam to github, and no leg re-pins it per job. A leg that
+    # staged to one archive and a leg that fetched from another is a broken
+    # release, not a mismatched test.
+    assert 'RELEASE_HANDOFF_STORE' not in _workflow()['env']
+    assert 'RELEASE_HANDOFF_STORE' not in smoke_workflow()['env']
+    for job in jobs.values():
+        assert (job.get('env') or {}).get('RELEASE_HANDOFF_STORE') != 'github'
     # The staged bytes are draft assets, so the fetch that reads them names no public
     # origin. (The channel request is a different plane and still arrives by URL.)
     lines = smoke_fetch_script().splitlines()

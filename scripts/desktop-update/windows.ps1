@@ -1205,8 +1205,19 @@ function Invoke-NastechStep([string]$Exe, [string[]]$NastechArgs, [string]$Tag) 
     $nextStageCheck = Get-Date
     while ($true) {
         $moved = $false
-        $outDone = Step-PipeDrain $stdoutReader ([ref]$outTask) $outBuffer $outSink ([ref]$moved)
-        $errDone = Step-PipeDrain $stderrReader ([ref]$errTask) $errBuffer $errSink ([ref]$moved)
+        $outDone = $false
+        $errDone = $false
+        # Burst-drain: a read that has already completed is consumed and the next
+        # issued at once, so a flooding step is never metered by the WaitAny
+        # round-trip below (one wake latency per 16 KiB buffer under load is
+        # backpressure on the step, measured at 8 MiB in ~46s on a busy runner).
+        for ($burst = 0; $burst -lt 128; $burst++) {
+            $passMoved = $false
+            $outDone = Step-PipeDrain $stdoutReader ([ref]$outTask) $outBuffer $outSink ([ref]$passMoved)
+            $errDone = Step-PipeDrain $stderrReader ([ref]$errTask) $errBuffer $errSink ([ref]$passMoved)
+            if (-not $passMoved) { break }
+            $moved = $true
+        }
         if ($moved) {
             $lastProgressAt = Get-Date
         } elseif ($job -ne [IntPtr]::Zero) {
