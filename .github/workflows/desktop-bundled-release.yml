@@ -1893,7 +1893,6 @@ jobs:
     # row marked ``signed: false`` that is still provenance-bound by its stamp.
     if: >-
       !cancelled() && inputs.release-phase == 'candidate'
-      && inputs.skip-signed != true
       && needs.validate.result == 'success' && needs.validate.outputs.sha != ''
       && needs.validate.outputs.darwin-arm64 == 'true'
       && needs.build-darwin-arm64.result == 'success'

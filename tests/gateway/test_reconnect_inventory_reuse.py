@@ -83,9 +83,6 @@ async def test_reconnect_reuses_session_inventory_past_check_fn_ttl(tmp_path, mo
     registry_mod.invalidate_check_fn_cache()
     clock = install_module_clock(monkeypatch, registry_mod)
     monkeypatch.setattr(tool_schemas, "time", clock)
-    # The inventory cache reads the same clock, so its reuse window is governed
-    # by the simulated TTL passage below, not by runner wall time.
-    monkeypatch.setattr(session_local_inventory, "time", clock)
 
     inventory_calls = []
     real_inventory = session_local_inventory.session_inventory

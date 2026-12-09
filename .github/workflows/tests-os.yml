@@ -99,6 +99,7 @@ jobs:
             runner: macos-latest
             marker: macos
             workers: '16'
+            timeout: 60
           # 16 vCPU (16 workers, as on 32): the job takes ~4 min instead of ~3.2, still
           # ~2 min ahead of the slowest required jobs, for half the price per minute.
           # Not more workers than cores: these files spawn nested PowerShell trees, and

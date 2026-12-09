@@ -1192,8 +1192,8 @@ function Invoke-NastechStep([string]$Exe, [string[]]$NastechArgs, [string]$Tag) 
 
     $outSink = New-Object System.Text.StringBuilder
     $errSink = New-Object System.Text.StringBuilder
-    $outBuffer = New-Object char[] 16384
-    $errBuffer = New-Object char[] 16384
+    $outBuffer = New-Object char[] 65536
+    $errBuffer = New-Object char[] 65536
     $outTask = $stdoutReader.ReadAsync($outBuffer, 0, $outBuffer.Length)
     $errTask = $stderrReader.ReadAsync($errBuffer, 0, $errBuffer.Length)
     $abandonAt = $null
