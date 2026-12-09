@@ -109,6 +109,9 @@ def staged_candidate(tmp_path, r2_server, https_origin):
             metadata.write_text(json.dumps(row), encoding='utf-8')
             includes = [package, metadata.name]
             if platform == 'macos':
+                dmg = package.removesuffix('.zip') + '.dmg'
+                (built / dmg).write_bytes(b'macOS dmg transport fixture')
+                includes.append(dmg)
                 feed = f'{arch}-stable-mac.yml'
                 (built / feed).write_text(legs[feed], encoding='utf-8')
                 includes.append(feed)
@@ -233,7 +236,7 @@ def test_candidate_publication_and_store_selection(tmp_path, monkeypatch, r2_ser
     with pytest.raises(ValueError, match='one Store candidate'):
         materialize(missing, tmp_path / 'missing-store', public_base=base, store_only=True)
     changed = copy.deepcopy(manifest)
-    changed['files'][0]['sha256'] = 'b' * 64
+    next(f for f in changed['files'] if f['path'].endswith('.zip'))['sha256'] = 'b' * 64
     with pytest.raises(ValueError, match='receipts differ'):
         materialize(changed, tmp_path / 'bad', public_base=base)
 
@@ -245,8 +248,10 @@ def test_candidate_publication_and_store_selection(tmp_path, monkeypatch, r2_ser
     artifacts.promote(manifest, tmp_path / 'promote', base)
     puts = [path for method, path, _ in r2_server.requests if method == 'PUT']
     assert puts == ['/nastech-releases/' + name for name in (
-        'releases/darwin/stable/stable-mac.yml', 'releases/win32/stable/stable.appinstaller',
-        'releases/termux/stable/dists/nastech-stable/Release', 'releases/termux/stable/dists/nastech-stable/InRelease')]
+        'releases/darwin/stable/stable-mac.yml', 'releases/darwin/stable/NastechBundled-mac-arm64.dmg',
+        'releases/win32/stable/stable.appinstaller',
+        'releases/termux/stable/dists/nastech-stable/Release', 'releases/termux/stable/dists/nastech-stable/InRelease',
+        'releases/stable/index.html')]
     # Promotion materializes only feed legs and indexes; packages stay receipt-bound on R2.
     for item in manifest['files']:
         local = tmp_path / 'promote' / item['path']
@@ -277,7 +282,7 @@ def test_candidate_publication_and_store_selection(tmp_path, monkeypatch, r2_ser
     # by the store that holds the bytes, whose refusal names the archive path.
     r2_server.store[f"releases/tag/{manifest['archive']}/arm64-stable-mac.yml"] = (b'corrupt', '"e"')
     r2_server.requests.clear()
-    with pytest.raises(ValueError, match='checksum mismatch'):
+    with pytest.raises(ValueError, match='digest mismatch'):
         artifacts.promote(manifest, tmp_path / 'broken', base)
     assert not any(method == 'PUT' for method, _, _ in r2_server.requests)
     assert all(value == r2_server.store[key] for key, value in before.items() if not key.startswith('releases/tag/'))

@@ -227,7 +227,7 @@ def _stage_full_release_with_per_arch_bundles(
         ["*.msixbundle", msix_autoupdate.VERDICT_NAME]
         if "windows-store" in lanes
         else [universal_name]
-        + [f"NastechBundled-{version}-win-{arch}.msixbundle" for arch in ("x64", "arm64")]
+        + [f"NastechBundled-{file_version}-win-{arch}.msixbundle" for arch in ("x64", "arm64")]
         + [msix_autoupdate.VERDICT_NAME]
     )
     handoff.stage(archive, commit, "windows-universal", built, universal_includes)

@@ -23,14 +23,14 @@ from pm.store import current_target
 from pm.testenv import DEVELOPER_TOOLS
 
 # The browser tool installs it on first use; Squirrel.Mac before Electron 44.7 can't download a 1 GiB update ZIP.
-_FIRST_USE_ON_MACOS = frozenset({"chromium"})
+_FIRST_USE_TOOLS = frozenset({"chromium"})
 UV_CACHE_ARCHIVE_NAME = "uv-cache.hpkg"
 _DETERMINISTIC_ZIP_TIME = (2026, 1, 1, 0, 0, 0)
 
 
 def _bundle_package_names(target: str | None = None) -> list[str]:
     target = current_target() if target is None else target
-    left_out = _FIRST_USE_ON_MACOS
+    left_out = _FIRST_USE_TOOLS
     names = [
         n
         for n in _lockfile().names()
