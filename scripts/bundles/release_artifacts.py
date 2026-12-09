@@ -140,12 +140,12 @@ def record(platform: str, arch: str, root: Path, tag: str, commit: str, out: Pat
     ``signed: false`` and stays bound to the release by its own install-stamp.
     """
     row: dict = {"platform": platform, "arch": arch, "tag": tag, "commit": commit}
-    from nastech_cli.update_channel import release_version
+    from nastech_cli.update_channel import artifact_version, release_version
 
     tag_version = release_version(tag) or (tag or "").removeprefix("v")
     if platform == "windows":
         package = single(p for p in root.glob(f"*-win-{arch}.msix") if not p.name.startswith("Store-"))
-        if channel_request is None and not package.name.endswith(f"-{tag_version}-win-{arch}.msix"):
+        if channel_request is None and not package.name.endswith(f"-{artifact_version(tag_version)}-win-{arch}.msix"):
             raise ValueError("Windows artifact filename differs from release tag")
         with zipfile.ZipFile(package) as archive:
             manifest = ET.fromstring(archive.read("AppxManifest.xml"))
@@ -178,7 +178,7 @@ def record(platform: str, arch: str, root: Path, tag: str, commit: str, out: Pat
     elif platform == "macos":
         version = channel_request["version"] if channel_request is not None else tag_version
         package = single(root.glob(f"*-mac-{arch}.zip"))
-        if not package.name.endswith(f"-{version}-mac-{arch}.zip"):
+        if not package.name.endswith(f"-{artifact_version(version)}-mac-{arch}.zip"):
             raise ValueError("macOS artifact filename differs from requested version")
         require_squirrel_downloadable(package)
         app = single(root.glob("mac*/*.app"))
