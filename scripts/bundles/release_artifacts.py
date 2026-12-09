@@ -20,13 +20,17 @@ import urllib.request
 from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath
-from typing import Iterable
+from typing import TYPE_CHECKING, Iterable
 
 from scripts.releases import lanes as lane_set
-from scripts.bundles.msix_autoupdate import VERDICT_NAME as AUTOUPDATE_VERDICT, attested as autoupdate_attested, has_verified_windows_autoupdate
+from scripts.bundles.msix_autoupdate import ARCHES as WINDOWS_ALIAS_ARCHES, VERDICT_NAME as AUTOUPDATE_VERDICT, attested as autoupdate_attested, has_verified_windows_autoupdate
 from scripts.releases.stable import read_admitted_candidate, accepted_smoke_results, is_commit_claim, validate_candidates
+
+if TYPE_CHECKING:
+    from scripts.releases.r2 import CopySource
 
 
 def release_version(tag: str) -> str:
