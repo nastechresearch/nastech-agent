@@ -38,7 +38,12 @@ try {
             $child.StandardInput.Close()
             $stdoutTask = $child.StandardOutput.ReadToEndAsync()
             $stderrTask = $child.StandardError.ReadToEndAsync()
-            if (-not $child.WaitForExit(120000)) {
+            # The hidden child re-runs this whole suite; under pwsh 7 its cold
+            # Add-Type/Roslyn start alone can exceed the old 120 s budget on
+            # current windows-latest runners (dispatch 48581535064 timed out
+            # here while the 5.1 variant passed), so the wait matches the
+            # pytest-side subprocess budget below.
+            if (-not $child.WaitForExit(240000)) {
                 $child.Kill()
                 throw 'hidden PowerShell regression timed out'
             }
