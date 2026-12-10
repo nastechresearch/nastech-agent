@@ -138,12 +138,24 @@ def ensure_base_in_serve(serve: Path, base_ref: str, upstream: str = UPSTREAM_UR
     A base the checkout already has (a fork commit) needs no fetch. An
     upstream release SHA is not a fork object (squash-based history), so it
     is fetched by SHA — GitHub serves reachable SHAs — before the journey
-    installs that exact old release from the local origin.
+    installs that exact old release from the local origin. The fetch is
+    depth-1: the journey needs the base tree, not its unshared upstream
+    ancestry (a full fetch timed out live at 600 s). The shallow boundary
+    the depth-1 fetch records is dropped again, so serve.git stays a
+    complete clone whose only parentless root is the fetched base.
     """
     resolved = _rev_parse_commit(serve, base_ref)
     if resolved:
         return resolved
-    harness_git("-C", str(serve), "fetch", "--quiet", upstream, base_ref)
+    harness_git("-C", str(serve), "fetch", "--quiet", "--depth=1", upstream, base_ref)
+    shallow = serve / "shallow"
+    if shallow.is_file():
+        keep = [line for line in shallow.read_text(encoding="utf-8").splitlines()
+                if line.strip() != base_ref]
+        if keep:
+            shallow.write_text("\n".join(keep) + "\n", encoding="utf-8")
+        else:
+            shallow.unlink()
     resolved = _rev_parse_commit(serve, base_ref)
     if not resolved:
         raise RuntimeError(f"base {base_ref} still unresolvable in {serve} after fetching from {upstream}")

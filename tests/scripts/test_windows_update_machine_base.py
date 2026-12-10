@@ -57,6 +57,8 @@ def test_missing_base_is_fetched_from_upstream(repos):
 
     assert head == repos["base"]
     assert _git(repos["serve"], "cat-file", "-t", repos["base"]) == "commit"
+    # The depth-1 snapshot carries the base tree the journey installs from.
+    assert "base.txt" in _git(repos["serve"], "ls-tree", "--name-only", repos["base"]).splitlines()
 
 
 def test_present_base_needs_no_fetch(repos):
