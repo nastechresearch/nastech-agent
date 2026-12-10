@@ -12,7 +12,10 @@ import { $sessionTiles, openSessionTile } from '@/store/session-states'
 
 import { DeleteProfileDialog } from './delete-profile-dialog'
 
-vi.mock('@/nastech', async importOriginal => ({ ...(await importOriginal<typeof NastechApi>()), deleteProfile: vi.fn() }))
+vi.mock('@/nastech', async importOriginal => ({
+  ...(await importOriginal<typeof NastechApi>()),
+  deleteProfile: vi.fn()
+}))
 vi.mock('@/store/gateway', async importOriginal => {
   const original = await importOriginal<typeof GatewayStore>()
 

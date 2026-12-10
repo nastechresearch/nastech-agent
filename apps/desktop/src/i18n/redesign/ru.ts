@@ -690,7 +690,8 @@ export const ruRedesign: RedesignOverlay = {
     },
     approvalMode: {
       perProfile: 'Для каждого агента',
-      perProfileDescription: 'Режим подтверждения задаётся отдельно для каждого агента. Откройте агента, чтобы изменить его режим.'
+      perProfileDescription:
+        'Режим подтверждения задаётся отдельно для каждого агента. Откройте агента, чтобы изменить его режим.'
     },
     statusbar: {
       gateway: 'Компьютер',
@@ -755,7 +756,8 @@ export const ruRedesign: RedesignOverlay = {
     },
     approval: {
       access: {
-        alwaysDescription: 'Папка добавляется в песочницу этого агента. Nastech больше не спросит о ней ни в одном чате.'
+        alwaysDescription:
+          'Папка добавляется в песочницу этого агента. Nastech больше не спросит о ней ни в одном чате.'
       },
       network: {
         alwaysDescription:

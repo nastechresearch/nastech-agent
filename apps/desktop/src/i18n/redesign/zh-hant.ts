@@ -506,7 +506,8 @@ export const zhHantRedesign: RedesignOverlay = {
     exported: '智慧體已匯出',
     failedImport: '匯入智慧體失敗',
     failedExport: '匯出智慧體失敗',
-    exportNeedsHost: name => `瀏覽器無法儲存智慧體封存檔。請在執行 Nastech 的機器上執行：nastech profile export ${name}`,
+    exportNeedsHost: name =>
+      `瀏覽器無法儲存智慧體封存檔。請在執行 Nastech 的機器上執行：nastech profile export ${name}`,
     allProfiles: '全部智慧體',
     showAllProfiles: '顯示全部智慧體',
     manageProfiles: '管理智慧體…',

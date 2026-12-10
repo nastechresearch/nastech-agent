@@ -64,7 +64,10 @@ const COPY: Record<BundledLocale, AppearanceAdvancedCopy> = {
     reactions: ['Réactions aux messages', 'Réactions emoji sur les messages, dans les deux sens.'],
     vibeHearts: ['Cœurs flottants', 'Des cœurs s’envolent quand vous dites merci.'],
     bubble: ['Transparence des bulles', 'Pleine à 0 % ; contour seul à 100 %.'],
-    collapseThinking: ['Replier la réflexion', 'Garde le raisonnement de Nastech replié jusqu’à ce que vous l’ouvriez.'],
+    collapseThinking: [
+      'Replier la réflexion',
+      'Garde le raisonnement de Nastech replié jusqu’à ce que vous l’ouvriez.'
+    ],
     density: ['Espacement', 'La place que prennent les lignes dans les listes et la barre latérale.'],
     readingWidth: ['Largeur de lecture', 'Largeur maximale des messages et de la zone de saisie sur grand écran.'],
     timeline: ['Chronologie du fil', 'Barres de navigation le long du bord droit d’une conversation.'],

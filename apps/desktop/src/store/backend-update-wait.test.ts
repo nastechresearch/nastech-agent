@@ -1556,7 +1556,7 @@ describe('backend update wait store (HADESK-425)', () => {
     let resolveLateCancel!: (value: { ok: boolean; cancelled: boolean; pending_exit?: boolean }) => void
     cancelNastechUpdateMock.mockImplementationOnce(
       () =>
-        new Promise((resolve) => {
+        new Promise(resolve => {
           resolveLateCancel = resolve
         })
     )
@@ -1688,7 +1688,7 @@ describe('backend update wait store (HADESK-425)', () => {
       let resolveCancel!: (value: { ok: boolean; cancelled: boolean; pending_exit?: boolean }) => void
       cancelNastechUpdateMock.mockImplementationOnce(
         () =>
-          new Promise((resolve) => {
+          new Promise(resolve => {
             resolveCancel = resolve
           })
       )
@@ -1753,7 +1753,7 @@ describe('backend update wait store (HADESK-425)', () => {
       .mockResolvedValueOnce({ action_id: 'act-force-1', name: 'nastech-update', ok: true, pid: 961 })
       .mockImplementationOnce(
         () =>
-          new Promise((resolve) => {
+          new Promise(resolve => {
             resolveLateForce = resolve
           })
       )
@@ -1872,7 +1872,12 @@ describe('backend update wait store (HADESK-425)', () => {
 
     // 2. Retrying after recovery clears preflightError and starts cleanly when idle.
     getUpdateActiveWorkMock.mockResolvedValueOnce({ active_work: [], count: 0 })
-    updateNastechMock.mockResolvedValueOnce({ action_id: 'act-after-retry', name: 'nastech-update', ok: true, pid: 990 })
+    updateNastechMock.mockResolvedValueOnce({
+      action_id: 'act-after-retry',
+      name: 'nastech-update',
+      ok: true,
+      pid: 990
+    })
     getActionStatusMock.mockResolvedValueOnce({
       action_id: 'act-after-retry',
       exit_code: 0,

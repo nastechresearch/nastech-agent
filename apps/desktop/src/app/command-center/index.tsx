@@ -499,7 +499,10 @@ export function CommandCenterView({
                           <Button onClick={() => void runSystemAction('restart')} size="xs" variant="text">
                             {cc.restartGateway}
                           </Button>
-                          <UpdateNastechButton label={cc.updateNastech} onClick={() => void runSystemAction('update')} />
+                          <UpdateNastechButton
+                            label={cc.updateNastech}
+                            onClick={() => void runSystemAction('update')}
+                          />
                         </div>
                       </div>
                       {systemAction && (

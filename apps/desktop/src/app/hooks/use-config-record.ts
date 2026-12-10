@@ -133,7 +133,9 @@ const writeNastechConfigCache =
   (keyFor: () => ReturnType<typeof nastechConfigKey>) =>
   (
     next:
-      NastechConfigRecord | undefined | ((previous: NastechConfigRecord | undefined) => NastechConfigRecord | undefined)
+      | NastechConfigRecord
+      | undefined
+      | ((previous: NastechConfigRecord | undefined) => NastechConfigRecord | undefined)
   ) =>
     void queryClient.setQueryData<NastechConfigRecord>(keyFor(), previous => {
       const record = typeof next === 'function' ? next(previous) : next
