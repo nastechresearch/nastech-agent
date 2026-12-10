@@ -29,7 +29,7 @@ def test_prune_keeps_actual_apt_pool_after_desktop_only_canaries(request, tmp_pa
         if path.is_file():
             server.store[ROOT + path.relative_to(staged).as_posix()] = (path.read_bytes(), '"apt"')
     live_pool = {key for key in server.store if key.startswith(ROOT + "pool/")}
-    assert live_pool == {f"{ROOT}pool/{OLD}/h/{filename}"}
+    assert live_pool == {f"{ROOT}pool/{OLD}/n/{filename.replace('~', '-')}"}
     assert lanes.jobs_to_run(lanes.CANARY - {"termux"}, "canary")["publish-canary"]
     server.store["releases/canary/release-candidates.json"] = (json.dumps({"archive": NEW}).encode(), '"head"')
     for key, text in canary_head_objects(NEW).items():

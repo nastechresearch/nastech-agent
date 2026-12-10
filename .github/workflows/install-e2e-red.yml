@@ -13,9 +13,6 @@ name: Canary E2E red tracker
 # Dispatch it by hand to preview (dry-run, the default) or replay any run.
 
 on:
-  workflow_run:
-    workflows: ['Canary E2E']
-    types: [completed]
   workflow_dispatch:
     inputs:
       run-id:

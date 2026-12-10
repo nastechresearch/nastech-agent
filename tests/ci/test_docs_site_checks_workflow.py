@@ -18,7 +18,7 @@ WORKFLOW = ROOT / ".github/workflows/docs-site-checks.yml"
 def _typecheck_step_script() -> str:
     doc = YAML(typ="base").load(WORKFLOW.read_text(encoding="utf-8"))
     steps = doc["jobs"]["docs-site-checks"]["steps"]
-    step = next(s for s in steps if s.get("name") == "Typecheck website TypeScript sources")
+    step = next(s for s in steps if s.get("name") == "Typecheck docs app TypeScript sources")
     return str(step["run"])
 
 
