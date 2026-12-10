@@ -238,6 +238,8 @@ def _stable_agent_component(agent_key):
     # session's agent object, and its id must not rekey the cached inventory.
     if not isinstance(agent_key, tuple) or not agent_key:
         return None
+    if len(agent_key) == 2:  # already a stable component
+        return agent_key
     return (agent_key[3], agent_key[6])
 
 
@@ -360,11 +362,24 @@ async def _cached_session_inventory(authority, policy, agent, cwd, *, max_age_s:
     cache = getattr(authority, '_inventory_cache', None)
     if cache is None:
         cache = authority._inventory_cache = collections.OrderedDict()
+    # Reconnect entries live apart from the exact-key cache: fresh-open churn
+    # (many policies/cwds within the 300 s window) must not evict the entry a
+    # live same-epoch reconnect is entitled to reuse (#165070).
+    stable_cache = getattr(authority, '_inventory_cache_stable', None)
+    if stable_cache is None:
+        stable_cache = authority._inventory_cache_stable = collections.OrderedDict()
     inflight = getattr(authority, '_inventory_inflight', None)
     if inflight is None:
         inflight = authority._inventory_inflight = {}
     key = _inventory_cache_key(authority, policy, agent, cwd, stable=stable_key)
     now = time.monotonic()
+    if stable_key:
+        stable_entry = stable_cache.get(key)
+        if stable_entry is not None:
+            cached_at, cached_val = stable_entry
+            if now - cached_at < max_age_s:
+                stable_cache.move_to_end(key)
+                return copy.deepcopy(cached_val), True
     entry = cache.get(key)
     if entry is not None:
         cached_at, cached_val = entry
@@ -406,6 +421,11 @@ async def _cached_session_inventory(authority, policy, agent, cwd, *, max_age_s:
                     cache.move_to_end(post_key)
                     while len(cache) > _INVENTORY_CACHE_MAX:
                         cache.popitem(last=False)
+                stable_post = _stable_projection(post_key)
+                stable_cache[stable_post] = (time.monotonic(), copy.deepcopy(result))
+                stable_cache.move_to_end(stable_post)
+                while len(stable_cache) > _INVENTORY_CACHE_MAX:
+                    stable_cache.popitem(last=False)
                 return result
             finally:
                 if inflight.get(key) is task:
