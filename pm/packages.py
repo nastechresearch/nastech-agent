@@ -246,14 +246,15 @@ class Python(_BionicDebArm, BinaryPackage, DebPackage):
     def main_rel(self, target: str) -> str:
         return self.main_bin_rel
 
-    # termux-main (official termux repo) python deb. It lags python-build-
-    # standalone by one patch (3.14.6-1 vs 3.14.7), so the bionic row is a
-    # manual pin -- never derived from the node version, and pm update leaves
-    # it alone (no bionic resolver).
+    # termux-main (official termux repo) python deb. Termux rotates its pool
+    # (only the current version is kept), so this manual pin must name the
+    # version termux-main currently publishes -- 3.14.6-1 404s since the pool
+    # rotated to 3.14.10-2. It is never derived from the node version, and
+    # pm update leaves it alone (no bionic resolver).
     deb_package = "python"
     _BIONIC_URL = (
         "https://packages.termux.dev/apt/termux-main/pool/main/p/python/"
-        "python_3.14.6-1_aarch64.deb"
+        "python_3.14.10-2_aarch64.deb"
     )
     # Termux links its interpreter for the one place Termux installs it: the RUNPATH is
     # $PREFIX/lib, where a phone keeps Termux's own libpython, often another patch release under
