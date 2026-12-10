@@ -97,13 +97,16 @@ def _schtasks_encoding() -> str:
 
 def _windows_console_encodings() -> list[str]:
     """Code pages a console tool such as ``schtasks.exe`` writes to a pipe, most likely first: the
-    console output code page (65001 once ``configure_windows_stdio`` ran, else the OEM page), the OEM
-    page, then the ANSI page. Read from kernel32, so Python's UTF-8 mode cannot disguise them."""
+    ANSI page (schtasks stores task commands in it and writes the task XML back in it), then the
+    console output code page (65001 once ``configure_windows_stdio`` ran, else the OEM page), then
+    the OEM page.  ANSI must precede OEM: single-byte OEM decoding never fails, so trying it first
+    mojibakes ANSI text (cp1252 ``EB 5C`` read as a CJK pair).  Read from kernel32, so Python's
+    UTF-8 mode cannot disguise them."""
     kernel32 = getattr(getattr(ctypes, "windll", None), "kernel32", None)
     if kernel32 is None:
         return [_schtasks_encoding()]
     pages: list[str] = []
-    for getter in ("GetConsoleOutputCP", "GetOEMCP", "GetACP"):
+    for getter in ("GetACP", "GetConsoleOutputCP", "GetOEMCP"):
         try:
             code_page = int(getattr(kernel32, getter)())
         except (AttributeError, OSError, ValueError):

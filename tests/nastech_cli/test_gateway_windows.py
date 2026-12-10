@@ -43,6 +43,30 @@ def test_exec_schtasks_decodes_ansi_output_under_utf8_mode(monkeypatch):
     assert gateway_windows._is_access_denied(err) and gateway_windows._should_fall_back(1, err)
 
 
+def test_decode_schtasks_output_prefers_ansi_over_oem(monkeypatch):
+    """ANSI task XML must not be decoded as OEM first: cp1252 bytes EB 5C read
+    as cp437/GBK mojibake (the schtasks round-trip test saw ``Zoë`` return as a
+    CJK char).  The ANSI page is the storage encoding, so it decodes first."""
+    class _FakeKernel32:
+        @staticmethod
+        def GetConsoleOutputCP():
+            return 65001
+
+        @staticmethod
+        def GetOEMCP():
+            return 437
+
+        @staticmethod
+        def GetACP():
+            return 1252
+
+    monkeypatch.setattr(gateway_windows.ctypes, "windll",
+                        SimpleNamespace(kernel32=_FakeKernel32), raising=False)
+    xml = r'<Arguments>//B "C:\Zoë\x.vbs"</Arguments>'
+
+    assert gateway_windows._decode_schtasks_output(xml.encode("cp1252")) == xml
+
+
 @pytest.mark.platforms("windows")
 def test_registered_task_launchers_reads_each_nastech_task_action(monkeypatch):
     """The install probe's view of the Scheduled Tasks: the launcher each ``Nastech_Gateway*`` task
