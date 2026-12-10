@@ -463,8 +463,10 @@ async def test_fresh_info_rebuilds_after_fresh_ttl_while_live_reconnect_reuses_l
         await _rpc(conn2, "session.resume", session_id=sid)
         assert len(inventory_calls) == 1
 
-        # A fresh session.info at the same timestamp (90 s > 30 s) rebuilds.
-        await _rpc(conn2, "session.info", session_id=sid)
+        # A fresh session.info at the same timestamp (90 s > 30 s) rebuilds. This
+        # call goes through the ORIGINAL connection: info on the reconnected
+        # connection reuses the reconnect window (#165070), info elsewhere is fresh.
+        await _rpc(conn1, "session.info", session_id=sid)
         assert len(inventory_calls) == 2
 
         # Once past the 300 s reconnect TTL too, even a live reconnect rebuilds.

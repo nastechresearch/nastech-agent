@@ -405,9 +405,23 @@ async def _cached_session_inventory(authority, policy, agent, cwd, *, max_age_s:
                 cache.move_to_end(stored_key)
                 return copy.deepcopy(cached_val), True
     loop = asyncio.get_running_loop()
-    task = inflight.get(key)
+    # Single-flight by stable projection: concurrent callers whose exact keys
+    # differ only in volatile components (agent object constructed mid-create,
+    # registry generation landing during the first build) must still coalesce
+    # onto one build instead of racing two (#165070 retry storm).
+    inflight_key = _stable_projection(key)
+    task = inflight.get(inflight_key)
+    if task is None:
+        for other_key, other in list(inflight.items()):
+            if other.done() or other.get_loop() is not loop:
+                continue
+            if (other_key[0] == inflight_key[0] and other_key[1] == inflight_key[1]
+                    and other_key[5] == inflight_key[5]
+                    and (other_key[2] is None or inflight_key[2] is None or other_key[2] == inflight_key[2])):
+                task = other
+                break
     if task is not None and (task.get_loop() is not loop or task.done()):
-        inflight.pop(key, None)
+        inflight.pop(inflight_key, None)
         task = None
     if task is None:
         schemas_loaded_before = 'tools.schemas' in sys.modules
@@ -428,12 +442,12 @@ async def _cached_session_inventory(authority, policy, agent, cwd, *, max_age_s:
                     stable_cache.popitem(last=False)
                 return result
             finally:
-                if inflight.get(key) is task:
-                    inflight.pop(key, None)
+                if inflight.get(inflight_key) is task:
+                    inflight.pop(inflight_key, None)
 
         task = loop.create_task(_build())
         task.add_done_callback(_consume_unobserved)
-        inflight[key] = task
+        inflight[inflight_key] = task
     return copy.deepcopy(await asyncio.shield(task)), False
 
 

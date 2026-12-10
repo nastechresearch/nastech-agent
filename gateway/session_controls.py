@@ -206,6 +206,9 @@ class AuthorityConnection:
         # Sessions this connection asked to catch up on (``session.events.since``): a reconnect, so its
         # next ``session.resume`` re-attaches a view the client already had, even when replay needed a snapshot.
         self.reconnects = set()
+        # Sessions attached via a live same-epoch reconnect on this connection:
+        # their info polls reuse the reconnect inventory window (#165070).
+        self.reconnected_sessions = set()
         self.handed_back = set()  # sessions this live client detached without closing (the TUI's switcher)
         self._identity, self._operator, self._siblings = identity, operator, {}
         authority.events[self.actor.transport_id] = transport
@@ -648,7 +651,8 @@ class AuthorityConnection:
         if set(params) != {'session_id'}:
             raise AuthorityRefusal('invalid_params')
         await self.authority.resolve(self.actor, ref)
-        return await snapshot_info(self.authority, ref)
+        return await snapshot_info(self.authority, ref,
+                                   live_reconnect=ref.session_id in self.reconnected_sessions)
 
     async def list_sessions(self, ref, params):
         if 'session:read' not in self.actor.capabilities:
@@ -801,6 +805,8 @@ class AuthorityConnection:
                 self.replay_cursors.pop(requested, None)
             if reconnect:
                 self.reconnects.discard(requested)
+            if live_reconnect:
+                self.reconnected_sessions.add(ref.session_id)
             self.subscriptions[ref.session_id] = snapshot.subscription_id
             self.handed_back.discard(ref.session_id)
             self._spawn_notice(ref)
@@ -868,6 +874,7 @@ class AuthorityConnection:
             self._admitted_staged.pop(key, None)
         (self.handed_back.discard if end_reason else self.handed_back.add)(session_id)
         self.reconnects.discard(session_id)
+        self.reconnected_sessions.discard(session_id)
         result['detached'] = True
         return result
 
