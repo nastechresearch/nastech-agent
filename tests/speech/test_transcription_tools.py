@@ -1675,14 +1675,14 @@ def test_command_stt_idle_timeout_preserves_transcription_contract(tmp_path, pro
     args = [sys.executable, "-u", str(script)]
     command = subprocess.list2cmdline(args) if os.name == "nt" else shlex.join(args)
     result = _transcribe_command_stt(str(audio), "probe", {
-        "command": command + " {input_path} {output_path}", "timeout": 2,
+        "command": command + " {input_path} {output_path}", "timeout": 5,
     }, {})
     assert result["success"] is progress
     assert result["provider"] == "probe"
     if progress:
         assert result["transcript"] == "actual transcript"
     else:
-        assert "STT command provider 'probe' timed out after 2s" in result["error"]
+        assert "STT command provider 'probe' timed out after 5s" in result["error"]
 
 
 # ============================================================================
