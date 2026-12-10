@@ -101,6 +101,8 @@ def gateway(tmp_path, monkeypatch):
         response.status = 200
         return response
     monkeypatch.setattr("urllib.request.urlopen", urlopen)
+    monkeypatch.setattr("nastech_cli.nastech_billing.open_credentialed_url", urlopen)
+    monkeypatch.setattr("nastech_cli.nastech_account.open_credentialed_url", urlopen)
 
     from nastech_cli import mcp_startup
     from nastech_cli.web_routers import chat_ws

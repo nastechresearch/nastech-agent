@@ -7,7 +7,13 @@ from pathlib import Path
 
 
 from nastech_cli.release_channels import ChannelError, build_prefix, canonical_json, validate_manifest
-from scripts.bundles.release_artifacts import single, validate_windows_bundle, write_appinstaller
+from scripts.bundles.release_artifacts import (
+    select_windows_bundles,
+    single,
+    validate_windows_arch_bundle,
+    validate_windows_bundle,
+    write_appinstaller,
+)
 from scripts.releases.desktop_targets import MANIFEST_TARGETS
 
 
@@ -45,9 +51,12 @@ def assemble(request: dict, native: dict, root: Path, *, artifact_prefix: str,
     windows = [row for row in rows if row["platform"] == "windows"]
     if windows[0]["applicationId"] != request["identity"]["appNamePascal"]:
         raise ChannelError("Windows application identity mismatch")
-    bundle_name = single(name for name in files if name.endswith(".msixbundle") and not name.startswith("Store-"))
+    bundle_name, per_arch = select_windows_bundles(files)
     if local_bytes:
         validate_windows_bundle(root / bundle_name, windows)
+        for row in windows:
+            if row["arch"] in per_arch:
+                validate_windows_arch_bundle(root / per_arch[row["arch"]], row)
     packages, mac_files = [], []
     for row in rows:
         mac = row["platform"] == "macos"
@@ -79,9 +88,9 @@ def assemble(request: dict, native: dict, root: Path, *, artifact_prefix: str,
     if all(row.get("receiverProtocol") == 1 for row in rows):
         manifest["receiverProtocol"] = 1
     tag = request.get("releaseTag", "")
-    from nastech_cli.update_channel import published_canary_timestamp
+    from nastech_cli.update_channel import is_canary_tag
     record = {"name": request["channel"], "repository": request["repository"], "identity": request["identity"],
-              "policy": ("canary-release" if published_canary_timestamp(tag) else "stable-release") if tag else "preview", "head": None}
+              "policy": ("canary-release" if is_canary_tag(tag) else "stable-release") if tag else "preview", "head": None}
     validate_manifest(manifest, record, base)
     descriptor = root / "win32" / "stable.appinstaller"
     write_appinstaller(descriptor, identity=windows[0]["identity"], publisher=windows[0]["publisher"],

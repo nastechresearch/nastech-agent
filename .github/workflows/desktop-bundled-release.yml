@@ -800,15 +800,6 @@ jobs:
           for row in rows:
               print(f"{row['bytes'] / 1048576:8.1f} MB  {row['name']}")
           PY
-      - name: Upload artifact sizes
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: bundle-sizes-${{ matrix.target.label }}
-          path: bundle-artifact-sizes.json
-          if-no-files-found: warn
-          retention-days: 7
-
       - name: Record and stage channel windows packages
         if: needs.validate.outputs.channel-build != ''
         shell: bash
@@ -944,6 +935,7 @@ jobs:
     permissions: { contents: read }
     timeout-minutes: 15
     env:
+      GH_TOKEN: ${{ github.token }}
       TARGET: win32-x64
       COMMIT_ARTIFACT_ID: ${{ needs.build-win32-x64-commit.outputs.commit-artifact-id }}
       DOWNLOAD_PATH: staged-artifacts
@@ -1068,6 +1060,7 @@ jobs:
     permissions: { contents: read }
     timeout-minutes: 15
     env:
+      GH_TOKEN: ${{ github.token }}
       TARGET: win32-arm64
       COMMIT_ARTIFACT_ID: ${{ needs.build-win32-arm64-commit.outputs.commit-artifact-id }}
       DOWNLOAD_PATH: staged-artifacts
@@ -1432,15 +1425,6 @@ jobs:
           for row in rows:
               print(f"{row['bytes'] / 1048576:8.1f} MB  {row['name']}")
           PY
-      - name: Upload artifact sizes
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: bundle-sizes-${{ matrix.target.label }}
-          path: bundle-artifact-sizes.json
-          if-no-files-found: warn
-          retention-days: 7
-
       - name: Verify the build is signed and notarized
         # The backstop against a silent unsigned publish: assess the packed
         # app against the real Gatekeeper policy (requires a Developer ID
@@ -1621,6 +1605,7 @@ jobs:
     permissions: { contents: read }
     timeout-minutes: 15
     env:
+      GH_TOKEN: ${{ github.token }}
       TARGET: darwin-arm64
       COMMIT_ARTIFACT_ID: ${{ needs.build-darwin-arm64-commit.outputs.commit-artifact-id }}
       DOWNLOAD_PATH: staged-artifacts
@@ -1682,6 +1667,7 @@ jobs:
             python: python3.11
             alsa: libasound2
     env: &linux-env
+      GH_TOKEN: ${{ github.token }}
       LINUX_BUNDLE_TARGET: ${{ matrix.target.label }}
       DEBIAN_FRONTEND: noninteractive
       NASTECH_DESKTOP_VARIANT: bundled
@@ -1810,15 +1796,6 @@ jobs:
           for row in rows:
               print(f"{row['bytes'] / 1048576:8.1f} MB  {row['name']}")
           PY
-      - name: Upload artifact sizes
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: bundle-sizes-${{ matrix.target.label }}
-          path: bundle-artifact-sizes.json
-          if-no-files-found: warn
-          retention-days: 7
-
       - name: Audit the glibc floor
         shell: bash
         run: |
@@ -1916,12 +1893,12 @@ jobs:
     # row marked ``signed: false`` that is still provenance-bound by its stamp.
     if: >-
       !cancelled() && inputs.release-phase == 'candidate'
-      && inputs.skip-signed != true
       && needs.validate.result == 'success' && needs.validate.outputs.sha != ''
       && needs.validate.outputs.darwin-arm64 == 'true'
       && needs.build-darwin-arm64.result == 'success'
     runs-on: ubuntu-latest
     environment: release-signing
+    cache-mode: read
     timeout-minutes: 15
     outputs:
       receipt-url: ${{ steps.receipt.outputs.receipt-url }}
@@ -2292,13 +2269,22 @@ jobs:
           if [ -n "${CHANNEL_BUILD:-}" ]; then
             python -m scripts.releases.handoff stage --channel-request "$RUNNER_TEMP/channel-request.json" \
               --name windows-universal --root apps/desktop/release --include '*.msixbundle'
-          elif [ -n "$NASTECH_BUILD_COMMIT" ]; then
+          elif [ -n "$NASTECH_BUILD_COMMIT" ] && [ -z "$NASTECH_PAYLOAD_TAG" ]; then
             python -m scripts.releases.handoff stage --commit-build "$NASTECH_BUILD_COMMIT" \
               --commit "$RELEASE_COMMIT" \
               --name windows-universal --root apps/desktop/release --include '*.msixbundle'
           else
+            # The candidate manifest downloads metadata only, never these multi-GB bundles, so the
+            # per-arch bundles' uap13:AutoUpdate facts ride the handoff, bound to their digests.
+            # A commit claim feeds no channel, and a claimed payload older than the recorder has
+            # none to run (this checkout is the payload): both stage no verdict.
+            if [ -z "$NASTECH_BUILD_COMMIT" ] && [ -f scripts/bundles/msix_autoupdate.py ]; then
+              python -m scripts.bundles.msix_autoupdate record --release-dir apps/desktop/release
+            fi
+            includes=(--include '*.msixbundle')
+            if [ -f apps/desktop/release/windows-autoupdate.json ]; then includes+=(--include windows-autoupdate.json); fi
             python -m scripts.releases.handoff stage --tag "${NASTECH_ARCHIVE_TAG:-$NASTECH_PAYLOAD_TAG}" --commit "$RELEASE_COMMIT" \
-              --name windows-universal --root apps/desktop/release --include '*.msixbundle'
+              --name windows-universal --root apps/desktop/release "${includes[@]}"
           fi
 
       - name: Stage the stable win32-bundle receipt
@@ -2705,6 +2691,7 @@ jobs:
     permissions: { contents: read }
     timeout-minutes: 15
     env:
+      GH_TOKEN: ${{ github.token }}
       TARGET: termux
       COMMIT_ARTIFACT_ID: ${{ needs.termux-deb-commit.outputs.commit-artifact-id }}
       DOWNLOAD_PATH: staged-artifacts/deb

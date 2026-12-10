@@ -312,7 +312,7 @@ async def _resolve_container_fallback(
             f"'{p}' is not reachable inside the sandbox and no active sandbox "
             f"session is available to read it",
             src=src, origin="container")
-    from terminal_backends.config import translate_mounted_host_path  # health: allow PLC0415 -- inherited verbatim from upstream
+    from terminal_backends.config import translate_mounted_host_path
     translated = translate_mounted_host_path(
         str(p),
         getattr(env, "host_cwd", None) or "",

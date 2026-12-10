@@ -73,6 +73,12 @@ class _ProcessWatch:
 
 
 def _dead_pid() -> int:
+    if os.name == 'nt':
+        # Windows allocates pids in multiples of four; an odd pid near the top
+        # of the range is never assigned, so it can never be recycled onto a
+        # real process between fixture setup and the production liveness check
+        # the way a just-exited child's pid can on a busy runner.
+        return 2_000_000_001
     proc = subprocess.Popen([sys.executable, '-c', 'pass'])
     proc.wait()
     return proc.pid

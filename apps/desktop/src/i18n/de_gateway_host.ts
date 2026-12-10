@@ -68,7 +68,7 @@ export const deGatewayHost: GatewayHostTranslations = {
     section: 'Dein Computer',
     title: 'Ausführung auf diesem Computer',
     description:
-      'Agenten auf deinen anderen Rechnern und in Nastech Cloud dürfen Befehle ausführen, Dateien lesen und bearbeiten und Apps auf diesem Computer nutzen. Die Befehlsfreigaben von Nastech gelten weiterhin.',
+      'Dieser Agent läuft auf einem anderen Rechner und darf Befehle ausführen, Dateien lesen und bearbeiten und Apps auf diesem Computer nutzen. Jeder Agent hat seine eigene Einstellung. Die Befehlsfreigaben von Nastech gelten weiterhin.',
     modes: { off: 'Aus', ask: 'Jedes Mal fragen', always: 'Immer erlauben' },
     status: (os, shell) => `${os} · ${shell}`,
     noGitBash:

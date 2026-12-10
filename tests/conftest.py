@@ -456,6 +456,11 @@ def _hermetic_environment(tmp_path, tmp_path_factory, monkeypatch):
     secret_scope_mod = sys.modules.get("agent.secret_scope")
     if secret_scope_mod is not None and hasattr(secret_scope_mod, "_MULTIPLEX_ACTIVE"):
         monkeypatch.setattr(secret_scope_mod, "_MULTIPLEX_ACTIVE", False)
+    if secret_scope_mod is not None and hasattr(secret_scope_mod, "_MULTIPLEX_CONTEXT"):
+        # The contextvar half of the latch survives monkeypatch teardown: a
+        # routed request can set it inside the ASGI task context and poison
+        # later single-profile tests in the same file.
+        secret_scope_mod._MULTIPLEX_CONTEXT.set(False)
     if secret_scope_mod is not None and hasattr(secret_scope_mod, "_AUTO_PINNED_HOME"):
         monkeypatch.setattr(secret_scope_mod, "_AUTO_PINNED_HOME", None)
     launch_policy_mod = sys.modules.get("tui_gateway.launch_profile_policy")
@@ -526,7 +531,7 @@ def _standalone_serve_keeps_legacy_sessions(request, monkeypatch):
         return
     from nastech_cli import web_server_session_relay
 
-    monkeypatch.setattr(web_server_session_relay, "sessions_mode", lambda: web_server_session_relay.LEGACY)
+    monkeypatch.setattr(web_server_session_relay, "sessions_mode", lambda load=None: web_server_session_relay.LEGACY)
 
 
 # Backward-compat alias — old tests reference this fixture name. Keep it

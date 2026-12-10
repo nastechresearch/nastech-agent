@@ -17,6 +17,8 @@ import urllib.request
 from enum import Enum
 from typing import Any, Optional
 
+from nastech_cli.urllib_security import open_credentialed_url
+
 # Post-brand reconciliation: FAIL-CLOSED API defaults.  Nastech
 # operates no portal/inference/welcome API, and a GitHub Pages subdomain can
 # never complete TLS (the certificate carries only `*.github.io`, one label),
@@ -339,7 +341,7 @@ def _request(
     data = json.dumps(body).encode("utf-8") if body is not None else None
     req = urllib.request.Request(f"{base}{path}", data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with open_credentialed_url(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8")
             if not raw.strip():
                 return {}

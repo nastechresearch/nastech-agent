@@ -22,7 +22,7 @@ from scripts.releases.semver import compare
 # it on every read since; a fork with zero published releases keeps reading the
 # seed, so it must name the newest upstream stable the tree carries. Rewritten by
 # the sync whenever the tree moves onto a newer upstream stable.
-SEED = "0.23.6"
+SEED = "1.0.0"
 BUMPS = ("major", "minor", "patch")
 
 

@@ -166,9 +166,11 @@ describe('restoring the images of an edited prompt', () => {
 
     composer().actions.appendText('x')
     await pasted
-    await flush()
-
-    expect(composer().state.input).toMatch(/^\[\[ .*12 lines.* \]\]x$/s)
+    // The paste collapse lands through staged-image promises + React state;
+    // poll for it instead of assuming one setImmediate drains under load.
+    await vi.waitFor(() => {
+      expect(composer().state.input).toMatch(/^\[\[ .*12 lines.* \]\]x$/s)
+    }, { timeout: 5000, interval: 20 })
   })
 
   it('typing on after Enter keeps the restore going: every image lands after the typed text', async () => {

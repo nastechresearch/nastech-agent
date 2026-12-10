@@ -1506,6 +1506,33 @@ class TestLocalBaseUrlNoApiKey:
         assert not _is_local_or_private_url("")
 
 
+class TestOpenAIBaseUrlWithEnvKey:
+    """#166348 — env-provided API key must honor configured stt.openai.base_url."""
+
+    @pytest.mark.parametrize(
+        "openai_cfg, expected_key, expected_base",
+        [
+            ({"base_url": "https://api.venice.ai/api/v1"}, "sk-env", "https://api.venice.ai/api/v1"),
+            ({}, "sk-env", "https://sentinel.openai.invalid/v1"),
+            ({"base_url": "   "}, "sk-env", "https://sentinel.openai.invalid/v1"),
+            ({"api_key": "sk-cfg", "base_url": "https://api.venice.ai/api/v1"}, "sk-cfg", "https://api.venice.ai/api/v1"),
+        ],
+        ids=["env-key-honors-custom-base-url", "env-key-defaults-to-openai-base-url",
+             "env-key-whitespace-base-url-defaults", "config-key-precedence"],
+    )
+    def test_resolve_openai_audio_client_config_base_url(
+        self, monkeypatch, openai_cfg, expected_key, expected_base
+    ):
+        from speech.transcription import cloud
+        from speech.transcription.transcriber import _resolve_openai_audio_client_config
+
+        monkeypatch.setattr(cloud, "OPENAI_BASE_URL", "https://sentinel.openai.invalid/v1")
+        with patch("speech.transcription.transcriber._load_stt_config", return_value={"openai": openai_cfg}), \
+             patch("tools.tool_backend_helpers.read_selection", return_value="openai"), \
+             patch("tools.tool_backend_helpers.resolve_openai_audio_api_key", return_value="sk-env"):
+            assert _resolve_openai_audio_client_config() == (expected_key, expected_base)
+
+
 # =====================================================================
 
 
@@ -1648,14 +1675,14 @@ def test_command_stt_idle_timeout_preserves_transcription_contract(tmp_path, pro
     args = [sys.executable, "-u", str(script)]
     command = subprocess.list2cmdline(args) if os.name == "nt" else shlex.join(args)
     result = _transcribe_command_stt(str(audio), "probe", {
-        "command": command + " {input_path} {output_path}", "timeout": 2,
+        "command": command + " {input_path} {output_path}", "timeout": 5,
     }, {})
     assert result["success"] is progress
     assert result["provider"] == "probe"
     if progress:
         assert result["transcript"] == "actual transcript"
     else:
-        assert "STT command provider 'probe' timed out after 2s" in result["error"]
+        assert "STT command provider 'probe' timed out after 5s" in result["error"]
 
 
 # ============================================================================

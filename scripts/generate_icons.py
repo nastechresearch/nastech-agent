@@ -102,7 +102,7 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, IcnsImagePlugin, IcoImagePlugin
 
 try:
     import resvg_py
@@ -118,6 +118,10 @@ except ImportError:
 _CANARY_TAG_RE = re.compile(
     r"^v(?:0|[1-9]\d{0,2})\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)"
     r"\+canary\.20\d{6}T\d{6}Z$"
+)
+# Copy of nastech_cli.update_channel._COMMIT_TAG_RE (kind-tag grammar).
+_COMMIT_TAG_RE = re.compile(
+    r"^commit\.(?P<stamp>20\d{6}T\d{6}Z)-v(?P<core>(?:0|[1-9]\d{0,2})\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$"
 )
 
 # The nastech dark background (#0d1117) — fixed dark tile/background everywhere.
@@ -859,7 +863,7 @@ def build_art(source: Path) -> tuple[IconArt, IconArt]:
     tag = os.environ.get("NASTECH_PAYLOAD_TAG", "")
     commit = os.environ.get("NASTECH_BUILD_COMMIT", "")
     if commit:
-        if tag:
+        if tag and not _COMMIT_TAG_RE.fullmatch(tag):
             raise ValueError("Commit builds cannot also select NASTECH_PAYLOAD_TAG")
         if not re.fullmatch(r"[a-f0-9]{40}", commit):
             raise ValueError("NASTECH_BUILD_COMMIT requires an exact full 40-character SHA")
@@ -867,6 +871,40 @@ def build_art(source: Path) -> tuple[IconArt, IconArt]:
     if _CANARY_TAG_RE.match(tag.strip()):
         return art, IconArt(source, colors=("#f5cc32", "#443808"))
     return art, art
+
+
+TEXT_KINDS = frozenset({"svg", "svg_dark", "svg_copy", "icon_manifest"})
+
+
+def decoded_frames(data: bytes) -> list[tuple]:
+    """Every frame of a PNG/ICO/ICNS as (format, size, mode, palette, transparency, pixels)."""
+    im = Image.open(io.BytesIO(data))
+    if isinstance(im, IcoImagePlugin.IcoImageFile):
+        frames = [im.ico.getimage(size) for size in sorted(im.ico.sizes())]
+    elif isinstance(im, IcnsImagePlugin.IcnsImageFile):
+        frames = [im.icns.getimage(size) for size in sorted(im.icns.itersizes())]
+    else:
+        frames = [im]
+    return [(im.format, f.size, f.mode, f.getpalette(), f.info.get("transparency"), f.tobytes()) for f in frames]
+
+
+def write_target(path: Path, kind: str, data: bytes) -> None:
+    """Write `data`, unless the file already holds the same decoded image.
+
+    The PNG streams Pillow's bundled zlib-ng emits are not reproducible on CI
+    runners: one Repository guards run re-encoded the committed
+    128x128@2x.png (11953 -> 11969 bytes) while its byte-identical twin
+    nous-girl.png, rendered from the same SVG at the same size in the same
+    process, came out unchanged. The decoded image is the contract.
+    """
+    if kind not in TEXT_KINDS and path.is_file():
+        old = path.read_bytes()
+        try:
+            if old == data or decoded_frames(old) == decoded_frames(data):
+                return
+        except (OSError, ValueError):
+            pass  # an unreadable file on disk is replaced; a bad `data` fails verify
+    path.write_bytes(data)
 
 
 def cmd_write(source: Path, out: Path) -> int:
@@ -879,7 +917,7 @@ def cmd_write(source: Path, out: Path) -> int:
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             selected = desktop_art if rel.startswith("apps/desktop/") else art
-            path.write_bytes(target_bytes(selected, kind, arg))
+            write_target(path, kind, target_bytes(selected, kind, arg))
             written += 1
         except Exception as exc:
             failures += 1

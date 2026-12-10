@@ -13,7 +13,7 @@ import sys
 
 
 def usage_snapshot_document(snapshot) -> dict:
-    """``nastech usage --json`` document. Schema is documented in website/docs/reference/cli-commands.md —
+    """``nastech usage --json`` document. Schema is documented in apps/docs/content/en/reference/cli-commands.md —
     keep the keys stable; extend only by adding keys."""
     return {
         "provider": snapshot.provider,

@@ -151,7 +151,7 @@ def test_canary_admission_needs_its_prerelease_and_emits_the_canary_policy(tmp_p
     jobs = json.loads(emitted["jobs"])
     assert jobs == lane_set.jobs_to_run(lane_set.CANARY, "canary")
     assert jobs["publish-canary"] and not jobs["publish-bundles"]
-    assert not jobs["candidates-termux"] and not jobs["termux-checks"]
+    assert jobs["candidates-termux"] and jobs["termux-checks"]
     assert jobs["candidates-linux-x64"] and jobs["candidates-linux-arm64"]
     # Old stable -> this commit runs unbundled (install-e2e); no signed-package upgrade arm runs.
     assert jobs["install-e2e"]
@@ -205,7 +205,7 @@ def test_canary_candidates_carry_the_canary_package_versions():
     assert channel_releases.canary_windows_version(CANARY) == "26.1021.6.4100"
     desktop_only = canary_candidates(include_termux=False)
     stable.validate_candidates(desktop_only, CANARY, COMMIT, BASE, stable.canary_epoch(CANARY), archive=CANARY)
-    stable.require_targets_match_claim(desktop_only, lane_set.CANARY)
+    stable.require_targets_match_claim(desktop_only, lane_set.CANARY - {"termux"})
     stable.require_smokes_match_claim(desktop_only, lane_set.CANARY)
     manifest = canary_candidates(include_termux=True)
     rows = stable.validate_candidates(manifest, CANARY, COMMIT, BASE, stable.canary_epoch(CANARY), archive=CANARY)

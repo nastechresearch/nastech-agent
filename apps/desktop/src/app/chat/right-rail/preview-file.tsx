@@ -948,7 +948,6 @@ export function LocalFilePreview({ autoReloadKey = 0, onClose, onSelectRendered,
   useEffect(() => {
     let active = true
 
-    // health: allow CC -- inherited verbatim from upstream
     async function load() {
       if (blockedByTarget) {
         setState({ loading: false })

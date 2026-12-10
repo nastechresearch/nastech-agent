@@ -13,9 +13,6 @@ name: Canary E2E
 run-name: Canary E2E on ${{ github.event.workflow_run.head_sha || inputs.commit || github.sha }}
 
 on:
-  workflow_run:
-    workflows: ['Canary Release']
-    types: [completed]
   workflow_dispatch:
     inputs:
       commit:

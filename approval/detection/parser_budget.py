@@ -22,7 +22,7 @@ import contextlib
 import contextvars
 import hashlib
 import re
-from typing import Any  # health: allow F811 -- inherited verbatim from upstream
+from typing import Any
 import threading
 
 from approval.detection.ansi_c import _is_shell_comment_start

@@ -91,8 +91,22 @@ def test_tag_publication_pending_rerun_stale_and_dry_run(monkeypatch, r2_server,
     for url in expected:
         with urlopen(url, timeout=5) as response:
             assert response.read() == unquote(url.rsplit('/', 1)[1]).encode()
-    channel_key = 'releases/canary/index.html' if tag.startswith('canary.') else 'releases/stable/index.html'
-    assert r2_server.store[channel_key][0].decode() == page
+    channel = 'canary' if tag.startswith('canary.') else 'stable'
+    channel_key = f'releases/{channel}/index.html'
+    appinstaller_url = rbt.r2.public_url_for(base, f'releases/win32/{channel}/{channel}.appinstaller')
+    assert '.appinstaller' not in page
+    assert 'App Installer (automatic updates)' not in page
+    assert 'Nastech Agent Canary' not in page
+    assert '<!-- nastech-linux-rows -->' not in page
+    assert '.appinstaller' not in body
+
+    channel_page = r2_server.store[channel_key][0].decode()
+    assert recorded_build(channel_page) == tag
+    assert set(re.findall(r'href="(http[^"]+)"', channel_page)) == expected | {release_url, appinstaller_url}
+    assert '<td>Windows</td><td>Universal (x64 + ARM64)</td>' in channel_page
+    assert f'<a href="{appinstaller_url}">App Installer (automatic updates)</a>' in channel_page
+    assert ('Nastech Agent Canary — nightly preview builds' in channel_page) == (channel == 'canary')
+    assert '<!-- nastech-linux-rows -->' not in channel_page
     render()
     assert release_body['body'] == body
 
@@ -118,7 +132,7 @@ def test_tag_publication_pending_rerun_stale_and_dry_run(monkeypatch, r2_server,
     assert r2_server.store[channel_key][0] == older
     release_body['body'] = rbt.MARKER
     render()
-    assert r2_server.store[channel_key][0].decode() == page
+    assert r2_server.store[channel_key][0].decode() == channel_page
 
 
 @pytest.mark.parametrize('asset_present', [False, True])

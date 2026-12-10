@@ -109,7 +109,7 @@ def test_admit_transaction_passes_dispatch_flags_to_the_shared_gate(monkeypatch)
         "GITHUB_REPOSITORY": "NastechResearch/nastech-agent",
         "RELEASE_TAG": "canary.20260913T001000Z-v0.1.2",
         "GITHUB_WORKFLOW_REF": "NastechResearch/nastech-agent/.github/workflows/"
-                               "desktop-bundled-release.yml@refs/heads/main",
+                               "stable-release.yml@refs/heads/main",
         "RELEASE_NEEDS": "{}",
         "SKIP_TESTS": "true",
         "SKIP_SIGNED": "true",
@@ -124,7 +124,7 @@ def test_admit_transaction_passes_dispatch_flags_to_the_shared_gate(monkeypatch)
     with pytest.raises(RuntimeError, match="gate reached"):
         channel_releases.admit_transaction("canary-release", env, run=lambda _argv: "main")
     assert len(seen) == 1 and seen[0][0] is env
-    assert set(seen[0][1]) == set(channel_releases.CANARY_NEEDS)
+    assert set(seen[0][1]) == {"admit", "candidate-manifest", "acceptance"}
 
 
 def test_workflow_passes_skip_flags_to_the_gate():

@@ -47,7 +47,7 @@ def _described() -> dict:
 def test_describe_matches_the_runtime_once_legacy_disabled_is_migrated(profile_dir):
     """Describe reads ``enabled``; a legacy ``disabled: true`` reads as off, and the config
     migration turns it into the ``enabled: false`` the runtime resolver honours."""
-    from nastech_cli.config_migrations import run_migrations
+    from tests.migration_helpers import run_migrations
     from tools.toolsets import enabled_mcp_server_names
     from nastech_constants import reset_nastech_home_override, set_nastech_home_override
 

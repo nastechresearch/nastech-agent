@@ -86,7 +86,7 @@ nastech webhook subscribe todoist-nastech \
   --deliver telegram --deliver-chat-id "12345"
 ```
 
-Full filter syntax: https://nastechresearch.github.io/nastech-agent/docs/user-guide/messaging/webhooks#payload-filters
+Full filter syntax: https://hermesagent.com/docs/user-guide/messaging/webhooks#payload-filters
 
 ### List subscriptions
 ```bash

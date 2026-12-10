@@ -28,9 +28,12 @@ _GUARD_SCRIPTS = (
     "scripts/check-windows-footguns.py", "scripts/check_bash_shebangs.py",
     "scripts/check_no_tmp_literals.py", "scripts/check_detached_spawns.py", "scripts/install_root_lint.py",
     "scripts/check_config_yaml_writers.py", "scripts/check_config_yaml_readers.py",
-    "scripts/check_profile_create_entry.py", "scripts/ci/check_os_marker_fakes.py", "scripts/check-case-collisions.py",
+    "scripts/check_profile_create_entry.py", "scripts/check_dotenv_readers.py",
+    "scripts/check_desktop_design_tokens.py",
+    "scripts/ci/check_os_marker_fakes.py", "scripts/check-case-collisions.py",
     "scripts/ci/check_lazy_deps_imports.py", "scripts/ci/check_profile_archive_boundary.py",
     "scripts/ci/check_agents_md_size.py", "scripts/ci/check_blob_size.py", "scripts/ci/check_line_endings.py",
+    "scripts/ci/lint_baseline.py", "scripts/ci/lint_diff_context.py", "scripts/lint_diff.py",
     "scripts/ci/check_dockerfile_downloads.py", "scripts/check_tool_discovery.py",
     "scripts/check_packaged_imports.py", "scripts/ci/check_backend_imports.py",
 )
@@ -104,7 +107,8 @@ def _add_engine(repo: Path, checker: bool = True) -> list[str]:
     shutil.copy2(REPO / "nastech_agent/__init__.py", repo / "nastech_agent/__init__.py")
     shutil.copytree(REPO / "nastech_agent/compat", repo / "nastech_agent/compat",
                     ignore=shutil.ignore_patterns("__pycache__"), dirs_exist_ok=True)
-    _write(repo, {"nastech_agent/compat/moves.py": "MOVES: dict[str, str] = {}\n"})
+    _write(repo, {"nastech_agent/compat/moves.py": "MOVES: dict[str, str] = {}\n",
+                  "tools/__init__.py": "", "tools/registry.py": "_TOOL_MODULES: tuple[str, ...] = ()\n"})
     _write(repo, {"tests/README.md": "os-marker-fakes scans tests/\n"})
     _write(repo, {tree if tree.endswith(".py") else f"{tree}/__init__.py": "" for tree in _SCANNED_TREES
                   if not (repo / tree).exists()})
