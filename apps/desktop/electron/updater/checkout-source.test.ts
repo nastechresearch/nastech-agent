@@ -201,7 +201,7 @@ function buildManifest(
   }
 }
 
-it('carries each install channel from Python publication checks into the source handoff', { timeout: 180000 }, async (): Promise<void> => {
+it('carries each install channel from Python publication checks into the source handoff', async (): Promise<void> => {
   const temporary: string = fs.mkdtempSync(path.join(os.tmpdir(), 'checkout-channel-'))
   const origin: string = path.join(temporary, 'origin')
   const root: string = path.join(temporary, 'checkout')
@@ -498,4 +498,4 @@ if not getattr(urllib.request, '_nastech_loopback', False):
     })
     fs.rmSync(temporary, { recursive: true, force: true })
   }
-}, 30000)
+}, 180000)
