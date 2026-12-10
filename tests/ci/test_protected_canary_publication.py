@@ -147,9 +147,6 @@ def native_leg(root, identity, env, platform, arch, *, channel_request: dict | N
         if channel_request is not None
         else {"tag": env["RELEASE_TAG"], "commit": env["RELEASE_COMMIT"], "baseVersion": version}
     )
-    from nastech_cli.update_channel import artifact_version
-
-    file_version = artifact_version(version)
     artifact = identity["artifactNamePascal"]
     if platform == "win32":
         (root / f"version-info-{arch}.json").write_text(json.dumps({
