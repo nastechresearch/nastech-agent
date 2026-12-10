@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { NotificationStack } from '@/components/notifications'
 import { I18nProvider, type Locale, resolveTranslations, TRANSLATIONS } from '@/i18n'
+import type * as Nastech from '@/nastech'
 import { getStatus } from '@/nastech'
 import { $freeTierStatus } from '@/store/free-tier'
 import { $setupReadyTick, notifySetupReady } from '@/store/live-sync'
@@ -18,7 +19,8 @@ import { deferred } from '../../../test/deferred'
 
 import { useStatusSnapshot } from './use-status-snapshot'
 
-vi.mock('@/nastech', () => ({
+vi.mock('@/nastech', async importOriginal => ({
+  ...(await importOriginal<typeof Nastech>()),
   getStatus: vi.fn()
 }))
 

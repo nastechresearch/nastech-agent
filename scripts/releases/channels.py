@@ -402,15 +402,15 @@ class ChannelPublisher:
     def _require_newer_versions(self, record: dict, request: dict, policy: str) -> None:
         from scripts.releases.semver import compare
         from scripts.releases.stable import windows_version
-        from nastech_cli.update_channel import published_canary_timestamp
+        from nastech_cli.update_channel import published_canary_timestamp as canary_timestamp
         previous_head = record["head"]
         previous = self.store.get(previous_head["manifestKey"])
         if previous is None or hashlib.sha256(previous[0]).hexdigest() != previous_head["sha256"]:
             raise ChannelError("Previous protected manifest is unavailable or changed")
         previous_request = validate_manifest(decode_json(previous[0]), record, self.public_base)["request"]
         if policy == "canary-release":
-            current_stamp = published_canary_timestamp(request["releaseTag"])
-            previous_stamp = published_canary_timestamp(previous_request["releaseTag"])
+            current_stamp = canary_timestamp(request["releaseTag"])
+            previous_stamp = canary_timestamp(previous_request["releaseTag"])
             source_increases = (
                 current_stamp is not None
                 and previous_stamp is not None

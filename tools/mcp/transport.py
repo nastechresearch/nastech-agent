@@ -171,11 +171,11 @@ class LiveEndpointUnavailable(ConnectionError):
 
 
 def _live_endpoint(server_name: str) -> Optional[tuple[str, dict]]:
-    from agent.redact import register_vault_redaction_value  # health: allow PLC0415 -- inherited verbatim from upstream
-    from nastech_platform import declaration  # health: allow PLC0415 -- inherited verbatim from upstream
-    from nastech_platform.host import facts  # health: allow PLC0415 -- inherited verbatim from upstream
-    from nastech_platform.resolver.app import AppResolver  # health: allow PLC0415 -- inherited verbatim from upstream
-    from tools.mcp.errors import liveness_for  # health: allow PLC0415 -- inherited verbatim from upstream
+    from agent.redact import register_vault_redaction_value
+    from nastech_platform import declaration
+    from nastech_platform.host import facts
+    from nastech_platform.resolver.app import AppResolver
+    from tools.mcp.errors import liveness_for
 
     live = liveness_for(server_name)
     if live.kind != "server_json":

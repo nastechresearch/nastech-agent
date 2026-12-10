@@ -20,6 +20,7 @@ import { SearchField } from '@/components/ui/search-field'
 import { Tip } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
 import { Check, ChevronDown, ChevronRight, KeyRound, Loader2, Terminal, Trash2 } from '@/lib/icons'
+import { queryClient } from '@/lib/query-client'
 import { normalize } from '@/lib/text'
 import { cn } from '@/lib/utils'
 import { disconnectOAuthProvider, listOAuthProviders, type ProfileScope } from '@/nastech'
@@ -903,6 +904,8 @@ export function ProvidersSettings({
       }
 
       notifyAccountRemoved(provider, name, result)
+      // The model picker caches its catalog per agent: drop the signed-out provider's models now.
+      void queryClient.invalidateQueries({ queryKey: ['model-options'] })
       await refreshOAuthProviders().catch(() => undefined)
     } catch (err) {
       notifyError(err, copy.failedRemove(name))

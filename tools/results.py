@@ -515,8 +515,8 @@ def _archive_backend() -> str | None:
     (host paths) or a backend that publishes the folder. None keeps every result whole: a plugin or unknown
     backend (nothing says it mounts the folder), a hosted scope (its own sandbox, no host cache), or an
     unresolvable policy (refusal scope). Decided on the backend: the prune holds no environment to probe."""
-    from terminal_backends.hosted_scope import hosted_scope  # health: allow PLC0415 -- inherited verbatim from upstream
-    from terminal_backends.terminal_scope import TerminalPolicyUnavailable, terminal_env  # health: allow PLC0415 -- inherited verbatim from upstream
+    from terminal_backends.hosted_scope import hosted_scope
+    from terminal_backends.terminal_scope import TerminalPolicyUnavailable, terminal_env
 
     if hosted_scope() is not None:
         return None
@@ -536,12 +536,12 @@ def _archive_stub_path(host_path: str) -> str:
     """Where the model's ``read_file`` finds the archive at *host_path*: the ``~/``-relative display path on
     the local backend, else the mounted/synced path (``/root/.nastech/...`` or ``~/.nastech/...``). Always
     ``/``-separated, so the reference scan finds ``cache/pruned/<name>`` in either form."""
-    from pathlib import Path, PurePath  # health: allow PLC0415 -- inherited verbatim from upstream
+    from pathlib import Path, PurePath
 
-    from nastech_constants import display_nastech_home, get_nastech_home  # health: allow PLC0415 -- inherited verbatim from upstream
+    from nastech_constants import display_nastech_home, get_nastech_home
 
     if _archive_backend() != "local":
-        from terminal_backends.credential_files import to_agent_visible_cache_path  # health: allow PLC0415 -- inherited verbatim from upstream
+        from terminal_backends.credential_files import to_agent_visible_cache_path
 
         return to_agent_visible_cache_path(host_path)
     rel = Path(host_path).relative_to(get_nastech_home())
@@ -563,7 +563,7 @@ def write_pruned_original(content: str, session_id: str, tool_name: str, tool_ca
         ext = "json"
     except ValueError:
         ext = "txt"
-    from nastech_constants import get_nastech_home  # health: allow PLC0415 -- inherited verbatim from upstream
+    from nastech_constants import get_nastech_home
     if _archive_backend() is None:
         return None
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
@@ -616,10 +616,10 @@ def _readback_archive_path(tool_name: str, tool_args: str) -> str | None:
     (a look-alike elsewhere, a missing file, a relative path, a sandboxed backend) takes the usual path."""
     if tool_name != "read_file":
         return None
-    from pathlib import Path, PurePath  # health: allow PLC0415 -- inherited verbatim from upstream
+    from pathlib import Path, PurePath
 
-    from agent.context_compressor import _json_dict  # health: allow PLC0415 -- inherited verbatim from upstream
-    from nastech_constants import display_nastech_home, get_nastech_home  # health: allow PLC0415 -- inherited verbatim from upstream
+    from agent.context_compressor import _json_dict
+    from nastech_constants import display_nastech_home, get_nastech_home
 
     path = _json_dict(tool_args).get("path")
     if not isinstance(path, str) or not path or not _backend_reads_host_files():
@@ -641,7 +641,7 @@ def _calls_for_rows(messages: list[dict[str, Any]]) -> list[tuple[str, str]]:
     """``(tool_name, raw_arguments)`` of the call each row answers, by row index: the nearest PRECEDING assistant
     call with that id. A resumed history can repeat an id, and a whole-transcript map would hand an older result a
     later call's arguments (a later archive read-back would then skip saving that result's own original)."""
-    from agent.context_compressor import _tc_get  # health: allow PLC0415 -- inherited verbatim from upstream
+    from agent.context_compressor import _tc_get
 
     seen: dict[str, tuple[str, str]] = {}
     out: list[tuple[str, str]] = []
@@ -729,7 +729,7 @@ def archive_list_for_summary(named: set[str], kept: list[dict[str, Any]]) -> str
     deterministic list to append to the committed summary; ``""`` when none. The generated summary may drop
     a pointer: this list keeps the model's recovery path, and the reference the retention sweep reads,
     whatever the summarizer wrote."""
-    from nastech_constants import get_nastech_home  # health: allow PLC0415 -- inherited verbatim from upstream
+    from nastech_constants import get_nastech_home
 
     missing = named - pruned_archive_refs(kept)
     if not missing:

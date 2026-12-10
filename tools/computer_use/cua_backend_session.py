@@ -405,8 +405,8 @@ class _CuaDriverSession:
             return False
         schema = self._tool_schemas[tool]
         try:
-            from jsonschema.validators import validator_for  # health: allow PLC0415 -- inherited verbatim from upstream
-            from referencing import Registry  # health: allow PLC0415 -- inherited verbatim from upstream
+            from jsonschema.validators import validator_for
+            from referencing import Registry
 
             validator = validator_for(schema)
             validator.check_schema(schema)

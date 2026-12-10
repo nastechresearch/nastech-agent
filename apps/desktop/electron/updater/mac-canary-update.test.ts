@@ -95,7 +95,7 @@ let servedFeedYaml: string
 let activeUpdaters: CanaryAwareMacUpdater[]
 
 function feedYaml(version: string): string {
-  const filename = `NastechBundled-${version}-mac-arm64.zip`
+  const filename = `NastechBundled-${version.replace(/\+/g, '_')}-mac-arm64.zip`
 
   return [
     `version: ${version}`,

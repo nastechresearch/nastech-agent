@@ -137,8 +137,11 @@ def canary(tmp_path, r2_server, monkeypatch):
 
 
 def native_leg(root, identity, env, platform, arch, *, channel_request: dict | None = None):
+    from nastech_cli.update_channel import artifact_version
+
     root.mkdir(parents=True, exist_ok=True)
     version = channel_request["version"] if channel_request is not None else _version(env["RELEASE_TAG"])
+    file_version = artifact_version(version)
     stamp = (
         {"source": "channel-build", "channelBuild": channel_request, "commit": env["RELEASE_COMMIT"], "tag": None}
         if channel_request is not None

@@ -86,7 +86,7 @@ def _activated(proj, task_id: Optional[str]) -> str:
     no session found) switches the profile-global pointer instead. A live session that moves owns
     its workspace, so it leaves the pointer alone (a background chat would otherwise redirect the
     sidebar)."""
-    from nastech_cli import projects_db as pdb  # health: allow PLC0415 -- inherited verbatim from upstream
+    from nastech_cli import projects_db as pdb
     primary = _primary_path(proj)
     moved, reason = _apply_workspace(task_id, primary, proj.name)
     if not moved:
@@ -114,7 +114,7 @@ def _calling_session_project_id(conn, task_id: Optional[str]) -> tuple[bool, Opt
         cwd = overrides.get("cwd") if overrides["cwd_source"] == "session" else overrides.get("host_workspace")
     else:
         try:
-            from gateway.session_policy import active_policy  # health: allow PLC0415 -- inherited verbatim from upstream
+            from gateway.session_policy import active_policy
         except ImportError:  # install without the gateway package: no gateway turn can be running
             return False, None
         policy = active_policy()

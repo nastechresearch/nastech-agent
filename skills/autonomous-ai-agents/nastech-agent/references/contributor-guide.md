@@ -1,6 +1,6 @@
 # Contributor Quick Reference
 
-For occasional contributors and PR authors. Full developer docs: https://nastechresearch.github.io/nastech-agent/docs/developer-guide/
+For occasional contributors and PR authors. Full developer docs: https://hermesagent.com/docs/developer-guide/
 
 ### Project Layout
 
@@ -21,7 +21,7 @@ nastech-agent/
 │   └── platforms/        # Platform adapters (telegram, discord, etc.)
 ├── cron/                 # Job scheduler
 ├── tests/                # Extensive pytest suite (run via scripts/run_tests.sh)
-└── website/              # Docusaurus docs site
+└── apps/docs/           # Docs site (content/en/ holds the developer guide)
 ```
 
 Config: `~/.nastech/config.yaml` (settings), `~/.nastech/.env` (API keys) — both under `$NASTECH_HOME` when it is set.

@@ -92,9 +92,10 @@ jobs:
         include:
           # One job: on 12 vCPU the whole lane takes ~3.4 min (two slices took ~2.5 min
           # each, and every slice bills its own setup and rounded-up minute).
-          # 16 workers on 12 vCPU: with 12 the VM idles ~22% (files wait on child
-          # processes and sockets); 16 cut the test step 162 -> 139 s (median of 7 runs
-          # each), and 20 was no faster (3 runs).
+          # Upstream's dedicated 12 vCPU runners idle at 12 workers and peak at 16;
+          # GitHub's hosted macOS runners are capacity-throttled, where 16 workers
+          # oversubscribe and starve subprocess startup past the e2e waits. 8 keeps
+          # startup latency bounded on this fleet (measured by timeout failures at 16).
           - name: macOS-only tests
             runner: macos-latest
             marker: macos

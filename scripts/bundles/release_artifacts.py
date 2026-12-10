@@ -2,31 +2,36 @@
 from __future__ import annotations
 
 import argparse
-import gzip
 import hashlib
-import http.client
 import json
 import os
 import plistlib
 import re
-import shutil
-import ssl
 import stat
 import subprocess
 import tempfile
-import time
-import urllib.error
+import gzip
+import shutil
 import urllib.request
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
+from dataclasses import dataclass, field
+from collections.abc import Callable
+import urllib.error
+import time
+import ssl
+import http.client
 import xml.etree.ElementTree as ET
 import zipfile
-from collections.abc import Callable
-from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Iterable
 
+from scripts.bundles.msix_autoupdate import (
+    ARCHES as WINDOWS_ALIAS_ARCHES,
+    VERDICT_NAME as AUTOUPDATE_VERDICT,
+    attested as autoupdate_attested,
+    has_verified_windows_autoupdate,
+)
 from scripts.releases import lanes as lane_set
-from scripts.bundles.msix_autoupdate import ARCHES as WINDOWS_ALIAS_ARCHES, VERDICT_NAME as AUTOUPDATE_VERDICT, attested as autoupdate_attested, has_verified_windows_autoupdate
 from scripts.releases.stable import read_admitted_candidate, accepted_smoke_results, is_commit_claim, validate_candidates
 
 if TYPE_CHECKING:
@@ -448,6 +453,7 @@ def assemble(root: Path, tag: str, commit: str, public_base: str, out: Path,
 PACKAGE_SUFFIXES = (".dmg", ".zip", ".blockmap", ".msix", ".msixbundle", ".deb")
 
 
+
 _DOWNLOAD_CHUNK_SIZE = 1024 * 1024
 _DOWNLOAD_READ_TIMEOUT = 60.0
 _DOWNLOAD_MAX_ATTEMPTS = 4
@@ -700,8 +706,6 @@ def _download_verified_artifact(
     )
 
 
-
-
 def _verify_public_head_size(public_base: str, key: str, expected_size: int) -> None:
     url = f"{public_base.rstrip('/')}/{key}"
 
@@ -736,8 +740,6 @@ def _verify_public_bytes(public_base: str, key: str, expected_bytes: bytes) -> N
             raise ValueError(f"Channel read-back differs: {key}")
 
     _retry_public_read(f"GET {key}", check)
-
-
 
 
 def _pointer_publisher(tag: str, public_base: str):
@@ -855,8 +857,6 @@ def _verify_macos_dmg(
         raise ValueError("Signed DMG team differs from signed app")
     _verify_blockmap_size(dmg)
     _verify_mac_feed_dmg(root, package, dmg, expect_feed=expect_feed)
-
-
 
 
 def materialize(manifest: dict, root: Path, *, public_base: str, store_only: bool = False,
@@ -1381,7 +1381,6 @@ class StableDownloads:
         _verify_public_bytes(self.public_base, page_key, self.page_bytes)
 
 
-
 def promote(manifest: dict, root: Path, public_base: str) -> None:
     """Point the release's channel at an accepted candidate: the Windows App Installer feed, the
     merged macOS feed, the stable macOS DMG alias and downloads page, the VM-verified Windows
@@ -1436,7 +1435,6 @@ def promote(manifest: dict, root: Path, public_base: str) -> None:
         publish_pointer(f"releases/termux/{channel}/{file.relative_to(apt).as_posix()}", file)
     if stable_downloads is not None:
         stable_downloads.publish_page()
-
 
 
 def main(argv: list[str] | None = None) -> None:

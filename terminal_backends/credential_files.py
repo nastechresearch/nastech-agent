@@ -171,7 +171,7 @@ def _load_config_files() -> list[dict[str, str]]:
     try:
         # Effective user config: an administrator may pin the mount list in the managed
         # scope (/etc/nastech/config.yaml), which read_raw_config() does not see.
-        from nastech_cli.config_effective import load_user_config_effective  # health: allow PLC0415 -- inherited verbatim from upstream
+        from nastech_cli.config_effective import load_user_config_effective
         nastech_home = get_nastech_home()
         cred_files = cfg_get(load_user_config_effective(), "terminal", "credential_files")
         for item in cred_files if isinstance(cred_files, list) else []:

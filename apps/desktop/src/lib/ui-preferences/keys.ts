@@ -48,6 +48,7 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   'nastech.desktop.sidebarCardRows',
   'nastech.desktop.sidebarGrouping',
   'nastech.desktop.sidebarGrouping.allProfiles',
+  'nastech.desktop.sidebarHideMessaging',
   'nastech.desktop.sidebarRowMeta',
   'nastech.desktop.sidebarShowAllSessions',
   'nastech.desktop.sidebarShowArchived',

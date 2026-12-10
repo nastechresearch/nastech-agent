@@ -146,4 +146,4 @@ def test_real_just_older_justfile_fallback_and_docs_check_includes_docs_typechec
     )
     assert dry_run.returncode == 0, dry_run.stderr
     combined = dry_run.stdout + "\n" + dry_run.stderr
-    assert "npm run typecheck --prefix website" in combined
+    assert "npm run typecheck --prefix apps/docs" in combined
