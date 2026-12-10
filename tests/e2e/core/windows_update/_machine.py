@@ -83,6 +83,10 @@ CANONICAL_URLS = (
     "https://github.com/NastechResearch/nastech-agent",
     "git@github.com:NastechResearch/nastech-agent.git",
 )
+# Journeys name upstream release SHAs as bases (the pre-runtime base). This
+# fork's history is squash-based, so those commits are not fork objects;
+# serve.git fetches such a base from upstream directly when staging.
+UPSTREAM_URL = "https://github.com/NousResearch/hermes-agent.git"
 NEXT_MARKER = ".nastech-e2e-next"
 # Captured before any machine strips PATH: harness plumbing (serve.git, rev-parse) only.
 REAL_GIT = shutil.which("git")
@@ -118,6 +122,44 @@ def harness_git(*args: str, cwd: Path | None = None, env: dict[str, str] | None 
     if res.returncode:
         raise RuntimeError(f"harness git {' '.join(args)} failed rc={res.returncode}: {err[-2000:]}")
     return out.strip()
+
+
+def _rev_parse_commit(repo: Path, ref: str) -> str | None:
+    """The commit `ref` names in `repo`, or None when it does not resolve there."""
+    try:
+        return harness_git("-C", str(repo), "rev-parse", f"{ref}^{{commit}}") or None
+    except RuntimeError:
+        return None
+
+
+def ensure_base_in_serve(serve: Path, base_ref: str, upstream: str = UPSTREAM_URL) -> str:
+    """Resolve `base_ref` inside serve.git, fetching it from upstream when absent.
+
+    A base the checkout already has (a fork commit) needs no fetch. An
+    upstream release SHA is not a fork object (squash-based history), so it
+    is fetched by SHA — GitHub serves reachable SHAs — before the journey
+    installs that exact old release from the local origin. The fetch is
+    depth-1: the journey needs the base tree, not its unshared upstream
+    ancestry (a full fetch timed out live at 600 s). The shallow boundary
+    the depth-1 fetch records is dropped again, so serve.git stays a
+    complete clone whose only parentless root is the fetched base.
+    """
+    resolved = _rev_parse_commit(serve, base_ref)
+    if resolved:
+        return resolved
+    harness_git("-C", str(serve), "fetch", "--quiet", "--depth=1", upstream, base_ref)
+    shallow = serve / "shallow"
+    if shallow.is_file():
+        keep = [line for line in shallow.read_text(encoding="utf-8").splitlines()
+                if line.strip() != base_ref]
+        if keep:
+            shallow.write_text("\n".join(keep) + "\n", encoding="utf-8")
+        else:
+            shallow.unlink()
+    resolved = _rev_parse_commit(serve, base_ref)
+    if not resolved:
+        raise RuntimeError(f"base {base_ref} still unresolvable in {serve} after fetching from {upstream}")
+    return resolved
 
 
 def _hkcu_path() -> tuple[str, int] | None:
@@ -234,8 +276,14 @@ class Machine:
     def stage(self) -> None:
         """serve.git at HEAD (+ NEXT in its object store), the URL redirect, a seeded home."""
         self.root.mkdir(parents=True, exist_ok=True)
-        self.head = harness_git("-C", str(REPO_ROOT), "rev-parse", f"{self.base_ref}^{{commit}}" if self.base_ref else "HEAD")
+        local_base = _rev_parse_commit(REPO_ROOT, self.base_ref) if self.base_ref else None
+        self.head = local_base or harness_git("-C", str(REPO_ROOT), "rev-parse", "HEAD")
         harness_git("clone", "--bare", "--quiet", str(REPO_ROOT), str(self.serve))
+        if self.base_ref and local_base is None:
+            # The named base is an upstream SHA this fork's squash-based
+            # history never contained (dispatch run 48581535064): fetch it
+            # into serve.git so the journey installs that exact release.
+            self.head = ensure_base_in_serve(self.serve, self.base_ref)
         harness_git("-C", str(self.serve), "update-ref", "refs/heads/main", self.head)
         harness_git("-C", str(self.serve), "symbolic-ref", "HEAD", "refs/heads/main")
         for key in ("uploadpack.allowAnySHA1InWant", "uploadpack.allowFilter"):
