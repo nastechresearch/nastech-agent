@@ -234,7 +234,11 @@ def _stable_policy_component(policy_key):
 
 
 def _stable_agent_component(agent_key):
-    return (agent_key[0],) if isinstance(agent_key, tuple) and agent_key else None
+    # Identity by provider/model, never object id: a reconnect may rebuild the
+    # session's agent object, and its id must not rekey the cached inventory.
+    if not isinstance(agent_key, tuple) or not agent_key:
+        return None
+    return (agent_key[3], agent_key[6])
 
 
 def _stable_projection(stored_key):
@@ -374,7 +378,15 @@ async def _cached_session_inventory(authority, policy, agent, cwd, *, max_age_s:
             if now - cached_at >= max_age_s:
                 continue
             projected = _stable_projection(stored_key)
-            if projected == key:
+            # An agent may be constructed between create and reconnect (None at
+            # store time, object at lookup, or vice versa): that transition must
+            # not defeat reuse when every identity-defining component matches.
+            agent_agnostic = (
+                projected[0] == key[0] and projected[1] == key[1]
+                and projected[5] == key[5]
+                and (projected[2] is None or key[2] is None or projected[2] == key[2])
+            )
+            if projected == key or agent_agnostic:
                 cache.move_to_end(stored_key)
                 return copy.deepcopy(cached_val), True
     loop = asyncio.get_running_loop()
