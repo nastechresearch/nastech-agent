@@ -550,7 +550,7 @@ def _transform_sudo_command(
     if has_configured_password or sudo_password:
         # Registered before the line reaches stdin, so no output of this command can carry it unmasked.
         _register_piped_sudo_password(sudo_password)
-        from terminal_backends.sudo_askpass import (  # health: allow PLC0415 -- inherited verbatim from upstream
+        from terminal_backends.sudo_askpass import (
             SUDO_ASKPASS_TIMEOUT_TOKEN, build_prologue, has_background_sudo, has_own_stdin_or_askpass,
             sudo_command_words,
         )

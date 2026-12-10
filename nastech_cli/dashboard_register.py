@@ -17,6 +17,8 @@ import urllib.request
 from typing import Optional
 from urllib.parse import urlparse
 
+from nastech_cli.urllib_security import open_credentialed_url
+
 # Post-brand reconciliation: FAIL-CLOSED API defaults.  Nastech
 # operates no portal/inference/welcome API, and a GitHub Pages subdomain can
 # never complete TLS (the certificate carries only `*.github.io`, one label),
@@ -123,7 +125,7 @@ def _register_self_hosted_client(
         headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json",
                  "Accept": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with open_credentialed_url(req, timeout=timeout) as resp:
             payload = json.loads(resp.read().decode())
     except urllib.error.HTTPError as exc:
         try:  # structured JSON errors: {error, error_description}

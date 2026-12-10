@@ -92,7 +92,7 @@ def _read_receipt(path: Path) -> dict | None:
 def stored_admission_status(home: Path, admission_id: str) -> str | None:
     """``session_admissions.status`` read from the target's own store, read-only. None when the
     profile has no store or the row is gone."""
-    from persistence_assembly import open_persistence_reader, profile_scope, store_exists  # health: allow PLC0415 -- inherited verbatim from upstream
+    from persistence_assembly import open_persistence_reader, profile_scope, store_exists
 
     if not admission_id or not store_exists(profile_scope(home=home)):
         return None
@@ -153,7 +153,7 @@ def list_sender_deliveries(
     ``root`` is the install root (``bot_mode_probe._nastech_root``); ``profiles`` overrides the
     roster (``bot_mode_probe._roster``) for callers that already hold it. Settled replies drop
     off; failed ones stay for ``FAILED_VISIBLE_SECONDS``."""
-    from bots.roster_probe import _handle, _roster  # health: allow PLC0415 -- inherited verbatim from upstream
+    from bots.roster_probe import _handle, _roster
 
     now = time.time() if now is None else now
     author_id = f"bot:{sender}"

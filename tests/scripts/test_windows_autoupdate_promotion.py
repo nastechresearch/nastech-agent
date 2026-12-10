@@ -99,7 +99,9 @@ def _stage_full_release_with_per_arch_bundles(
     salt: str = "",
 ) -> tuple[dict, dict[str, bytes]]:
     import nastech_yaml
+    from nastech_cli.update_channel import artifact_version
 
+    file_version = artifact_version(version)
     commit = "a" * 40
     base = origin.base
     origin.store = server.store
@@ -111,8 +113,8 @@ def _stage_full_release_with_per_arch_bundles(
     win_id = "NastechResearch.NastechBundled" if channel == "stable" else "NastechResearch.NastechBundledCanary"
     mac_feed_leg = f"arm64-{channel}-mac.yml"
 
-    zip_name = f"NastechBundled-{version}-mac-arm64.zip"
-    dmg_name = f"NastechBundled-{version}-mac-arm64.dmg"
+    zip_name = f"NastechBundled-{file_version}-mac-arm64.zip"
+    dmg_name = f"NastechBundled-{file_version}-mac-arm64.dmg"
     zip_data = f"zip payload {archive} {salt}".encode()
     dmg_data = f"dmg payload {archive} {salt}".encode()
     (built / zip_name).write_bytes(zip_data)
@@ -149,7 +151,7 @@ def _stage_full_release_with_per_arch_bundles(
     handoff.stage(archive, commit, "darwin-arm64", built, [zip_name, dmg_name, "metadata-macos-arm64.json", mac_feed_leg])
 
     for arch in ("x64", "arm64"):
-        msix_name = f"NastechBundled-{version}-win-{arch}.msix"
+        msix_name = f"NastechBundled-{file_version}-win-{arch}.msix"
         (built / msix_name).write_bytes(f"msix {archive} {arch} {salt}".encode())
         (built / f"metadata-windows-{arch}.json").write_text(
             json.dumps({
@@ -185,7 +187,7 @@ def _stage_full_release_with_per_arch_bundles(
     )
     per_arch_bytes: dict[str, bytes] = {}
     for arch in ("x64", "arm64"):
-        arch_name = f"NastechBundled-{version}-win-{arch}.msixbundle"
+        arch_name = f"NastechBundled-{file_version}-win-{arch}.msixbundle"
         dest = built / arch_name
         _build_nested_arch_bundle(
             dest,
@@ -195,7 +197,7 @@ def _stage_full_release_with_per_arch_bundles(
             arch=arch,
             feed_uri=feed_uri,
             bundle_uri=bundle_uri,
-            inner_manifest_filename=f"NastechBundled-{version}{salt}-win-{arch}.msix",
+            inner_manifest_filename=f"NastechBundled-{file_version}{salt}-win-{arch}.msix",
         )
         per_arch_bytes[arch] = dest.read_bytes()
 
@@ -203,13 +205,38 @@ def _stage_full_release_with_per_arch_bundles(
         (built / f"Store-{universal_name}").write_bytes(b"store bundle fixture")
     verdict = msix_autoupdate.record(built)
     assert verdict is not None
-    handoff.stage(archive, commit, "windows-universal", built, ["*.msixbundle", msix_autoupdate.VERDICT_NAME])
+
+    deb_name = "deb/product.deb"
+    deb_path = built / deb_name
+    deb_path.parent.mkdir(parents=True, exist_ok=True)
+    deb_path.write_bytes(f"deb {archive}".encode())
+    (built / "metadata-termux-aarch64.json").write_text(
+        json.dumps({
+            "platform": "termux", "arch": "aarch64", "tag": tag, "commit": commit,
+            "identity": "Product", "version": f"{version}-1", "filename": deb_name,
+        }),
+        encoding="utf-8",
+    )
+    for apt_name in ("pool/package.deb", "dists/nastech-stable/InRelease", "dists/nastech-stable/Release"):
+        apt_path = built / "apt" / apt_name
+        apt_path.parent.mkdir(parents=True, exist_ok=True)
+        apt_path.write_bytes(f"index fixture: {apt_name}".encode())
+    handoff.stage(archive, commit, "termux", built, [deb_name, "metadata-termux-aarch64.json", "apt/**/*"])
+    lanes = lane_set.DEFAULT if channel == "stable" else ("windows", "macos-arm64")
+    universal_includes = (
+        ["*.msixbundle", msix_autoupdate.VERDICT_NAME]
+        if "windows-store" in lanes
+        else [universal_name]
+        + [f"NastechBundled-{file_version}-win-{arch}.msixbundle" for arch in ("x64", "arm64")]
+        + [msix_autoupdate.VERDICT_NAME]
+    )
+    handoff.stage(archive, commit, "windows-universal", built, universal_includes)
 
     fetched = tmp_path / f"fetched-{archive}-{salt or 'a'}"
     handoff.fetch(
         archive,
         commit,
-        ["win32-x64", "win32-arm64", "darwin-arm64", "windows-universal"],
+        ["win32-x64", "win32-arm64", "darwin-arm64", "termux", "windows-universal"],
         fetched,
         ["metadata-*.json", msix_autoupdate.VERDICT_NAME],
     )

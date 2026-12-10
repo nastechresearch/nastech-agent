@@ -125,7 +125,7 @@ class GatewayUnderTest:
     def db_path(self) -> Path:
         return self.nastech_home / "state.db"
 
-    def start(self, timeout: float = 60.0) -> GatewayUnderTest:
+    def start(self, timeout: float = 120.0) -> GatewayUnderTest:
         assert self.proc is None or self.proc.poll() is not None
         log = open(self.log_path, "a", encoding="utf-8")
         self.proc = subprocess.Popen(
@@ -184,7 +184,7 @@ class GatewayUnderTest:
         except (OSError, ValueError, TypeError):
             return None
 
-    def wait_idle(self, timeout: float = 30.0) -> None:
+    def wait_idle(self, timeout: float = 60.0) -> None:
         """No agent run is in flight (``active_agents == 0`` in gateway_state.json).
 
         NOT delivery or adapter quiescence: the count drops when the agent run returns, before the

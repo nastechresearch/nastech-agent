@@ -119,8 +119,9 @@ def test_pre_push_catches_planted_errors_and_respects_exemptions_and_ignored_arc
     assert pre_push.main(["--repo", str(repo), "--base", base, "--head", "HEAD"]) == 0
     assert "(ok)" in capsys.readouterr().out
 
-    # Planted ruff error (PLW1514 bare open without encoding) fails red.
-    (repo / "pkg/a.py").write_text("def a() -> str:\n    return open('x').read()\n", encoding="utf-8")
+    # Planted ruff error (F841 unused local; PLW1514 is not in this repo's
+    # selected rules) fails red.
+    (repo / "pkg/a.py").write_text("def a() -> str:\n    unused = 1\n    return ''\n", encoding="utf-8")
     _git(repo, "commit", "-q", "-am", "planted ruff error")
     assert pre_push.main(["--repo", str(repo), "--base", base, "--head", "HEAD"]) == 1
     out = capsys.readouterr().out
@@ -190,9 +191,9 @@ def test_from_stdin_checks_actual_push_range_using_remote_sha(tmp_path):
     _git(repo, "commit", "-q", "-m", "add check")
     parent_sha = _git(repo, "rev-parse", "HEAD")
 
-    # Commit a Ruff error (PLW1514 bare open) and advance origin/main to this same tip so
+    # Commit a Ruff error (F841 unused local) and advance origin/main to this same tip so
     # merge-base(origin/main, HEAD) == HEAD, while the destination ref is still at parent_sha.
-    (repo / "pkg/a.py").write_text("def a() -> str:\n    return open('x').read()\n", encoding="utf-8")
+    (repo / "pkg/a.py").write_text("def a() -> str:\n    unused = 1\n    return ''\n", encoding="utf-8")
     _git(repo, "commit", "-q", "-am", "planted ruff error")
     tip_sha = _git(repo, "rev-parse", "HEAD")
     _git(repo, "update-ref", "refs/remotes/origin/main", tip_sha)
@@ -378,7 +379,7 @@ def test_empty_stdin_does_nothing_and_head_other_uses_snapshot(tmp_path, monkeyp
 
     # Create a broken branch and a clean branch.
     _git(repo, "checkout", "-q", "-b", "broken")
-    (repo / "pkg/a.py").write_text("def a() -> str:\n    return open('x').read()\n", encoding="utf-8")
+    (repo / "pkg/a.py").write_text("def a() -> str:\n    unused = 1\n    return ''\n", encoding="utf-8")
     _git(repo, "commit", "-q", "-am", "broken commit")
     broken_sha = _git(repo, "rev-parse", "HEAD")
 

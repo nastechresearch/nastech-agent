@@ -1067,7 +1067,7 @@ def _human_decision(spec: _GateSpec, *, description: str, pattern_key: str, **as
     (background review, side question, plugin fork) keeps the calling session's CLI/gateway
     context, but nobody watches it, so its request is denied here, before any transport, notifier,
     guardian LLM or panel could reach the user's chat on its behalf. Everyone else: :func:`_ask_human`."""
-    from agent.turn_facade import detached_fork_origin  # health: allow PLC0415 -- inherited verbatim from upstream
+    from agent.turn_facade import detached_fork_origin
 
     if fork := detached_fork_origin():
         logger.warning("approval: %s denied in detached fork %s (pattern: %s)", spec.noun, fork, pattern_key)

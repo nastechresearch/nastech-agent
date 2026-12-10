@@ -3,11 +3,11 @@ import { ComposerPrimitive, useAui, useAuiState } from '@assistant-ui/react'
 import { useStore } from '@nanostores/react'
 import {
   type ClipboardEvent,
-  type DragEvent as ReactDragEvent,
   type FC,
   type FocusEvent,
   type FormEvent,
   type KeyboardEvent,
+  type DragEvent as ReactDragEvent,
   useCallback,
   useEffect,
   useMemo,

@@ -582,7 +582,6 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
   }, [])
 
   useEffect(() => {
-    // health: allow CC -- inherited verbatim from upstream
     const onKeyDown = (event: KeyboardEvent) => {
       noteSwitcherKeyDown(event.code)
 

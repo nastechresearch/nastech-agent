@@ -1,9 +1,9 @@
 import type {
   ConnectorAccountRow,
   ConnectorCatalogRow,
+  ConnectorRow as ConnectorListRow,
   ConnectorPolicyGetResult,
   ConnectorPolicyLayer,
-  ConnectorRow as ConnectorListRow,
   McpRuntimeStatus,
   McpServerRuntimeRow,
   McpServerSummary

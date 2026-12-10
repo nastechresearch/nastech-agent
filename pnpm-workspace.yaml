@@ -1,11 +1,14 @@
 packages:
   - apps/*
+  # The docs app keeps its own npm lockfile and install (apps/docs/README.md).
+  - '!apps/docs'
   - ui-tui
   - ui-tui/packages/*
   - web
   - tests-js
 
 engineStrict: true
+enableGlobalVirtualStore: false
 
 # The pnpm pin lives in pm/lock.json. The root preinstall and scripts/build/node-deps.mjs refuse
 # any other pnpm; root engines.pnpm (^12) makes pnpm <= 11 refuse even without scripts. A re-pin
@@ -35,6 +38,8 @@ minimumReleaseAge: 20160
 minimumReleaseAgeExclude:
   - electron@44.10.2  # CVE-2026-111497 (Node2Shell, CISA KEV): 44.9.3 bundles vulnerable Node 24.22.0; 44.10.2 bundles 24.22.2
   - pele@1.13.0  # the desktop diagram swap was parity-checked on it (math labels need 1.8.0+)
+  - '@nastech-research/ui@0.19.2'  # upstream: 0.19.1 without the licensed font files (Collapse, Rules, Mondwest, Neuebit); same code
+  - tar@7.5.24  # GHSA-ph3c-p786-j4rp (high, non-finite PAX size); the other tar advisories need 8.x
 
 overrides:
   '@electron/osx-sign>isbinaryfile': 5.0.7

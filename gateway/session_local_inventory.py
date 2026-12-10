@@ -217,14 +217,64 @@ def _mcp_runtime_signature():
         )
 
 
-def _inventory_cache_key(authority, policy, agent, cwd):
+def _stable_policy_component(policy_key):
+    """The identity-defining subset of a policy inventory key, for reconnect reuse.
+
+    Config-derived components (config_json, request_json, the file fingerprint)
+    can move when a config write lands mid-window; a live same-epoch reconnect
+    reuses the bounded-stale inventory regardless (the volatile overlay still
+    freshens banner fields), so the stable key keeps only who the policy is."""
+    if not isinstance(policy_key, tuple):
+        return policy_key
+    if len(policy_key) == 11:  # dataclass policy key
+        return (policy_key[0], policy_key[1], policy_key[3], policy_key[4])
+    if len(policy_key) == 6:  # fallback policy key (id, source, platform, cwd, model, toolsets)
+        return (policy_key[1], policy_key[2], policy_key[4], policy_key[5])
+    return policy_key
+
+
+def _stable_agent_component(agent_key):
+    # Identity by provider/model, never object id: a reconnect may rebuild the
+    # session's agent object, and its id must not rekey the cached inventory.
+    if not isinstance(agent_key, tuple) or not agent_key:
+        return None
+    return (agent_key[3], agent_key[6])
+
+
+def _stable_projection(stored_key):
+    """A stored exact key projected onto the stable reconnect shape."""
+    return (
+        stored_key[0],
+        _stable_policy_component(stored_key[1]),
+        _stable_agent_component(stored_key[2]),
+        (),
+        None,
+        stored_key[5],
+        _EMPTY_MCP_RUNTIME_SIG,
+    )
+
+
+def _inventory_cache_key(authority, policy, agent, cwd, *, stable: bool = False):
     from tools.registry import check_fn_cache_epoch, registry
+    # A live same-epoch reconnect reuses inventory past the check_fn TTL by
+    # design (#165070): the registry generation / check_fn epoch must not
+    # rekey the entry mid-window when lazy tool registration lands after the
+    # first build. Fresh opens keep the exact key.
+    if stable:
+        return (
+            str(cwd or ''),
+            _stable_policy_component(_policy_inventory_key(policy)),
+            _stable_agent_component(_agent_inventory_key(agent)),
+            (),
+            None,
+            (os.environ.get('NASTECH_KANBAN_TASK') or '') != '',
+            _EMPTY_MCP_RUNTIME_SIG,
+        )
     return (
         str(cwd or ''),
         _policy_inventory_key(policy),
         _agent_inventory_key(agent),
-        registry._generation,
-        check_fn_cache_epoch(),
+        (registry._generation, check_fn_cache_epoch()),
         _config_file_fingerprint(getattr(authority, 'profile_id', None)),
         (os.environ.get('NASTECH_KANBAN_TASK') or '') != '',
         _mcp_runtime_signature(),
@@ -302,7 +352,7 @@ def session_inventory(authority, policy, agent, cwd):
     return info
 
 
-async def _cached_session_inventory(authority, policy, agent, cwd, *, max_age_s: float = _FRESH_INVENTORY_TTL_S) -> tuple[dict, bool]:
+async def _cached_session_inventory(authority, policy, agent, cwd, *, max_age_s: float = _FRESH_INVENTORY_TTL_S, stable_key: bool = False) -> tuple[dict, bool]:
     """Reuse banner/toolset inventory within *max_age_s* and coalesce concurrent builds (#165070).
 
     Returns ``(inventory, from_cache)`` so callers can overlay cheap volatile fields on cache hits.
@@ -313,7 +363,7 @@ async def _cached_session_inventory(authority, policy, agent, cwd, *, max_age_s:
     inflight = getattr(authority, '_inventory_inflight', None)
     if inflight is None:
         inflight = authority._inventory_inflight = {}
-    key = _inventory_cache_key(authority, policy, agent, cwd)
+    key = _inventory_cache_key(authority, policy, agent, cwd, stable=stable_key)
     now = time.monotonic()
     entry = cache.get(key)
     if entry is not None:
@@ -321,6 +371,24 @@ async def _cached_session_inventory(authority, policy, agent, cwd, *, max_age_s:
         if now - cached_at < max_age_s:
             cache.move_to_end(key)
             return copy.deepcopy(cached_val), True
+    if stable_key:
+        # The entry built at session create is stored under the exact key; a
+        # reconnect finds it by projecting stored keys onto the stable shape.
+        for stored_key, (cached_at, cached_val) in list(cache.items()):
+            if now - cached_at >= max_age_s:
+                continue
+            projected = _stable_projection(stored_key)
+            # An agent may be constructed between create and reconnect (None at
+            # store time, object at lookup, or vice versa): that transition must
+            # not defeat reuse when every identity-defining component matches.
+            agent_agnostic = (
+                projected[0] == key[0] and projected[1] == key[1]
+                and projected[5] == key[5]
+                and (projected[2] is None or key[2] is None or projected[2] == key[2])
+            )
+            if projected == key or agent_agnostic:
+                cache.move_to_end(stored_key)
+                return copy.deepcopy(cached_val), True
     loop = asyncio.get_running_loop()
     task = inflight.get(key)
     if task is not None and (task.get_loop() is not loop or task.done()):
@@ -332,7 +400,7 @@ async def _cached_session_inventory(authority, policy, agent, cwd, *, max_age_s:
         async def _build():
             try:
                 result = await asyncio.to_thread(session_inventory, authority, policy, agent, cwd)
-                post_key = _inventory_cache_key(authority, policy, agent, cwd)
+                post_key = _inventory_cache_key(authority, policy, agent, cwd, stable=stable_key)
                 if post_key == key or not schemas_loaded_before:
                     cache[post_key] = (time.monotonic(), copy.deepcopy(result))
                     cache.move_to_end(post_key)
@@ -377,7 +445,8 @@ async def snapshot_info(authority, ref, *, live_reconnect: bool = False):
     info, usage = await asyncio.to_thread(_read_local_and_usage)
     cwd = info.get("cwd")
     max_age_s = _RECONNECT_INVENTORY_TTL_S if live_reconnect else _FRESH_INVENTORY_TTL_S
-    inventory, from_cache = await _cached_session_inventory(authority, policy, agent, cwd, max_age_s=max_age_s)
+    inventory, from_cache = await _cached_session_inventory(authority, policy, agent, cwd, max_age_s=max_age_s,
+                                                            stable_key=live_reconnect)
     if from_cache:
         inventory.update(await asyncio.to_thread(volatile_inventory, cwd))
     if info.get('tool_count') is None:

@@ -169,7 +169,7 @@ def _routed_token_pair() -> tuple[str, str] | None:
     profile, else None: a single-profile process keeps the SDK's own resolution (process env, then
     the ``modal`` CLI login in ``~/.modal.toml``). Without an explicit client the SDK uses one
     process-wide client built from ``os.environ``, which holds the launch profile's tokens."""
-    from agent.secret_scope import get_secret, serves_routed_profile  # health: allow PLC0415 -- inherited verbatim from upstream
+    from agent.secret_scope import get_secret, serves_routed_profile
 
     if not serves_routed_profile():
         return None

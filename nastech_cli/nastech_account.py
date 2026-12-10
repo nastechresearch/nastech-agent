@@ -13,6 +13,7 @@ from datetime import datetime, timezone, UTC
 from typing import Any, Literal, Optional
 
 from nastech_cli.nastech_billing import BillingLookupFailure, classify_billing_lookup_failure
+from nastech_cli.urllib_security import open_credentialed_url
 
 
 NastechAccountInfoSource = Literal["jwt", "account_api", "inference_key", "none", "error"]
@@ -610,7 +611,7 @@ def _fetch_nastech_account_info(access_token: str, portal_base_url: Optional[str
     base = (portal_base_url or "https://portal.nastechresearch.github.io").rstrip("/")
     headers = {"Authorization": f"Bearer {access_token}", "Accept": "application/json"}
     req = urllib.request.Request(f"{base}/api/oauth/account", headers=headers)
-    with urllib.request.urlopen(req, timeout=8) as resp:
+    with open_credentialed_url(req, timeout=8) as resp:
         payload = json.loads(resp.read().decode())
     return payload if isinstance(payload, dict) else {}
 

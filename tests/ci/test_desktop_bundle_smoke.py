@@ -124,8 +124,8 @@ def test_smoke_fetches_the_receipt_bound_native_format(tmp_path, release_store, 
 
 
 @pytest.mark.parametrize('arch,appimage_arch', [('x64', 'x86_64'), ('arm64', 'arm64')])
-def test_public_smoke_fetches_the_receipt_bound_linux_appimage(tmp_path, r2_server, arch, appimage_arch):  # health: allow F811 -- pytest injects the imported r2_server fixture by parameter name
-    env = transport_env(tmp_path, r2_server, commit=False)
+def test_public_smoke_fetches_the_receipt_bound_linux_appimage(tmp_path, release_store, arch, appimage_arch):
+    env = handoff_env(tmp_path, release_store, commit=False)
     release = tmp_path / 'apps/desktop/release'
     release.mkdir(parents=True)
     target = f'linux-{arch}'
@@ -136,26 +136,27 @@ def test_public_smoke_fetches_the_receipt_bound_linux_appimage(tmp_path, r2_serv
     jobs = _workflow()['jobs']
     (stage,) = [step for step in jobs[linux_builds(jobs)[target]]['steps']
                 if 'scripts.releases.handoff stage' in step.get('run', '')]
-    staged = shell_step(tmp_path, r2_server, '', '', {**env, 'NASTECH_ARCHIVE_TAG': TAG, 'TARGET': target},
-                        script=stage['run'])
+    staged = shell_step(tmp_path, None, '', '', {**env, 'NASTECH_ARCHIVE_TAG': TAG, 'TARGET': target},
+                        script=stage['run'], store=release_store)
     assert staged.returncode == 0, staged.stdout + staged.stderr
 
     # Public smoke must validate and fetch the exact arch-pinned AppImage without R2 credentials.
     validate_step = smoke_workflow()['jobs']['validate']['steps'][0]['run']
     for bad in ('linux/x64/zip', 'linux/arm64/dmg', 'linux/riscv64/appimage'):
-        assert shell_step(tmp_path, r2_server, '', '', {'TARGET': bad}, script=validate_step).returncode != 0
-    assert shell_step(tmp_path, r2_server, '', '', {'TARGET': f'linux/{arch}/appimage'}, script=validate_step).returncode == 0
+        assert shell_step(tmp_path, None, '', '', {'TARGET': bad}, script=validate_step).returncode != 0
+    assert shell_step(tmp_path, None, '', '', {'TARGET': f'linux/{arch}/appimage'}, script=validate_step).returncode == 0
 
-    public_env = {key: '' if key.startswith('CLOUDFLARE_') else value for key, value in env.items()}
-    public_env.update(PLATFORM='linux', ARCH=arch, FORMAT='appimage')
-    r2_server.requests.clear()
-    result = shell_step(tmp_path, r2_server, '', '', public_env, script=smoke_fetch_script())
+    fetch_env = {**env, 'PLATFORM': 'linux', 'ARCH': arch, 'FORMAT': 'appimage'}
+    before = len(release_store.calls())
+    result = shell_step(tmp_path, None, '', '', fetch_env, script=smoke_fetch_script(), store=release_store)
     assert result.returncode == 0, result.stdout + result.stderr
     selected = Path((tmp_path / 'output').read_text(encoding='utf-8-sig').strip().removeprefix('path='))
     assert selected.name == filename and selected.read_bytes() == payload
     witness = json.loads((tmp_path / 'smoke/out/download.json').read_text(encoding='utf-8-sig'))
     assert witness['commit'] == SHA and witness['artifact']['sha256'] == hashlib.sha256(payload).hexdigest()
-    assert all(method == 'GET' and 'Authorization' not in headers for method, _, headers in r2_server.requests)
+    reads = release_store.calls()[before:]
+    assert reads, 'the smoke fetch never reached the release store'
+    assert all('-X' not in call for call in reads), reads
 
 
 @pytest.mark.parametrize('fault', ['missing', 'ambiguous', 'wrong-commit', 'corrupt'])
@@ -190,15 +191,15 @@ def runs_handoff(step):
 
 def test_one_store_serves_the_whole_desktop_run():
     jobs = _workflow()['jobs']
-    # Both halves of the plane that moves packages between jobs resolve the same store,
-    # from the workflow rather than per job: a leg that staged to one archive and a leg
-    # that fetched from another is a broken release, not a mismatched test.
-    assert _workflow()['env']['RELEASE_HANDOFF_STORE'] == 'github'
-    assert smoke_workflow()['env']['RELEASE_HANDOFF_STORE'] == 'github'
-    # A release-asset read is an authenticated call, and the runner's own token is the
-    # only credential it needs, so every leg that touches the handoff carries it.
-    for job in [name for name, job in jobs.items() if any(runs_handoff(s) for s in job.get('steps', []))]:
-        assert jobs[job].get('env', {}).get('GH_TOKEN'), job
+    # Both halves of the plane that moves packages between jobs resolve the same
+    # default R2 store, from the workflow rather than per job: neither workflow
+    # pins the handoff seam to github, and no leg re-pins it per job. A leg that
+    # staged to one archive and a leg that fetched from another is a broken
+    # release, not a mismatched test.
+    assert 'RELEASE_HANDOFF_STORE' not in _workflow()['env']
+    assert 'RELEASE_HANDOFF_STORE' not in smoke_workflow()['env']
+    for job in jobs.values():
+        assert (job.get('env') or {}).get('RELEASE_HANDOFF_STORE') != 'github'
     # The staged bytes are draft assets, so the fetch that reads them names no public
     # origin. (The channel request is a different plane and still arrives by URL.)
     lines = smoke_fetch_script().splitlines()

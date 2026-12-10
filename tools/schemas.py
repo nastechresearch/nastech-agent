@@ -228,7 +228,7 @@ def _rewrite_browser_exec_vision(td: dict[str, Any], available: set) -> Optional
 def _rewrite_terminal(td: dict[str, Any], available: set) -> Optional[dict[str, Any]]:
     """Steer file work to the file tools only when the session has all of them, and name
     execute_code only when it is present (a terminal-only session keeps the shell as its file route)."""
-    from tools.terminal_tool import TERMINAL_EXECUTE_CODE_HINT, TERMINAL_FILE_TOOL_NAMES, TERMINAL_FILE_TOOLS_HINT  # health: allow PLC0415 -- inherited verbatim from upstream
+    from tools.terminal_tool import TERMINAL_EXECUTE_CODE_HINT, TERMINAL_FILE_TOOL_NAMES, TERMINAL_FILE_TOOLS_HINT
     if not TERMINAL_FILE_TOOL_NAMES <= available:
         return td
     hint = TERMINAL_FILE_TOOLS_HINT + (TERMINAL_EXECUTE_CODE_HINT if "execute_code" in available else "") + "."
@@ -363,7 +363,7 @@ def _compute_tool_definitions(enabled_toolsets: Optional[list[str]] = None, disa
     # configured share of the context window. Core tools are never deferred.
     # Must be the LAST step (after sanitization); idempotent if called twice.
     try:
-        from tools.deferral import (  # health: allow PLC0415 -- inherited verbatim from upstream
+        from tools.deferral import (
             _TOOL_SEARCH_LISTING_FORMS, _resolve_active_context_length, assemble_tool_defs, load_config as _load_ts_config)
         ts_cfg = _load_ts_config()
         if not skip_tool_search_assembly and ts_cfg.enabled != "off":

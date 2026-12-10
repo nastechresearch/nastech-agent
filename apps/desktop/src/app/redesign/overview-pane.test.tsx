@@ -700,7 +700,7 @@ describe('OverviewPane in group chat mode (Figma 3175:11109)', () => {
     expect(items.querySelector('.portal-overview-count')?.textContent).toBe('3')
     expect(within(items).getByRole('button', { name: /Release report/ })).toBeTruthy()
     expect(within(items).getByRole('button', { name: /checklist\.pdf/ })).toBeTruthy()
-    expect(within(items).getByRole('button', { name: /nastechresearch\.github\.io\/release/ })).toBeTruthy()
+    expect(within(items).getByRole('button', { name: /nastechresearch\.github\.io\/nastech-agent\/release/ })).toBeTruthy()
 
     fireEvent.click(within(items).getByRole('button', { name: /Files/ }))
     expect(within(items).getByRole('button', { name: /checklist\.pdf/ })).toBeTruthy()

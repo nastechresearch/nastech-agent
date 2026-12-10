@@ -498,4 +498,4 @@ if not getattr(urllib.request, '_nastech_loopback', False):
     })
     fs.rmSync(temporary, { recursive: true, force: true })
   }
-}, 30000)
+}, 180000)

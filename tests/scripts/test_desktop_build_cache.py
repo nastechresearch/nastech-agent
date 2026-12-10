@@ -229,7 +229,8 @@ def test_composite_transports_only_and_uses_the_restore_key_for_save(tmp_path):
         output.unlink(missing_ok=True)
         result = subprocess.run(
             ["bash", "-e", "-c", describe_step["run"]], cwd=tmp_path,
-            env={**os.environ, **env, "GITHUB_OUTPUT": str(output), "RUNNER_OS": "Linux"},
+            env={**os.environ, **env, "GITHUB_OUTPUT": str(output), "RUNNER_OS": "Linux",
+                 "GITHUB_ACTION_PATH": str(action.parent)},
             capture_output=True, text=True, encoding="utf-8", timeout=30,
             check=False,
         )

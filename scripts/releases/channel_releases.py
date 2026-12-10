@@ -27,11 +27,7 @@ from scripts.releases.progress import log
 from scripts.releases.r2_scope import channel_public_base
 from scripts.releases.versioning import parse_attempt_ref
 
-CANARY_NEEDS = ("validate", "build-win32-x64", "build-win32-arm64",
-                "build-darwin-arm64",
-                "build-linux-x64", "build-linux-arm64", "builds-table",
-                "assemble-win32-bundle", "smoke-darwin-arm64",
-                "smoke-win32-arm64", "smoke-win32-x64")
+CANARY_CONTROLLER_NEEDS = ("admit", "candidate-manifest")
 
 
 def select_channel(publisher: ChannelPublisher, policy: str) -> str:
@@ -172,8 +168,14 @@ def admit_transaction(policy: str, env: dict, *, require_published: bool = False
         if env.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
             raise ChannelError("Protected heads require the accepted release workflow")
         default = run(["gh", "api", f"repos/{repository}", "--jq", ".default_branch"])
-        expected = f"{repository}/.github/workflows/desktop-bundled-release.yml@refs/heads/{default}"
-        required = CANARY_NEEDS
+        # A canary publishes only from the Stable Release controller, after its accepted candidate:
+        # the one pipeline. The direct desktop-bundled-release dispatch refuses canary tags.
+        expected = f"{repository}/.github/workflows/{stable.CONTROLLER_WORKFLOW}@refs/heads/{default}"
+        required = CANARY_CONTROLLER_NEEDS
+        # A claim that requires green publishes only once every suite passed (admission's
+        # require-green output; stable-release.yml publish-canary gates on the same flag).
+        if env.get("REQUIRE_GREEN", "true") != "false":
+            required = (*required, "acceptance")
     else:
         raise ChannelError("Invalid protected release policy")
     if env.get("GITHUB_WORKFLOW_REF") != expected:
@@ -591,31 +593,44 @@ def publish_release(policy: str, env: dict, root: Path) -> dict:
 
     publisher.verify_build = qualified
     if accepted is not None:
-        log("Writing releases/stable/release-candidates.json and promoting the stable feeds")
-        # The head already names the previous release after the first bundled one: replace it
-        # under its current ETag, since a create-only write refuses an existing object.
-        head = publisher.store.get("releases/stable/release-candidates.json")
-        publisher._write("releases/stable/release-candidates.json", accepted, head[1] if head else None)
-        if publisher.reader.read_bytes("releases/stable/release-candidates.json") != canonical_json(accepted):
-            raise ChannelError("Stable candidate pointer read-back differs")
+        # A release the head update would refuse must not advance feeds or overwrite the
+        # retention pointer, so the head's own ordering check runs before the first feed write.
+        publisher.require_protected_successor(request, policy=policy)
+        log("Promoting the stable feeds")
         promote_stable_feeds(accepted, root, publisher.public_base)
     log(f"Promoting build {request['buildId']} to the {name} head")
     result = publisher.promote_protected(request["buildId"], policy=policy, release_gate=release_gate)
     log(f"Channel {name} head is build {request['buildId']}")
+    if accepted is not None:
+        # Write the candidate retention pointer only after the head actually advances:
+        # a failed feed promotion or head CAS must leave the still-live release protected.
+        # The head already names the previous release after the first bundled one: replace it
+        # under its current ETag, since a create-only write refuses an existing object.
+        # Retrying the same promoted build converges here because promote_protected is idempotent.
+        expected_pointer = canonical_json(accepted)
+        head = publisher.store.get("releases/stable/release-candidates.json")
+        if head is None or head[0] != expected_pointer:
+            log("Writing releases/stable/release-candidates.json")
+            publisher._write("releases/stable/release-candidates.json", accepted, head[1] if head else None)
+            if publisher.reader.read_bytes("releases/stable/release-candidates.json") != expected_pointer:
+                raise ChannelError("Stable candidate pointer read-back differs")
     return result
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("role", choices=("stable", "canary"), help="Protected release policy, not a channel name")
+    parser.add_argument("role", choices=("canary",),
+                        help="Protected release policy, not a channel name. Stable publication runs only "
+                             "through the Stable Release Publication workflow, which holds the "
+                             "stable-release lock and checks the final release receipt")
 
     parser.add_argument("--root", type=Path)
     args = parser.parse_args(argv)
     if args.root:
-        result = publish_release(args.role + "-release", dict(os.environ), args.root)
+        result = publish_release("canary-release", dict(os.environ), args.root)
     else:
         with tempfile.TemporaryDirectory() as directory:
-            result = publish_release(args.role + "-release", dict(os.environ), Path(directory))
+            result = publish_release("canary-release", dict(os.environ), Path(directory))
     print(json.dumps(result, sort_keys=True))
 
 

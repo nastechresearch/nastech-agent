@@ -36,8 +36,8 @@ import {
 import {
   $workspaceMode,
   $workspaceOwnerKey,
-  setWorkspaceOwnerLabel,
   setWorkspaceScope as publishWorkspaceScope,
+  setWorkspaceOwnerLabel,
   type WorkspaceNewSessionTarget
 } from '@/components/pane-shell/workspace-scope'
 import { onGatewayEvent } from '@/contrib/events'

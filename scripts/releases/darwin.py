@@ -12,7 +12,7 @@ from typing import Any, Callable
 
 from . import r2 as r2_module
 from .semver import compare, is_release_version
-from nastech_cli.update_channel import canary_timestamp, is_canary_tag, published_canary_timestamp
+from nastech_cli.update_channel import artifact_version, canary_timestamp, is_canary_tag, published_canary_timestamp, release_version
 
 ARCHES = ("arm64",)  # Apple Silicon only: no Intel macOS build ships
 _HASH_PATTERN = re.compile(r"^[A-Za-z0-9+/]{86}==$")
@@ -63,9 +63,9 @@ def parse_mac_feed(text: str) -> dict[str, Any]:
 
 
 _MAC_URL_PATTERN = re.compile(
-    # Attempt refs (rc.N-vX.Y.Z) key the stable archive; plain and canary
-    # vX.Y.Z[+canary...] tags key the rest.
-    r"^/releases/tag/(?:v|rc\.[1-9]\d*-v)[0-9A-Za-z.+-]+/[0-9A-Za-z._+-]+\.(zip|dmg)$"
+    # Attempt refs (rc.N-vX.Y.Z) key the stable archive, canary tags
+    # (canary.<stamp>-vX.Y.Z) a canary's, plain vX.Y.Z tags the rest.
+    r"^/releases/tag/(?:v|rc\.[1-9]\d*-v|canary\.20\d{6}T\d{6}Z-v)[0-9A-Za-z.+-]+/[0-9A-Za-z._+-]+\.(zip|dmg)$"
 )
 
 
@@ -91,9 +91,13 @@ def merge_mac_feeds(legs: dict[str, str], tag: str, light: bool = False,
     version identity."""
     import nastech_yaml as yaml  # lazy
 
-    version = tag[1:] if isinstance(tag, str) and tag.startswith("v") else ""
+    # Kind tags (canary.<stamp>-vX.Y.Z) derive through release_version;
+    # legacy v-prefixed canary tags (vX.Y.Z+canary.<stamp>) keep the
+    # strip-the-v derivation. Both are still is_release_version-gated.
+    version = release_version(tag) or (tag[1:] if isinstance(tag, str) and tag.startswith("v") else "")
     if not is_release_version(version):
         raise ValueError("Invalid macOS release tag")
+    file_version = artifact_version(version)
     selection = _darwin_feed("canary" if published_canary_timestamp(tag) else "stable", light)
     expected = [f"{arch}-{selection['fileName']}" for arch in ARCHES]
     if sorted(legs.keys()) != sorted(expected):
@@ -104,7 +108,7 @@ def merge_mac_feeds(legs: dict[str, str], tag: str, light: bool = False,
         leg = parse_mac_feed(legs[name])
         if str(leg.get("version")) != version:
             raise ValueError(f"Feed version does not match {tag}")
-        prefix = f"{'NastechLight' if light else 'NastechBundled'}-{version}-mac-{ARCHES[index]}"
+        prefix = f"{'NastechLight' if light else 'NastechBundled'}-{file_version}-mac-{ARCHES[index]}"
         if not any(f.get("url") == f"{prefix}.zip" for f in leg["files"]):
             raise ValueError(f"Missing native ZIP for {ARCHES[index]}")
         for file_entry in leg["files"]:

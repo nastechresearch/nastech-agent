@@ -144,6 +144,6 @@ nastech kanban create "Wire the webhook" --project payments
 - `references/background-systems.md` — kanban overview.
 - `references/project-context-files.md` — a different feature: `AGENTS.md` / `.nastech.md` /
   `CLAUDE.md` instruction files that load into a session.
-- https://nastechresearch.github.io/nastech-agent/docs/user-guide/features/kanban#managing-boards-from-the-dashboard
+- https://hermesagent.com/docs/user-guide/features/kanban#managing-boards-from-the-dashboard
   (board ↔ project binding) and
-  https://nastechresearch.github.io/nastech-agent/docs/reference/cli-commands#nastech-project
+  https://hermesagent.com/docs/reference/cli-commands#nastech-project

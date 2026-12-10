@@ -113,7 +113,7 @@ def _load_config_passthrough() -> frozenset[str]:
     try:
         # Effective user config: operator policy may come from the managed scope
         # (/etc/nastech/config.yaml), which read_raw_config() does not see.
-        from nastech_cli.config_effective import load_user_config_effective  # health: allow PLC0415 -- inherited verbatim from upstream
+        from nastech_cli.config_effective import load_user_config_effective
 
         passthrough = cfg_get(load_user_config_effective(), "terminal", "env_passthrough")
         items = passthrough if isinstance(passthrough, list) else ()

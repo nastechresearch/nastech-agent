@@ -174,7 +174,7 @@ def _stamps_removed(task_id: str, nonce: str) -> Generator[None, None, None]:
     channel would act on a page the operation never inspected), so the old page keeps its stamps.
     It still runs while a human holds the Bot Desktop screen (see ``_fenced_page_op``).
     """
-    from agent.vault_login_classifier import build_unstamp_js  # health: allow PLC0415 -- inherited verbatim from upstream
+    from agent.vault_login_classifier import build_unstamp_js
     try:
         yield
     finally:
@@ -326,10 +326,10 @@ def _human_lease_refusal(task_id: str) -> Optional[dict[str, Any]]:
     since must refuse before the credential lands in a page the human is now typing into. The outer
     epoch check only discards the result, and a fill is a side effect, not a result.
     """
-    from tools.browser_vault_preview import active_page  # health: allow PLC0415 -- inherited verbatim from upstream
+    from tools.browser_vault_preview import active_page
     if active_page() is not None or not _bot_desktop_browser_session(task_id):
         return None
-    from bots.desktop import lease as _bd_lease  # health: allow PLC0415 -- inherited verbatim from upstream
+    from bots.desktop import lease as _bd_lease
     try:
         _bd_lease.assert_agent_may_act()
     except _bd_lease.HumanHasControl as exc:
@@ -673,10 +673,10 @@ def _enter_code_on_page(backend: Any, handle: str, meta: Any, origin: str, effec
                         nonce: str) -> str:
     """Inspect the page for its code field (stamping under ``nonce``) and write the code (minted, else
     asked of the user)."""
-    from agent.redact import register_vault_redaction_value  # health: allow PLC0415 -- inherited verbatim from upstream
+    from agent.redact import register_vault_redaction_value
     # health: allow PLC0415 -- the vault store costs ~30 ms at tool discovery; only a vault call needs it
     from agent.vault_backends.unlock import VaultPromptUnavailable, can_prompt_here, get_code_prompt_callback
-    from agent.vault_login_classifier import (LoginControl, build_fill_js, build_inspection_js, build_otp_fills,  # health: allow PLC0415 -- inherited verbatim from upstream
+    from agent.vault_login_classifier import (LoginControl, build_fill_js, build_inspection_js, build_otp_fills,
                                               classify_otp_controls)
 
     site = origin.split("://", 1)[-1]
@@ -804,7 +804,7 @@ def _identifier_fill(classified: list, raw_controls: list[dict[str, Any]],
     """
     if not identifier:
         return []
-    from agent.vault_login_classifier import classify_otp_controls  # health: allow PLC0415 -- inherited verbatim from upstream
+    from agent.vault_login_classifier import classify_otp_controls
 
     phone = identifier_type == "phone"
     anchor = password_fill[0]["index"] if password_fill else None
@@ -828,7 +828,7 @@ def _identifier_fill(classified: list, raw_controls: list[dict[str, Any]],
 def _single_unclassified_box(raw_controls: list[dict[str, Any]], form: Optional[int], taken: set) -> Optional[int]:
     """The index of the only text box in ``form`` outside ``taken`` that is neither excluded nor a code
     box, or None when there is none or more than one (ambiguous: fill nothing rather than guess)."""
-    from agent.vault_login_classifier import LoginControl, classify_otp_controls, is_excluded_login_control  # health: allow PLC0415 -- inherited verbatim from upstream
+    from agent.vault_login_classifier import LoginControl, classify_otp_controls, is_excluded_login_control
 
     candidates = []
     for raw in raw_controls:
@@ -867,14 +867,14 @@ def _trusted_typing_fill(supervisor: Any, task_id: str, type_fills: list[dict[st
     Returns ``{"ok": True, "filled": n, "landed": n, "reverted": n}`` or
     ``{"ok": False, "success": False, "error_type": ..., "error": ...}``.
     """
-    from agent.vault_login_classifier import (  # health: allow PLC0415 -- inherited verbatim from upstream
+    from agent.vault_login_classifier import (
         build_clear_js,
         build_fill_js,
         build_fill_verify_js,
         build_focus_js,
         build_origin_check_js,
     )
-    from agent.vault_store import scrub_secret_from_text  # health: allow PLC0415 -- inherited verbatim from upstream
+    from agent.vault_store import scrub_secret_from_text
 
     last = {"failure": None, "document": None}  # the latest script's refusal, and its document
 
@@ -1065,8 +1065,8 @@ def _js_write(task_id: str, fills: list[dict[str, Any]], page_origin: str, nonce
     Returns ``{"success": True}`` or a refusal dict ready to be serialised: the caller does not have
     to interpret anything. Every error string is scrubbed of the secret before it leaves.
     """
-    from agent.vault_login_classifier import build_fill_js  # health: allow PLC0415 -- inherited verbatim from upstream
-    from agent.vault_store import scrub_secret_from_text  # health: allow PLC0415 -- inherited verbatim from upstream
+    from agent.vault_login_classifier import build_fill_js
+    from agent.vault_store import scrub_secret_from_text
 
     fill_result = _eval_js_secret(task_id, build_fill_js(fills, expected_origin=page_origin, nonce=nonce))
     if not fill_result.get("success"):
@@ -1101,7 +1101,7 @@ def _read_back(task_id: str, fills: list[dict[str, Any]], nonce: str, page_origi
     write is the one that matters. Counts only — no value leaves the page. Each poll re-asserts
     ``page_origin`` in the page: a login that submits on input can land on the next page mid-poll.
     """
-    from agent.vault_login_classifier import build_fill_verify_js  # health: allow PLC0415 -- inherited verbatim from upstream
+    from agent.vault_login_classifier import build_fill_verify_js
 
     expected = len(fills)
     started = time.monotonic()

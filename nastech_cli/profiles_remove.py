@@ -20,8 +20,8 @@ def delete_incomplete_message(canon: str, profile_dir: Path | None) -> str | Non
     if profile_dir is None or not named_profile_delete_incomplete(profile_dir):
         return None
     return (f"Deletion of profile '{canon}' did not finish: {profile_dir} still holds its files. "
-            f"Finish it with `nastech profile delete {canon}`, or keep it with "
-            f"`nastech profile rename {canon} <new-name>`.")
+            f"Keep it with `nastech profile rename {canon} <new-name>`, or finish deleting it with "
+            f"`nastech profile delete {canon}`.")
 
 
 def delete_failed_error(canon: str, profile_dir: Path, error: Exception) -> RuntimeError:

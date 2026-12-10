@@ -181,28 +181,23 @@ def test_a_canary_runs_every_stable_job_with_every_lane_and_differs_only_in_publ
     jobs = workflow("stable-release.yml")["jobs"]
     # The canary app cannot upgrade a stable install; install-e2e tests old stable -> this commit.
     # Termux stays opt-in via --with termux, matching DEFAULT.
-    assert lane_set.CANARY == frozenset(lane_set.NAMES) - {"upgrade", "termux"}
+    assert lane_set.CANARY == frozenset(lane_set.NAMES) - {"upgrade"}
     canary = lane_set.jobs_to_run(lane_set.CANARY, "canary")
     assert set(canary) <= set(jobs)
     upgrade = {job for job, needs in lane_set.JOB_LANES.items() if "upgrade" in needs}
     assert upgrade == {"transitions-darwin-arm64", "transitions-win32",
                        "macos-packaged-arm64", "windows-packaged"}
-    termux_jobs = {"candidates-termux", "termux-checks"}
     stable_all = lane_set.jobs_to_run(lane_set.NAMES, "stable")
     policy_diff = {job for job, policies in lane_set.POLICY_JOBS.items()
                    if ("canary" in policies) != ("stable" in policies)}
-    assert {job for job in canary if canary[job] != stable_all[job]} == policy_diff | upgrade | termux_jobs
-    # Diagnostic Linux runs on canaries even though a default stable claim leaves it out, while
-    # Termux remains opt-in via --with termux.
-    assert {job for job, runs in canary.items() if not runs} == (
-        {"publish-bundles", "publish-commit"} | upgrade | termux_jobs
-    )
-    for linux_job in ("candidates-linux-x64", "candidates-linux-arm64"):
-        assert canary[linux_job] and not lane_set.jobs_to_run(lane_set.DEFAULT)[linux_job], linux_job
-    canary_with_termux = lane_set.jobs_to_run(lane_set.select(policy="canary", with_=["termux"]), "canary")
-    for termux_job in termux_jobs:
-        assert not canary[termux_job] and not lane_set.jobs_to_run(lane_set.DEFAULT)[termux_job], termux_job
-        assert canary_with_termux[termux_job], termux_job
+    assert {job for job in canary if canary[job] != stable_all[job]} == policy_diff | upgrade
+    # Every other build and test job runs: Termux and diagnostic Linux included, which a default claim
+    # leaves out, and install-e2e, which updates released stable tags to the canary commit.
+    assert {job for job, runs in canary.items() if not runs} == {"publish-bundles", "publish-commit"} | upgrade
+    # NasTech ships Termux by default (see lanes.DEFAULT), so only the diagnostic
+    # Linux lanes are opted out of a default stable claim.
+    for opted_out in ("candidates-linux-x64", "candidates-linux-arm64"):
+        assert canary[opted_out] and not lane_set.jobs_to_run(lane_set.DEFAULT)[opted_out], opted_out
     with pytest.raises(ValueError, match="policy"):
         lane_set.jobs_to_run(lane_set.CANARY, "preview")
     # The run is titled by policy; stable keeps the title the sequencer matches runs by.
@@ -780,3 +775,68 @@ def test_every_release_gate_step_has_the_yaml_reader_a_waiver_needs():
     gates = [run for run in steps if "-m scripts.releases.stable gate" in run]
     assert len(gates) >= 3
     assert all("scripts.ci.python_packages ruamel.yaml==" in run for run in gates), gates
+
+
+def test_cdn_purge_follows_every_r2_writer_and_never_reddens_the_release():
+    """purge-cdn waits for all publication, runs for stable and canary only once something was
+    published, and cannot fail the run the sequencer reads the conclusion of."""
+    jobs = workflow("stable-release.yml")["jobs"]
+    purge = jobs["purge-cdn"]
+    assert {"publish-bundles", "publish-canary", "publish-linux-updater", "stage-linux-evidence",
+            "complete"} <= set(direct_needs(jobs, "purge-cdn"))
+    assert {"publication", "publish-docker", "candidate-manifest"} <= ancestors(jobs, "purge-cdn")
+    assert str(purge.get("continue-on-error")).lower() == "true"
+    for gated in ("acceptance", "publication", "complete", "track-canary-red"):
+        assert "purge-cdn" not in ancestors(jobs, gated), gated
+
+    def needs(policy, bundles="skipped", canary="skipped", admit="success", complete="failure"):
+        return {"admit": {"result": admit, "outputs": {"policy": policy}},
+                "publish-bundles": {"result": bundles}, "publish-canary": {"result": canary},
+                "publish-linux-updater": {"result": "skipped"},
+                "stage-linux-evidence": {"result": "skipped"}, "complete": {"result": complete}}
+
+    assert gate(purge["if"], {}, needs("stable", bundles="success"))
+    assert gate(purge["if"], {}, needs("canary", canary="success"))
+    # A publication that half-ran may have overwritten objects, so a red one still purges.
+    assert gate(purge["if"], {}, needs("canary", canary="failure"))
+    assert gate(purge["if"], {}, needs("stable", bundles="failure"))
+    # A Docker-only stable run publishes no bundles, but its green sequencer pass can finish an
+    # older release or repair Linux feeds.
+    assert gate(purge["if"], {}, needs("stable", complete="success"))
+    # A canary publishes only through publish-canary; a held-back one wrote nothing public.
+    assert not gate(purge["if"], {}, needs("canary", complete="success"))
+    assert not gate(purge["if"], {}, needs("canary", bundles="success"))
+    # Nothing published (tests red, or the other policy's job), a commit build, a failed admit.
+    assert not gate(purge["if"], {}, needs("stable"))
+    assert not gate(purge["if"], {}, needs("commit", complete="success"))
+    assert not gate(purge["if"], {}, needs("commit", bundles="success"))
+    assert not gate(purge["if"], {}, needs("stable", bundles="success", admit="failure"))
+    assert not gate(purge["if"], {}, needs("stable", bundles="success"), cancelled=True)
+    env = purge["env"]
+    assert {"CDN77_API_TOKEN", "CDN77_CDN_ID", "CLOUDFLARE_R2_ACCOUNT_ID", "CLOUDFLARE_R2_ACCESS_KEY_ID",
+            "CLOUDFLARE_R2_SECRET_ACCESS_KEY", "CLOUDFLARE_R2_BUCKET", "CLOUDFLARE_R2_PUBLIC_URL",
+            "GH_TOKEN"} <= set(env)
+    steps = [step for step in purge["steps"] if "-m scripts.releases.cdn77 purge" in step.get("run", "")]
+    assert len(steps) == 1
+    # The job still LISTS as failed under job-level continue-on-error alone, and the waived
+    # release check and the canary red tracker read that listing.
+    assert str(steps[0].get("continue-on-error")).lower() == "true"
+
+
+def test_reconciler_purges_after_a_failed_sequencer_pass_but_not_one_that_never_ran():
+    """A failed pass may already have replaced feeds and heads; a skipped one wrote nothing."""
+    steps = workflow("stable-release-publication.yml")["jobs"]["reconcile"]["steps"]
+    names = [step.get("name", "") for step in steps]
+    sequencer = steps[names.index("Reconcile stable drafts and protected heads")]
+    purge = steps[names.index("Purge the CDN77 cache of every R2 object this run wrote")]
+    assert names.index(purge["name"]) > names.index(sequencer["name"])
+    assert str(purge.get("continue-on-error")).lower() == "true"
+    assert sequencer["id"] == "sequencer"
+
+    def runs(conclusion, **state):
+        return gate(purge["if"], {}, {}, steps={sequencer["id"]: {"conclusion": conclusion}}, **state)
+
+    assert runs("success")
+    assert runs("failure", failed=True)
+    assert not runs("skipped", failed=True)
+    assert not runs("failure", cancelled=True)

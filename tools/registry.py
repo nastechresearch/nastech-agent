@@ -5,6 +5,7 @@ structures. Cycle-safe import chain: this module imports no tool file and none o
 tool files import it at module level; tools/schemas.py imports both."""
 
 import functools
+import ast
 import importlib
 import inspect
 import json
@@ -124,6 +125,43 @@ _TOOL_MODULES: tuple[str, ...] = (
     "tools.vision_tools",
     "tools.web_tools",
 )
+
+
+def _is_registry_register_call(node: ast.AST) -> bool:
+    """True when *node* is a ``registry.register(...)`` call expression."""
+    if not isinstance(node, ast.Expr) or not isinstance(node.value, ast.Call):
+        return False
+    func = node.value.func
+    return (
+        isinstance(func, ast.Attribute) and func.attr == "register"
+        and isinstance(func.value, ast.Name) and func.value.id == "registry")
+
+
+def _module_registers_tools(module_path: Path) -> bool:
+    """True when the module body (or a module-level ``for``) calls ``registry.register(...)``.
+    Only module-body statements count, so helpers registering inside a function are skipped;
+    a text prefilter avoids ``ast.parse`` for files lacking both words."""
+    try:
+        source = module_path.read_text(encoding="utf-8-sig")
+        if "registry" not in source or "register" not in source:
+            return False
+        tree = ast.parse(source, filename=str(module_path))
+    except (OSError, SyntaxError):
+        return False
+    # Table-driven modules register several tools from one loop, still at import time.
+    return any(
+        _is_registry_register_call(stmt)
+        or (isinstance(stmt, ast.For) and any(_is_registry_register_call(s) for s in stmt.body))
+        for stmt in tree.body)
+
+
+def _tool_module_candidates(tools_path: Path) -> list[Path]:
+    """Flat ``tools/*.py`` modules plus the package entry point ``tools/<pkg>/tool.py``, in one
+    sorted list. Only ``tool.py`` is scanned in a package, so every other file in it is a library
+    by construction. Sorted after merging: ``register()`` lets a same-name, same-toolset duplicate
+    overwrite silently, so the import order must not depend on file depth."""
+    candidates = list(tools_path.glob("*.py")) + list(tools_path.glob("*/tool.py"))
+    return sorted(candidates)
 
 
 def discover_builtin_tools() -> list[str]:

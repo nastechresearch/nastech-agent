@@ -5,6 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStatusSnapshot } from '@/app/shell/hooks/use-status-snapshot'
 import { getStatus } from '@/nastech'
 import { $setupReadyTick } from '@/store/live-sync'
+import { $activeGatewayProfile } from '@/store/profile'
+import {
+  $backendCustomCSS,
+  $backendProfileSkins,
+  $backendThemes,
+  $pendingSkinApply,
+  __resetBackendSkinSync
+} from '@/themes/backend-sync'
 
 import { handleLifecycleEvent } from './lifecycle'
 import type { GatewayEventContext } from './types'
@@ -103,5 +111,288 @@ describe('handleLifecycleEvent setup.ready', () => {
 
     expect(requestGateway).not.toHaveBeenCalled()
     expect($setupReadyTick.get()).toBe(0)
+  })
+})
+
+describe('handleLifecycleEvent multiplexed profile skins (HADESK-628)', () => {
+  const skinEventCtx = (
+    type: 'gateway.ready' | 'skin.changed',
+    payload: Record<string, unknown>,
+    opts: { eventProfile?: string; fromActiveSource?: boolean } = {}
+  ): GatewayEventContext => ({
+    deps: {} as GatewayEventContext['deps'],
+    event: { payload, profile: opts.eventProfile, type },
+    explicitSid: '',
+    fromActiveSource: () => opts.fromActiveSource ?? true,
+    isActiveEvent: false,
+    occurredAt: 1_700_000_200,
+    payload: payload as GatewayEventContext['payload'],
+    scheduleConfigRefresh: vi.fn(),
+    sessionId: null
+  })
+
+  const synthwave = {
+    name: 'synthwave-84',
+    profile: 'nastech-contributor',
+    colors: { background: '#262335', ui_accent: '#ff7edb', banner_text: '#f4eee4' },
+    customCSS: ':root { --portal-skin-window: #1c1528; }'
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    __resetBackendSkinSync()
+    $activeGatewayProfile.set('nastech-contributor')
+  })
+
+  afterEach(() => {
+    $activeGatewayProfile.set('default')
+    __resetBackendSkinSync()
+    window.localStorage.clear()
+  })
+
+  it('seeds served secondary profile skins from gateway.ready without misattributing launch-home skin', () => {
+    // Primary socket stamps event.profile to the active profile (nastech-contributor),
+    // while ready.skin belongs to default (skin_profile: 'default').
+    const readyPayload = {
+      skin: { name: 'ares', colors: { background: '#111111', ui_accent: '#ff0000' }, customCSS: '.def {}' },
+      skin_profile: 'default',
+      profile_skins: {
+        'nastech-contributor': synthwave
+      }
+    }
+
+    expect(
+      handleLifecycleEvent(skinEventCtx('gateway.ready', readyPayload, { eventProfile: 'nastech-contributor' }))
+    ).toBe(true)
+
+    expect($backendThemes.get()['synthwave-84']?.name).toBe('synthwave-84')
+    expect($backendProfileSkins.get()['nastech-contributor']).toBe('synthwave-84')
+    expect($backendProfileSkins.get().default).toBe('ares')
+    expect($pendingSkinApply.get()).toBeNull()
+    // Default's built-in customCSS must not clobber the active secondary profile's CSS store.
+    expect($backendCustomCSS.get().ares).toBeUndefined()
+  })
+
+  it('applies skin.changed for the active secondary profile on the shared primary socket', () => {
+    expect(handleLifecycleEvent(skinEventCtx('skin.changed', synthwave, { eventProfile: 'nastech-contributor' }))).toBe(
+      true
+    )
+
+    expect($backendThemes.get()['synthwave-84']?.name).toBe('synthwave-84')
+    expect($pendingSkinApply.get()).toBe('synthwave-84')
+  })
+
+  it('does not hijack the active secondary profile when launch-home default emits skin.changed', () => {
+    const defaultChanged = {
+      name: 'slate',
+      profile: 'default',
+      colors: { background: '#10141c', ui_accent: '#7aa2f7' },
+      customCSS: '.default-only {}'
+    }
+
+    // Even though use-gateway-boot stamps event.profile='nastech-contributor' on session-less
+    // shared-primary events, payload.profile='default' must keep it off nastech-contributor.
+    expect(
+      handleLifecycleEvent(skinEventCtx('skin.changed', defaultChanged, { eventProfile: 'nastech-contributor' }))
+    ).toBe(true)
+
+    expect($pendingSkinApply.get()).toBeNull()
+    expect($backendCustomCSS.get().slate).toBeUndefined()
+    expect($backendProfileSkins.get().default).toBe('slate')
+  })
+
+  it('keeps a background secondary profile custom skin without repainting active default', () => {
+    $activeGatewayProfile.set('default')
+
+    expect(handleLifecycleEvent(skinEventCtx('skin.changed', synthwave, { eventProfile: 'default' }))).toBe(true)
+
+    expect($pendingSkinApply.get()).toBeNull()
+    expect($backendThemes.get()['synthwave-84']).toBeUndefined()
+    expect($backendProfileSkins.get()['nastech-contributor']).toBe('synthwave-84')
+
+    $activeGatewayProfile.set('nastech-contributor')
+    expect($backendThemes.get()['synthwave-84']?.name).toBe('synthwave-84')
+  })
+
+  it("keeps a background profile's same-named skin off the active profile until it becomes active", () => {
+    $activeGatewayProfile.set('default')
+
+    const neon = (background: string, profile: string) => ({
+      name: 'neon',
+      profile,
+      colors: { background, ui_accent: '#ff33aa', banner_text: '#eeeeee' }
+    })
+
+    const background = () => $backendThemes.get().neon?.colors.background
+
+    handleLifecycleEvent(
+      skinEventCtx(
+        'gateway.ready',
+        {
+          skin: neon('#101010', 'default'),
+          skin_profile: 'default',
+          profile_skins: { 'nastech-contributor': neon('#202020', 'nastech-contributor') }
+        },
+        { eventProfile: 'default' }
+      )
+    )
+    expect(background()).toBe('#101010')
+
+    handleLifecycleEvent(
+      skinEventCtx('skin.changed', neon('#303030', 'nastech-contributor'), { eventProfile: 'default' })
+    )
+    expect(background()).toBe('#101010')
+
+    $activeGatewayProfile.set('nastech-contributor')
+    expect(background()).toBe('#303030')
+
+    $activeGatewayProfile.set('default')
+    expect(background()).toBe('#101010')
+  })
+
+  it('drops the backend skin of a profile a reconnect reports back on the stock skin', () => {
+    const ready = (profileSkins?: Record<string, unknown>) =>
+      skinEventCtx(
+        'gateway.ready',
+        { skin: { name: 'default' }, skin_profile: 'default', ...(profileSkins && { profile_skins: profileSkins }) },
+        { eventProfile: 'nastech-contributor' }
+      )
+
+    handleLifecycleEvent(ready({ 'nastech-contributor': synthwave }))
+    expect($backendProfileSkins.get()['nastech-contributor']).toBe('synthwave-84')
+
+    // A ready without the host-scoped list (a profile-bound socket, an older backend) says nothing.
+    handleLifecycleEvent(ready())
+    expect($backendProfileSkins.get()['nastech-contributor']).toBe('synthwave-84')
+
+    handleLifecycleEvent(ready({}))
+    expect($backendProfileSkins.get()['nastech-contributor']).toBeUndefined()
+  })
+
+  it('repaints a skin a reconnect reported back on stock when that profile switches to it again', () => {
+    const ready = (profileSkins: Record<string, unknown>) =>
+      skinEventCtx(
+        'gateway.ready',
+        { skin: { name: 'default' }, skin_profile: 'default', profile_skins: profileSkins },
+        { eventProfile: 'nastech-contributor' }
+      )
+
+    handleLifecycleEvent(skinEventCtx('skin.changed', synthwave, { eventProfile: 'nastech-contributor' }))
+    expect($pendingSkinApply.get()).toBe('synthwave-84')
+    $pendingSkinApply.set(null) // the provider consumed it
+
+    // Back on stock while disconnected, then switched to synthwave again after the reconnect.
+    handleLifecycleEvent(ready({}))
+    handleLifecycleEvent(skinEventCtx('skin.changed', synthwave, { eventProfile: 'nastech-contributor' }))
+    expect($pendingSkinApply.get()).toBe('synthwave-84')
+  })
+
+  it("drops the outgoing profile's built-in skin CSS when the incoming one never reported that skin", () => {
+    $activeGatewayProfile.set('default')
+
+    handleLifecycleEvent(
+      skinEventCtx(
+        'gateway.ready',
+        {
+          skin: { name: 'default' },
+          skin_profile: 'default',
+          profile_skins: {
+            'nastech-contributor': { name: 'mono', profile: 'nastech-contributor', customCSS: '.work-mono {}' }
+          }
+        },
+        { eventProfile: 'default' }
+      )
+    )
+
+    $activeGatewayProfile.set('nastech-contributor')
+    expect($backendCustomCSS.get().mono).toBe('.work-mono {}')
+
+    // default never reported mono: a saved Desktop mono pick there paints stock Mono.
+    $activeGatewayProfile.set('default')
+    expect($backendCustomCSS.get().mono).toBeUndefined()
+  })
+
+  it("keeps a background profile's built-in skin CSS and paints it when that profile becomes active", () => {
+    $activeGatewayProfile.set('default')
+
+    handleLifecycleEvent(
+      skinEventCtx(
+        'gateway.ready',
+        {
+          skin: { name: 'mono', customCSS: '.default-mono {}' },
+          skin_profile: 'default',
+          profile_skins: {
+            'nastech-contributor': { name: 'mono', profile: 'nastech-contributor', customCSS: '.work-mono {}' }
+          }
+        },
+        { eventProfile: 'default' }
+      )
+    )
+    expect($backendCustomCSS.get().mono).toBe('.default-mono {}')
+
+    $activeGatewayProfile.set('nastech-contributor')
+    expect($backendCustomCSS.get().mono).toBe('.work-mono {}')
+
+    $activeGatewayProfile.set('default')
+    expect($backendCustomCSS.get().mono).toBe('.default-mono {}')
+  })
+
+  it('treats a profile a reconnect leaves out as a live switch to the stock skin', () => {
+    const ready = (profileSkins: Record<string, unknown>, launchSkin: Record<string, unknown> = { name: 'default' }) =>
+      skinEventCtx(
+        'gateway.ready',
+        { skin: launchSkin, skin_profile: 'default', profile_skins: profileSkins },
+        { eventProfile: 'nastech-contributor' }
+      )
+
+    const stockCSS = { name: 'default', profile: 'nastech-contributor', customCSS: '.work-stock {}' }
+    const launchStockCSS = { name: 'default', customCSS: '.launch-stock {}' }
+
+    // On screen: the stylesheet of its old `default` skin goes, and so does its fallback. Its mono
+    // overlay stays for a saved mono pick, as it does after a live switch to stock.
+    handleLifecycleEvent(skinEventCtx('skin.changed', stockCSS, { eventProfile: 'nastech-contributor' }))
+    handleLifecycleEvent(
+      ready({ 'nastech-contributor': { name: 'mono', profile: 'nastech-contributor', customCSS: '.work-mono {}' } })
+    )
+    expect($backendCustomCSS.get().nastech).toBe('.work-stock {}')
+    $pendingSkinApply.set(null)
+
+    handleLifecycleEvent(ready({}))
+    expect($backendCustomCSS.get().nastech).toBeUndefined()
+    expect($backendProfileSkins.get()['nastech-contributor']).toBeUndefined()
+    expect($backendCustomCSS.get().mono).toBe('.work-mono {}')
+
+    // In the background: the profile on screen keeps its own `default` stylesheet, and switching back
+    // never brings the left-out profile's old one back.
+    handleLifecycleEvent(ready({ 'nastech-contributor': stockCSS }))
+    $activeGatewayProfile.set('default')
+    handleLifecycleEvent(ready({}, launchStockCSS))
+    expect($backendCustomCSS.get().nastech).toBe('.launch-stock {}')
+    $activeGatewayProfile.set('nastech-contributor')
+    expect($backendCustomCSS.get().nastech).toBeUndefined()
+
+    // The backend never left `default`: a later CSS edit there repaints the stylesheet without an
+    // activation over a saved pick, while a switch back to mono repaints.
+    handleLifecycleEvent(skinEventCtx('skin.changed', stockCSS, { eventProfile: 'nastech-contributor' }))
+    $pendingSkinApply.set(null)
+    handleLifecycleEvent(ready({}))
+    handleLifecycleEvent(
+      skinEventCtx(
+        'skin.changed',
+        { ...stockCSS, customCSS: '.work-stock-v2 {}' },
+        { eventProfile: 'nastech-contributor' }
+      )
+    )
+    expect($backendCustomCSS.get().nastech).toBe('.work-stock-v2 {}')
+    expect($pendingSkinApply.get()).toBeNull()
+
+    handleLifecycleEvent(
+      skinEventCtx(
+        'skin.changed',
+        { name: 'mono', profile: 'nastech-contributor' },
+        { eventProfile: 'nastech-contributor' }
+      )
+    )
+    expect($pendingSkinApply.get()).toBe('mono')
   })
 })
