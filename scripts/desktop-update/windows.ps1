@@ -1215,6 +1215,19 @@ function Invoke-NastechStep([string]$Exe, [string[]]$NastechArgs, [string]$Tag) 
             $passMoved = $false
             $outDone = Step-PipeDrain $stdoutReader ([ref]$outTask) $outBuffer $outSink ([ref]$passMoved)
             $errDone = Step-PipeDrain $stderrReader ([ref]$errTask) $errBuffer $errSink ([ref]$passMoved)
+            if (-not $passMoved -and $moved) {
+                # Hot pipe: the writer is actively flooding but the next chunk has
+                # not landed yet. Spin briefly for it instead of paying WaitAny
+                # wake latency per chunk on a loaded runner (8 MiB measured in
+                # ~32s metered by wakeups even with burst-drain).
+                for ($spin = 0; $spin -lt 500 -and -not $passMoved; $spin++) {
+                    [void][System.Threading.Thread]::SpinWait(100)
+                    if (($null -ne $outTask -and $outTask.IsCompleted) -or ($null -ne $errTask -and $errTask.IsCompleted)) {
+                        $outDone = Step-PipeDrain $stdoutReader ([ref]$outTask) $outBuffer $outSink ([ref]$passMoved)
+                        $errDone = Step-PipeDrain $stderrReader ([ref]$errTask) $errBuffer $errSink ([ref]$passMoved)
+                    }
+                }
+            }
             if (-not $passMoved) { break }
             $moved = $true
         }
