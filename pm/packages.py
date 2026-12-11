@@ -213,10 +213,12 @@ class Uv(_BionicDebArm, BinaryPackage, DebPackage):
         return self.main_bin_rel
 
     deb_package = "uv"
+    # Manual pin: termux-main rotates its pool; astral/termux versions drift apart.
+    _BIONIC_URL = "https://packages.termux.dev/apt/termux-main/pool/main/u/uv/uv_0.13.14_aarch64.deb"
 
     def fetch_url(self, version: str, target: str) -> str:
         if target == "linux-arm64-bionic":
-            return f"https://packages.termux.dev/apt/termux-main/pool/main/u/uv/uv_{version}_aarch64.deb"
+            return self._BIONIC_URL
         triple = _RUST_TRIPLE[target]
         ext = "zip" if target.startswith("win32") else "tar.gz"
         return f"https://github.com/astral-sh/uv/releases/download/{version}/uv-{triple}.{ext}"
@@ -246,21 +248,13 @@ class Python(_BionicDebArm, BinaryPackage, DebPackage):
     def main_rel(self, target: str) -> str:
         return self.main_bin_rel
 
-    # termux-main (official termux repo) python deb. Termux rotates its pool
-    # (only the current version is kept), so this manual pin must name the
-    # version termux-main currently publishes -- 3.14.6-1 404s since the pool
-    # rotated to 3.14.10-2. It is never derived from the node version, and
-    # pm update leaves it alone (no bionic resolver).
+    # Manual pin: termux-main rotates its pool (only the current version is kept), so name the
+    # currently published deb; pm update leaves it alone (no bionic resolver).
     deb_package = "python"
-    _BIONIC_URL = (
-        "https://packages.termux.dev/apt/termux-main/pool/main/p/python/"
-        "python_3.14.10-2_aarch64.deb"
-    )
-    # Termux links its interpreter for the one place Termux installs it: the RUNPATH is
-    # $PREFIX/lib, where a phone keeps Termux's own libpython, often another patch release under
-    # the same file name. Staged with its own lib folder first, the interpreter loads the
-    # libpython it shipped with from wherever the tree sits, so no launcher has to name that
-    # folder in LD_LIBRARY_PATH, where every child process inherits it (#158261).
+    _BIONIC_URL = "https://packages.termux.dev/apt/termux-main/pool/main/p/python/python_3.14.10-2_aarch64.deb"
+    # Termux links its interpreter for $PREFIX/lib, where a phone keeps Termux's own libpython;
+    # staged with its own lib folder first, it loads the shipped libpython from wherever the tree
+    # sits, so no launcher names that folder in LD_LIBRARY_PATH (#158261).
     _BIONIC_RUNPATH = f"$ORIGIN/../lib:/{DebPackage.prefix_rel}/lib"
 
     def stage(self, store: Store, staged: Path, version: str, target: str) -> None:
@@ -1026,11 +1020,12 @@ class Nodejs(_BionicDebArm, BinaryPackage, DebPackage):
         return self.main_bin_rel
 
     deb_package = "nodejs"
+    # Manual pin: termux-main rotates its pool; name the currently published deb.
+    _BIONIC_URL = "https://packages.termux.dev/apt/termux-main/pool/main/n/nodejs/nodejs_26.14.0_aarch64.deb"
 
     def fetch_url(self, version: str, target: str) -> str:
         if target == "linux-arm64-bionic":
-            # termux's deb carries a -1 revision after the upstream version
-            return f"https://packages.termux.dev/apt/termux-main/pool/main/n/nodejs/nodejs_{version}-1_aarch64.deb"
+            return self._BIONIC_URL
         plat = _NODE_PLAT[target]
         ext = "zip" if target.startswith("win32") else "tar.xz"
         base = (
@@ -1424,9 +1419,12 @@ class Ffmpeg(_BionicDebArm, BinaryPackage, DebPackage):
     # and is accepted by every ffmpeg build.
     probe_args = ["-version"]
 
+    # Manual pin: termux rotates its pool and ffmpeg's version differs from the lock label.
+    _BIONIC_URL = "https://packages.termux.dev/apt/termux-main/pool/main/f/ffmpeg/ffmpeg_9.1-3_aarch64.deb"
+
     def fetch_url(self, version: str, target: str) -> str:
         if target == "linux-arm64-bionic":
-            return f"https://packages.termux.dev/apt/termux-main/pool/main/f/ffmpeg/ffmpeg_{version}_aarch64.deb"
+            return self._BIONIC_URL
         if target in MUSL_TARGETS:
             raise InstallError(self.name, f"unavailable on {target}: {self.missing_reason(target)}")
         osname, arch = target.split("-")
