@@ -430,7 +430,10 @@ class TestWinPtyBridgeIO:
         bridge = WinPtyBridge.spawn([sys.executable, "-c", script])
         try:
             paste = b"".join(b"%05d %s\r" % (n, b"x" * 57) for n in range(16384))  # 1 MiB
-            assert await asyncio.wait_for(bridge.write(paste, timeout=None), timeout=30.0) is True
+            # timeout=None would hand the write the bridge's 10 s wedge deadline, which a
+            # loaded runner's conhost drain of 1 MiB can exceed without being wedged; the
+            # explicit deadline keeps this outer bound the hang detector (see docstring).
+            assert await asyncio.wait_for(bridge.write(paste, timeout=25.0), timeout=30.0) is True
             released.touch()
             output = await asyncio.to_thread(_read_until, bridge, b"SURVIVED", 15.0)
             assert b"SURVIVED" in output
