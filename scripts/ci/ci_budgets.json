@@ -5,6 +5,7 @@
     { "pattern": "Detect affected areas", "max_s": 60 },
     { "pattern": "Python lints", "max_s": 105 },
     { "pattern": "Repository guards", "max_s": 160 },
+    { "pattern": "JS & TS checks (*/*)", "max_s": 270 },
     { "pattern": "JS & TS checks (workspace)", "max_s": 450 },
     { "pattern": "JS & TS checks (ui-*)", "max_s": 270 },
     { "pattern": "Run tests (*/*)", "max_s": 390 },

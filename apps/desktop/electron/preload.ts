@@ -59,7 +59,8 @@ contextBridge.exposeInMainWorld('nastechDesktop', {
   // Registry-scoped backend resolution: { connectionId, profile } → descriptor.
   getConnectionFor: payload => ipcRenderer.invoke('nastech:connection:for', payload).then(unwrapCloudSignInIpc),
   getProfileRoutes: profiles => ipcRenderer.invoke('nastech:plugin-profile-routes', profiles),
-  revalidateConnection: () => ipcRenderer.invoke('nastech:connection:revalidate'),
+  revalidateConnection: (opts?: { connectionId?: null | string; force?: boolean; primary?: boolean }) =>
+    ipcRenderer.invoke('nastech:connection:revalidate', opts),
   getGatewayWsUrl: (profile, options) =>
     ipcRenderer
       .invoke('nastech:gateway:ws-url', profile, options?.wake ? { wake: true } : undefined)

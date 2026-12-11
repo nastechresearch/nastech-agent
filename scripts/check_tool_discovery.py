@@ -98,40 +98,6 @@ def discovery_problems(
     return problems
 
 
-def unreached_registrations(
-    tools_dir: Path,
-    *,
-    tracked: list[str] | None = None,
-    read_text=None,
-    parse_ast=None,
-) -> list[Path]:
-    """Tracked modules that register a tool at import where discovery never looks.
-
-    Discovery reaches flat modules (``tools/<mod>.py``) and package tool modules
-    (``<pkg>/tool.py``) only inside a package carrying ``__init__.py`` — the same
-    reachability ``discovery_problems`` polices for listed modules, applied here
-    to registrations discovery cannot see at all."""
-    if tracked is None:
-        raw = subprocess.run(
-            ["git", "ls-files", "-z", "--", "*.py"],
-            cwd=tools_dir, capture_output=True, text=True, check=True, timeout=60,
-        ).stdout
-        rels = [rel for rel in raw.split("\0") if rel]
-    else:
-        prefix = tools_dir.resolve().relative_to(ROOT.resolve()).as_posix().rstrip("/") + "/"
-        rels = [rel[len(prefix):] for rel in tracked if rel.startswith(prefix) and rel.endswith(".py")]
-    flagged = []
-    for rel in rels:
-        path = tools_dir / rel
-        if not module_registers_tools(path, read_text=read_text, parse_ast=parse_ast):
-            continue
-        parts = Path(rel).parts
-        reachable = len(parts) == 1 or (path.name == "tool.py" and (path.parent / "__init__.py").is_file())
-        if not reachable:
-            flagged.append(path)
-    return sorted(flagged)
-
-
 def run_check(*, tracked: list[str] | None = None, read_text=None, parse_ast=None) -> tuple[int, str]:
     tools_dir = ROOT / current_path("tools")
     problems = discovery_problems(

@@ -672,7 +672,7 @@ Runs the `~/.codex/config.toml` migration that `/model --runtime codex_app_serve
 nastech proxy <subcommand>
 ```
 
-Run a local OpenAI-compatible HTTP server that forwards requests to an OAuth-authenticated upstream provider (e.g. Nastech Portal, xAI). External apps can point at the proxy with any bearer token; the proxy attaches your real OAuth credentials on the way out. See [Subscription Proxy](../user-guide/features/subscription-proxy.md) for the full guide.
+Run a local OpenAI-compatible HTTP server that forwards requests to an OAuth-authenticated upstream provider (e.g. Nastech Portal, xAI). External apps point at the proxy with the token in `~/.nastech/proxy_token` (`nastech proxy start` also shows it on a terminal); the proxy attaches your real OAuth credentials on the way out. See [Subscription Proxy](../user-guide/features/subscription-proxy.md) for the full guide.
 
 | Subcommand | Description |
 |------------|-------------|
@@ -1229,6 +1229,8 @@ nastech import <zipfile> [options]
 ```
 
 Restore a previously created Nastech backup into your Nastech home directory. All files in the archive overwrite existing files in your Nastech home; `--force` only skips the confirmation prompt that fires when the target already has a Nastech installation.
+
+A memory provider's files the backup carries from outside the Nastech home (the paths its `backup_paths()` names, such as `~/.honcho`) are restored only under paths that a memory provider installed on this machine declares (a declared path outside your home directory, or the home directory itself, never counts). Any other such file is left alone, listed under the import's warnings, and the import ends incomplete. On a new machine the first import installs the memory provider plugins the backup holds without running them. When it also left such files out, it names the plugin folders it added, leaves the gateway service stopped, and ends incomplete (exit status 1) saying that running the same import again may restore them, with the command to run (`nastech -p <profile> import --force -- <zipfile>`; under a custom `NASTECH_HOME` root or on Windows, the instruction and the archive path). That second run loads the plugins as any start does, restores the files they declare and starts the gateway; files they do not declare stay listed under its warnings.
 
 | Option | Description |
 |--------|-------------|

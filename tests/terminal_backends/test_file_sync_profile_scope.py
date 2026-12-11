@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 from nastech_constants import get_nastech_home, reset_nastech_home_override, set_nastech_home_override
-from terminal_backends.file_sync import FileSyncManager
+from terminal_backends.file_sync import FileSyncManager, SyncEntry
 
 REMOTE = "/root/.nastech"
 
@@ -21,7 +21,8 @@ REMOTE = "/root/.nastech"
 def _lazy_skill_files():
     """Like iter_skills_files: the host side is resolved from get_nastech_home() at call time."""
     skills = get_nastech_home() / "skills"
-    return [(str(p), f"{REMOTE}/skills/{p.relative_to(skills).as_posix()}") for p in sorted(skills.rglob("*.md"))]
+    return [SyncEntry(str(p), f"{REMOTE}/skills/{rel}", rel)
+            for p in sorted(skills.rglob("*.md")) for rel in (p.relative_to(skills).as_posix(),)]
 
 
 def _download_of(files: dict[str, bytes]):

@@ -1,4 +1,4 @@
-#!/command/with-contenv sh
+#!/command/with-contenv /bin/sh
 # shellcheck shell=sh
 # Container-boot reconciliation of per-profile gateway s6 services.
 #
@@ -22,6 +22,21 @@
 # which executes the slot's run/finish/log scripts as root.
 set -e
 
+# Runs as root: resolve commands from system directories only. The reconciler
+# itself gets the inherited PATH with the nastech user's ~/.local/bin back after the venv bin
+# after the drop.
+nastech_path=":${PATH:-/opt/nastech/bin:/opt/nastech/.venv/bin:/usr/local/bin:/usr/bin:/bin}:"
+case "$nastech_path" in
+    *:/opt/data/.local/bin:*) ;;
+    *:/opt/nastech/.venv/bin:*)
+        nastech_path="${nastech_path%%:/opt/nastech/.venv/bin:*}:/opt/nastech/.venv/bin:/opt/data/.local/bin:${nastech_path#*:/opt/nastech/.venv/bin:}" ;;
+    *) nastech_path=":/opt/data/.local/bin$nastech_path" ;;
+esac
+nastech_path="${nastech_path#:}"
+nastech_path="${nastech_path%:}"
+PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
 GATEWAY_SCANDIR=/run/nastech-service
 
 if [ -L "$GATEWAY_SCANDIR" ]; then
@@ -33,5 +48,6 @@ chown nastech:nastech "$GATEWAY_SCANDIR"
 chmod 0755 "$GATEWAY_SCANDIR"
 
 # Skip the drop when already non-root.
-[ "$(id -u)" = 0 ] || exec /opt/nastech/.venv/bin/python -m nastech_cli.container_boot
-exec s6-setuidgid nastech /opt/nastech/.venv/bin/python -m nastech_cli.container_boot
+[ "$(/usr/bin/id -u)" = 0 ] || exec /usr/bin/env PATH="$nastech_path" /opt/nastech/.venv/bin/python -m nastech_cli.container_boot
+exec /command/s6-setuidgid nastech /usr/bin/env PATH="$nastech_path" \
+    /opt/nastech/.venv/bin/python -m nastech_cli.container_boot

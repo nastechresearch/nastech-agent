@@ -104,23 +104,6 @@ def smoke_callers(jobs: dict) -> dict[str, str]:
     return callers
 
 
-def updater_publishers(jobs: dict) -> dict[str, str]:
-    """platform -> the job that publishes that platform's updater feed.
-
-    It is the job gated on exactly that platform's smokes; channel publication
-    and summaries need every platform's smoke. A platform whose publisher job
-    was retired (win32: publication rides publish-canary now) is absent.
-    """
-    smokes = smoke_callers(jobs)
-    publishers = {}
-    for platform in PLATFORMS:
-        own = {smokes[f"{platform}-{arch}"] for arch in PLATFORM_ARCHES[platform]}
-        matches = [name for name, job in jobs.items() if set(needs_of(job)) & set(smokes.values()) == own]
-        if matches:
-            publishers[platform] = _only(matches, f"{platform} updater publisher")
-    return publishers
-
-
 def linux_smoke_callers(jobs: dict) -> dict[str, str]:
     """Linux target -> the job that calls the diagnostic AppImage smoke for it."""
     callers = {target: name for target, name in _smoke_callers(jobs).items() if target in LINUX_TARGETS}
@@ -132,6 +115,11 @@ def _stages(job: dict, receipt: str) -> bool:
     return any("scripts.releases.handoff stage" in step.get("run", "")
                and re.search(rf"--name\s+{re.escape(receipt)}\b", step["run"])
                for step in job.get("steps", []))
+
+
+def workflow_jobs(name: str) -> dict:
+    """Load the ``jobs`` mapping of a workflow under ``.github/workflows/``."""
+    return load(ROOT / ".github/workflows" / name)["jobs"]
 
 
 def universal_assembler(jobs: dict) -> str:
@@ -194,7 +182,8 @@ def commit_summary(jobs: dict) -> str:
 def phase_result(jobs: dict) -> str:
     """The stable-phase verdict: the job that judges every phase job's result."""
     return _only([name for name, job in jobs.items()
-                  if any({"RELEASE_NEEDS", "SKIP_TESTS"} <= set(step.get("env") or {})
+                  if any("RELEASE_NEEDS" in (step.get("env") or {})
+                         and "phase_jobs" in step.get("run", "")
                          for step in job.get("steps", []))], "stable phase result")
 
 

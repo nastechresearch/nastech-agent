@@ -306,12 +306,6 @@ def _fleet(monkeypatch, tmp_path, *, current, labels, located,
     monkeypatch.setattr(
         gw, "wait_for_launchd_gateway_supervision", fake_verify_current
     )
-    # The fake located pids (100/200/300) collide with real system processes on
-    # macOS runners; the left-pending check compares process start times, so pin
-    # the signalled identity to a sentinel no real process can match.
-    import nastech_cli.update_cmd_fleet as _fleet_mod
-
-    monkeypatch.setattr(_fleet_mod, "_signalled_identity", lambda pid: ("fixture", pid))
     return rec
 
 

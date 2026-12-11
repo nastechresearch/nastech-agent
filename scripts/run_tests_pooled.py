@@ -255,6 +255,9 @@ def _run_one_batch(
     env["PYTEST_DEBUG_TEMPROOT"] = temproot
     env["TMPDIR"] = temproot
     env["NASTECH_TEST_POOLED_REPORT"] = str(report_file)
+    # The runner's own knob: tests never see it (start_pytest drops it per file too),
+    # or a test driving run_tests_launch in-process starts a real fork server.
+    env.pop("NASTECH_TEST_FORKSERVER", None)
     if shuffle_seed:
         env["NASTECH_TEST_SHUFFLE_SEED"] = shuffle_seed
     else:

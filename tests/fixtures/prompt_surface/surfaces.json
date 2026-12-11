@@ -5,7 +5,7 @@
       "stable": 1840,
       "volatile": 1268
     },
-    "tool_tokens": 9446,
+    "tool_tokens": 10345,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -13,6 +13,7 @@
       "clarify",
       "delegate_task",
       "execute_code",
+      "manage_connections",
       "memory",
       "patch",
       "read_file",
@@ -36,7 +37,7 @@
       "stable": 1229,
       "volatile": 1268
     },
-    "tool_tokens": 9446,
+    "tool_tokens": 10345,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -44,6 +45,7 @@
       "clarify",
       "delegate_task",
       "execute_code",
+      "manage_connections",
       "memory",
       "patch",
       "read_file",
@@ -67,7 +69,7 @@
       "stable": 1651,
       "volatile": 1267
     },
-    "tool_tokens": 9446,
+    "tool_tokens": 10345,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -75,6 +77,7 @@
       "clarify",
       "delegate_task",
       "execute_code",
+      "manage_connections",
       "memory",
       "patch",
       "read_file",
@@ -98,7 +101,7 @@
       "stable": 2424,
       "volatile": 1265
     },
-    "tool_tokens": 9526,
+    "tool_tokens": 10425,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -106,6 +109,7 @@
       "clarify",
       "delegate_task",
       "execute_code",
+      "manage_connections",
       "memory",
       "patch",
       "read_file",
@@ -129,7 +133,7 @@
       "stable": 1229,
       "volatile": 1269
     },
-    "tool_tokens": 9446,
+    "tool_tokens": 10345,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -137,6 +141,7 @@
       "clarify",
       "delegate_task",
       "execute_code",
+      "manage_connections",
       "memory",
       "patch",
       "read_file",
@@ -160,7 +165,7 @@
       "stable": 1023,
       "volatile": 1269
     },
-    "tool_tokens": 9446,
+    "tool_tokens": 10345,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -168,6 +173,7 @@
       "clarify",
       "delegate_task",
       "execute_code",
+      "manage_connections",
       "memory",
       "patch",
       "read_file",
@@ -191,7 +197,7 @@
       "stable": 1558,
       "volatile": 1269
     },
-    "tool_tokens": 10101,
+    "tool_tokens": 11001,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -199,6 +205,7 @@
       "clarify",
       "delegate_task",
       "execute_code",
+      "manage_connections",
       "memory",
       "patch",
       "react_to_message",
@@ -223,7 +230,7 @@
       "stable": 1249,
       "volatile": 1269
     },
-    "tool_tokens": 9446,
+    "tool_tokens": 10345,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -231,6 +238,7 @@
       "clarify",
       "delegate_task",
       "execute_code",
+      "manage_connections",
       "memory",
       "patch",
       "read_file",
@@ -254,7 +262,7 @@
       "stable": 1335,
       "volatile": 1270
     },
-    "tool_tokens": 9446,
+    "tool_tokens": 10345,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -262,6 +270,7 @@
       "clarify",
       "delegate_task",
       "execute_code",
+      "manage_connections",
       "memory",
       "patch",
       "read_file",

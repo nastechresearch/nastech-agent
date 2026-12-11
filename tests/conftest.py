@@ -456,11 +456,6 @@ def _hermetic_environment(tmp_path, tmp_path_factory, monkeypatch):
     secret_scope_mod = sys.modules.get("agent.secret_scope")
     if secret_scope_mod is not None and hasattr(secret_scope_mod, "_MULTIPLEX_ACTIVE"):
         monkeypatch.setattr(secret_scope_mod, "_MULTIPLEX_ACTIVE", False)
-    if secret_scope_mod is not None and hasattr(secret_scope_mod, "_MULTIPLEX_CONTEXT"):
-        # The contextvar half of the latch survives monkeypatch teardown: a
-        # routed request can set it inside the ASGI task context and poison
-        # later single-profile tests in the same file.
-        secret_scope_mod._MULTIPLEX_CONTEXT.set(False)
     if secret_scope_mod is not None and hasattr(secret_scope_mod, "_AUTO_PINNED_HOME"):
         monkeypatch.setattr(secret_scope_mod, "_AUTO_PINNED_HOME", None)
     launch_policy_mod = sys.modules.get("tui_gateway.launch_profile_policy")
@@ -548,6 +543,19 @@ def _reset_foreground_exit_fence():
     yield
     if (fg := sys.modules.get("terminal_backends.environment_foreground")) is not None:
         fg._exit_fenced = False
+
+
+@pytest.fixture(autouse=True)
+def _drop_leaked_skills_hub_path_pins():
+    """Unpin ``tools.skills_hub`` path names (``SKILLS_DIR``, ``LOCK_FILE``, ...) before each test.
+
+    They resolve live via module ``__getattr__``; ``monkeypatch.setattr`` "restores" the value it
+    read as a real attribute, pinning every later test in a pooled process to that test's home.
+    Runs at setup because monkeypatch undoes after any autouse teardown here.
+    """
+    if (hub := sys.modules.get("tools.skills_hub")) is not None:
+        for name in hub._DYNAMIC_PATH_RESOLVERS:
+            hub.__dict__.pop(name, None)
 
 
 @pytest.fixture(autouse=True)

@@ -114,6 +114,10 @@ on:
         description: 'Stable only: smoke the staged per-arch MSIX packages in the win32-bundle call, beside assembly, instead of after each per-arch build.'
         type: boolean
         default: false
+      skip-archive-inputs:
+        description: 'Skip scripts.ci.archive_inputs during validate when the caller already archived pinned inputs once.'
+        type: boolean
+        default: false
     outputs:
       darwin-arm64-receipt-url:
         value: ${{ jobs.stage-receipt-darwin-arm64.outputs.receipt-url }}
@@ -127,18 +131,15 @@ on:
       win32-bundle-receipt-sha256:
         value: ${{ jobs.assemble-win32-bundle.outputs.receipt-sha256 }}
         description: Digest of the win32-bundle stable receipt
-      linux-x64-staged:
-        value: ${{ jobs.build-linux-x64.outputs.staged == 'success' && 'true' || 'false' }}
-        description: True when build-linux-x64 staged its AppImage and feed input to the tag archive
-      linux-x64-smoke-passed:
-        value: ${{ jobs.smoke-linux-x64.outputs.smoke-passed == 'true' && 'true' || 'false' }}
-        description: Positive diagnostic Linux x64 install-and-chat smoke verdict
-      linux-arm64-staged:
-        value: ${{ jobs.build-linux-arm64.outputs.staged == 'success' && 'true' || 'false' }}
-        description: True when build-linux-arm64 staged its AppImage and feed input to the tag archive
-      linux-arm64-smoke-passed:
-        value: ${{ jobs.smoke-linux-arm64.outputs.smoke-passed == 'true' && 'true' || 'false' }}
-        description: Positive diagnostic Linux arm64 install-and-chat smoke verdict
+      public-base:
+        value: ${{ jobs.validate.outputs.public-base }}
+        description: Public R2 base URL resolved by validate
+      public-root:
+        value: ${{ jobs.validate.outputs.public-root }}
+        description: Public R2 root URL resolved by validate
+      legacy-commit-build:
+        value: ${{ jobs.validate.outputs.legacy-commit-build }}
+        description: True when a commit claim built a pre-contract tree through the tagless path
   workflow_dispatch:
     inputs:
       tag:
@@ -225,9 +226,7 @@ env:
   # scripts/releases/ghpages.py commits records to this repository tree and
   # Deploy Site publishes them.
   RELEASE_CHANNEL_STORE: github
-  # The handoff plane (each leg's packages, blockmaps and receipts) uses the
-  # default R2 store. A GitHub-Releases handoff 404s on asset upload and leaves
-  # releases with zero assets.
+  RELEASE_HANDOFF_STORE: github
   RELEASE_CLAIM_TAG: ${{ inputs.claim-tag }}
   RELEASE_CLAIM_OBJECT: ${{ inputs.claim-object }}
 
@@ -318,7 +317,7 @@ jobs:
         # Runner Python is intentional: the toolchain's upstream may be gone.
         # Same checkout contract the standalone archive job had: the tag ref
         # for tag builds, the dispatch head for commit builds.
-        if: inputs.disposable_run == '' && inputs.disposable_channel == '' && (inputs.release-phase == '' || inputs.release-phase == 'candidate')
+        if: inputs.skip-archive-inputs != true && inputs.disposable_run == '' && inputs.disposable_channel == '' && (inputs.release-phase == '' || inputs.release-phase == 'candidate')
         env:
           CLOUDFLARE_R2_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
           CLOUDFLARE_R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
@@ -547,10 +546,40 @@ jobs:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
           ref: ${{ needs.validate.outputs.sha }}
-          fetch-depth: ${{ (inputs.build_commit != '' || needs.validate.outputs.channel-build != '') && 1 || 0 }}
+          # Only the admitted commit is checked out; required release tag refs are
+          # shallow-fetched explicitly below without moving HEAD.
+          fetch-depth: 1
           filter: blob:none
-          fetch-tags: ${{ inputs.build_commit == '' && needs.validate.outputs.channel-build == '' }}
+          fetch-tags: false
           persist-credentials: false
+
+      - name: Fetch admitted release tag ref
+        if: >-
+          inputs.build_commit == ''
+          && needs.validate.outputs.channel-build == ''
+          && (inputs.claim-tag != '' || (inputs.tag != '' && inputs.release-phase == ''))
+        shell: bash
+        env:
+          RELEASE_CLAIM_TAG: ${{ inputs.claim-tag }}
+          RELEASE_CLAIM_OBJECT: ${{ inputs.claim-object }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_PHASE: ${{ inputs.release-phase }}
+          ADMITTED_SHA: ${{ needs.validate.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\r\n')
+          fetch_tag() {
+            git -c "http.${GITHUB_SERVER_URL}/.extraheader=AUTHORIZATION: basic ${auth}" \
+              fetch --no-tags --depth=1 --filter=blob:none -- origin "+refs/tags/$1:refs/tags/$1"
+          }
+          if [ -n "$RELEASE_CLAIM_TAG" ]; then
+            fetch_tag "$RELEASE_CLAIM_TAG"
+            test "$(git rev-parse "refs/tags/${RELEASE_CLAIM_TAG}")" = "$RELEASE_CLAIM_OBJECT"
+          fi
+          if [ -n "$RELEASE_TAG" ] && [ -z "$RELEASE_PHASE" ] && [ "$RELEASE_TAG" != "$RELEASE_CLAIM_TAG" ]; then
+            fetch_tag "$RELEASE_TAG"
+          fi
+          test "$(git rev-parse HEAD)" = "$ADMITTED_SHA"
 
       - name: Check out trusted channel controller
         if: needs.validate.outputs.channel-build != ''
@@ -734,7 +763,12 @@ jobs:
           # A canary candidate (the Stable Release pipeline in canary mode) builds the Store package
           # like any candidate; only the legacy direct canary dispatch leaves it out.
           if ($env:SKIP_STORE -ne 'true' -and -not $env:CHANNEL_BUILD -and -not $env:NASTECH_BUILD_COMMIT -and ($env:RELEASE_PHASE -eq 'candidate' -or $env:NASTECH_PAYLOAD_TAG -notlike "canary.*")) {
-              python scripts/bundles/desktop.py --prepared "$env:RUNNER_TEMP/desktop-job/prepared.json" --variant store
+              $storeArgs = @('--prepared', "$env:RUNNER_TEMP/desktop-job/prepared.json", '--variant', 'store')
+              # Older maintenance commits predate --reuse-built-assets; fall back cleanly.
+              if ($builtShared -and (python scripts/bundles/desktop.py --help 2>&1 | Select-String -Quiet -- '--reuse-built-assets')) {
+                  $storeArgs += '--reuse-built-assets'
+              }
+              python scripts/bundles/desktop.py @storeArgs
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
@@ -1167,12 +1201,40 @@ jobs:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
           ref: ${{ needs.validate.outputs.sha }}
-          # Channel/commit builds derive versions from the request/env, not
-          # git tags; tag builds need tags for the canary MSIX number.
-          fetch-depth: ${{ (inputs.build_commit != '' || needs.validate.outputs.channel-build != '') && 1 || 0 }}
+          # Only the admitted commit is checked out; required release tag refs are
+          # shallow-fetched explicitly below without moving HEAD.
+          fetch-depth: 1
           filter: blob:none
-          fetch-tags: ${{ inputs.build_commit == '' && needs.validate.outputs.channel-build == '' }}
+          fetch-tags: false
           persist-credentials: false
+
+      - name: Fetch admitted release tag ref
+        if: >-
+          inputs.build_commit == ''
+          && needs.validate.outputs.channel-build == ''
+          && (inputs.claim-tag != '' || (inputs.tag != '' && inputs.release-phase == ''))
+        shell: bash
+        env:
+          RELEASE_CLAIM_TAG: ${{ inputs.claim-tag }}
+          RELEASE_CLAIM_OBJECT: ${{ inputs.claim-object }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_PHASE: ${{ inputs.release-phase }}
+          ADMITTED_SHA: ${{ needs.validate.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\r\n')
+          fetch_tag() {
+            git -c "http.${GITHUB_SERVER_URL}/.extraheader=AUTHORIZATION: basic ${auth}" \
+              fetch --no-tags --depth=1 --filter=blob:none -- origin "+refs/tags/$1:refs/tags/$1"
+          }
+          if [ -n "$RELEASE_CLAIM_TAG" ]; then
+            fetch_tag "$RELEASE_CLAIM_TAG"
+            test "$(git rev-parse "refs/tags/${RELEASE_CLAIM_TAG}")" = "$RELEASE_CLAIM_OBJECT"
+          fi
+          if [ -n "$RELEASE_TAG" ] && [ -z "$RELEASE_PHASE" ] && [ "$RELEASE_TAG" != "$RELEASE_CLAIM_TAG" ]; then
+            fetch_tag "$RELEASE_TAG"
+          fi
+          test "$(git rev-parse HEAD)" = "$ADMITTED_SHA"
 
       - name: Check out trusted channel controller
         # Release candidates take the notarization preflight from here too: the
@@ -1893,6 +1955,7 @@ jobs:
     # row marked ``signed: false`` that is still provenance-bound by its stamp.
     if: >-
       !cancelled() && inputs.release-phase == 'candidate'
+      && inputs.skip-signed != true
       && needs.validate.result == 'success' && needs.validate.outputs.sha != ''
       && needs.validate.outputs.darwin-arm64 == 'true'
       && needs.build-darwin-arm64.result == 'success'
@@ -1933,7 +1996,7 @@ jobs:
       && (inputs.release-phase != 'candidate' || needs.stage-receipt-darwin-arm64.result == 'success')
       && (inputs.release-phase == '' || inputs.release-phase == 'candidate')
       && (inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != '')
-      && inputs.skip-tests != true
+      && inputs.skip-tests != true && inputs.skip-smoke != true
     permissions:
       contents: read
     strategy:
@@ -1971,7 +2034,7 @@ jobs:
            && (needs.validate.outputs.win32-x64 != 'true' || needs.build-win32-x64.result == 'success')))
       && (inputs.release-phase == '' || inputs.release-phase == 'candidate')
       && (inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != '')
-      && inputs.skip-tests != true
+      && inputs.skip-tests != true && inputs.skip-smoke != true
       && inputs.skip-signed != true
     permissions:
       contents: read
@@ -2003,7 +2066,7 @@ jobs:
            && (needs.validate.outputs.win32-arm64 != 'true' || needs.build-win32-arm64.result == 'success')))
       && (inputs.release-phase == '' || inputs.release-phase == 'candidate')
       && (inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != '')
-      && inputs.skip-tests != true
+      && inputs.skip-tests != true && inputs.skip-smoke != true
       && inputs.skip-signed != true
     permissions:
       contents: read
@@ -2610,6 +2673,7 @@ jobs:
     outputs:
       commit-artifact-id: ${{ steps.commit_artifact.outputs.artifact-id }}
     env:
+      GH_TOKEN: ${{ github.token }}
       NASTECH_PAYLOAD_TAG: ${{ inputs.tag }}
       NASTECH_ARCHIVE_TAG: ${{ needs.validate.outputs.archive-tag }}
       NASTECH_BUILD_COMMIT: ${{ (inputs.build_commit != '' && needs.validate.outputs.channel-build == '' && needs.validate.outputs.sha) || (inputs.release-phase == 'candidate' && startsWith(inputs.tag, 'commit.') && needs.validate.outputs.sha) || '' }}
@@ -2932,9 +2996,7 @@ jobs:
         smoke-darwin-arm64,
         smoke-win32-arm64,
         smoke-win32-x64,
-        termux-deb,
-        stable-publish,
-        stable-store
+        termux-deb
       ]
     runs-on: ubuntu-latest
     steps:
@@ -2946,6 +3008,7 @@ jobs:
           RELEASE_NEEDS: ${{ toJSON(needs) }}
           RELEASE_PHASE: ${{ inputs.release-phase }}
           SKIP_TESTS: ${{ inputs.skip-tests }}
+          SKIP_SMOKE: ${{ inputs.skip-smoke }}
           SKIP_SIGNED: ${{ inputs.skip-signed }}
           WINDOWS_SMOKES_WITH_BUNDLE: ${{ inputs.windows-smokes-with-bundle }}
         run: |
@@ -2957,7 +3020,8 @@ jobs:
           outputs = needs['validate'].get('outputs', {})
           selected = {group: outputs.get(group) == 'true' for group in JOB_GROUPS}
           require_success(needs, phase_jobs(selected, os.environ['RELEASE_PHASE'],
-                                            skip_tests=os.environ['SKIP_TESTS'] == 'true',
+                                            skip_tests=(os.environ['SKIP_TESTS'] == 'true'
+                                                        or os.environ.get('SKIP_SMOKE') == 'true'),
                                             skip_signed=os.environ['SKIP_SIGNED'] == 'true',
                                             windows_smokes_with_bundle=os.environ.get('WINDOWS_SMOKES_WITH_BUNDLE') == 'true'))
           PY

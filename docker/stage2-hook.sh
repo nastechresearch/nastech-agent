@@ -17,11 +17,30 @@
 
 set -eu
 
+# This hook runs as root: resolve its own commands from system directories
+# only, never from the inherited PATH. Commands run as nastech get the inherited
+# PATH back, with the nastech user's ~/.local/bin right after the venv bin, and resolve
+# their command name after the drop.
+nastech_path=":${PATH:-/opt/nastech/bin:/opt/nastech/.venv/bin:/usr/local/bin:/usr/bin:/bin}:"
+case "$nastech_path" in
+    *:/opt/data/.local/bin:*) ;;
+    *:/opt/nastech/.venv/bin:*)
+        nastech_path="${nastech_path%%:/opt/nastech/.venv/bin:*}:/opt/nastech/.venv/bin:/opt/data/.local/bin:${nastech_path#*:/opt/nastech/.venv/bin:}" ;;
+    *) nastech_path=":/opt/data/.local/bin$nastech_path" ;;
+esac
+nastech_path="${nastech_path#:}"
+nastech_path="${nastech_path%:}"
+PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
 NASTECH_HOME="${NASTECH_HOME:-/opt/data}"
 INSTALL_DIR="/opt/nastech"
 
-# Drop to nastech via s6-setuidgid, but skip it when already non-root.
-as_nastech() { [ "$(id -u)" = 0 ] || { "$@"; return; }; s6-setuidgid nastech "$@"; }
+# Run "$@" as nastech: the drop tool by absolute path, the command looked up after the drop
+# and run by /bin/sh as given (env alone would read a leading word containing "=" as a variable).
+drop_to_nastech() { /command/s6-setuidgid nastech /usr/bin/env PATH="$nastech_path" /bin/sh -c 'exec "$@"' sh "$@"; }
+# drop_to_nastech, but skip the drop when already non-root.
+as_nastech() { [ "$(/usr/bin/id -u)" = 0 ] || { (PATH="$nastech_path"; exec "$@"); return; }; drop_to_nastech "$@"; }
 
 # --- Reject the unsupported `docker run --user <uid>:<gid>` start ---
 # Detect the case where the container was launched with `--user` pinned to an
@@ -46,8 +65,8 @@ as_nastech() { [ "$(id -u)" = 0 ] || { "$@"; return; }; s6-setuidgid nastech "$@
 # `id -u nastech` is the unremapped build UID (10000) because no root-only remap
 # could run. root starts (id -u = 0) and the normal supervised drop to the
 # nastech UID are both unaffected.
-cur_uid="$(id -u)"
-if [ "$cur_uid" != 0 ] && [ "$cur_uid" != "$(id -u nastech)" ]; then
+cur_uid="$(/usr/bin/id -u)"
+if [ "$cur_uid" != 0 ] && [ "$cur_uid" != "$(/usr/bin/id -u nastech)" ]; then
     cat >&2 <<EOF
 [stage2] ERROR: container started with --user $cur_uid (an arbitrary, non-nastech UID).
 
@@ -147,11 +166,11 @@ remap_nastech_uid() {
 # and the boot forever) is removed and the walk runs.
 UID_REMAP_MARKER=".nastech-uid-remap"
 BUILD_UID=$(cat /etc/nastech/build-uid 2>/dev/null) || BUILD_UID=""
-validate_uid_gid "$BUILD_UID" || BUILD_UID=$(id -u nastech)  # read before any remap below
+validate_uid_gid "$BUILD_UID" || BUILD_UID=$(/usr/bin/id -u nastech)  # read before any remap below
 
 reown_build_uid_files() {
     home=$(getent passwd nastech | cut -d: -f6)
-    uid=$(id -u nastech)
+    uid=$(/usr/bin/id -u nastech)
     [ -n "$home" ] && [ -d "$home" ] && [ ! -L "$home" ] || return 0
     marker="$home/$UID_REMAP_MARKER"
     recorded=""
@@ -177,12 +196,12 @@ reown_build_uid_files() {
     fi
 }
 
-if [ -n "${NASTECH_UID:-}" ] && validate_uid_gid "$NASTECH_UID" && [ "$NASTECH_UID" != "$(id -u nastech)" ]; then
+if [ -n "${NASTECH_UID:-}" ] && validate_uid_gid "$NASTECH_UID" && [ "$NASTECH_UID" != "$(/usr/bin/id -u nastech)" ]; then
     echo "[stage2] Changing nastech UID to $NASTECH_UID"
     remap_nastech_uid "$NASTECH_UID"
 fi
 reown_build_uid_files
-if [ -n "${NASTECH_GID:-}" ] && validate_uid_gid "$NASTECH_GID" && [ "$NASTECH_GID" != "$(id -g nastech)" ]; then
+if [ -n "${NASTECH_GID:-}" ] && validate_uid_gid "$NASTECH_GID" && [ "$NASTECH_GID" != "$(/usr/bin/id -g nastech)" ]; then
     echo "[stage2] Changing nastech GID to $NASTECH_GID"
     # -o allows non-unique GID (e.g. macOS GID 20 "staff" may already
     # exist as "dialout" in the Debian-based container image).
@@ -223,7 +242,7 @@ for sock in /var/run/docker.sock /run/docker.sock; do
     sock_gid=$(stat -c '%g' "$sock" 2>/dev/null) || continue
     [ -n "$sock_gid" ] || continue
     # Already a member? Nothing to do.
-    if id -G nastech 2>/dev/null | tr ' ' '\n' | grep -qx "$sock_gid"; then
+    if /usr/bin/id -G nastech 2>/dev/null | tr ' ' '\n' | grep -qx "$sock_gid"; then
         echo "[stage2] nastech already in group $sock_gid for $sock"
         break
     fi
@@ -254,7 +273,7 @@ done
 #
 # The canonical list of nastech-owned subdirs is the same one the s6-setuidgid
 # mkdir -p block below seeds. Keep them in sync if the seed list changes.
-actual_nastech_uid=$(id -u nastech)
+actual_nastech_uid=$(/usr/bin/id -u nastech)
 
 path_has_symlink_component() {
     path="$1"
@@ -701,7 +720,7 @@ fi
 # dotenv parser and precedence as at boot: container env, $NASTECH_HOME/.env, managed .env), never
 # by a second grammar here. If it cannot be decided, nothing is migrated: the agent still decides
 # at boot, and a file-mode migration simply waits for the next boot.
-_config_backend=$(s6-setuidgid nastech "$INSTALL_DIR/.venv/bin/python" -c '
+_config_backend=$(drop_to_nastech "$INSTALL_DIR/.venv/bin/python" -c '
 import sys
 from pathlib import Path
 from nastech_cli.env_loader import selected_config_backend_name
@@ -712,7 +731,7 @@ if [ "$_config_backend" = "remote" ]; then
 elif [ -z "$_config_backend" ]; then
     echo "[stage2] Warning: could not determine the config backend; skipping docker_config_migrate.py"
 elif [ -f "$NASTECH_HOME/config.yaml" ]; then
-    s6-setuidgid nastech "$INSTALL_DIR/.venv/bin/python" "$INSTALL_DIR/scripts/docker_config_migrate.py" \
+    drop_to_nastech "$INSTALL_DIR/.venv/bin/python" "$INSTALL_DIR/scripts/docker_config_migrate.py" \
         || echo "[stage2] Warning: docker_config_migrate.py failed; continuing"
 fi
 
@@ -731,7 +750,7 @@ fi
 # container has none; every service starts after this, and a lease still held (a `docker exec`
 # racing boot) keeps its generation as always. A volume that a day of rebuilds filled is reclaimed
 # by the next restart instead of a day later.
-s6-setuidgid nastech "$INSTALL_DIR/.venv/bin/python" -c '
+drop_to_nastech "$INSTALL_DIR/.venv/bin/python" -c '
 from pathlib import Path
 from nastech_cli.runtime_state import collect_generations
 from pm.environments import install_state_dir
@@ -753,7 +772,7 @@ print("[stage2] collected", len(removed), "unused dependency generations")
 if [ "$_config_backend" = "remote" ]; then
     echo "[stage2] NASTECH_CONFIG_BACKEND=remote: skipping default plugins preflight"
 else
-    s6-setuidgid nastech "$INSTALL_DIR/.venv/bin/python" -m nastech_cli.default_plugins ensure \
+    drop_to_nastech "$INSTALL_DIR/.venv/bin/python" -m nastech_cli.default_plugins ensure \
         --json --timeout 300 \
         || echo "[stage2] Warning: default plugins not settled; continuing"
 fi
@@ -798,7 +817,7 @@ if [ -f "$NASTECH_HOME/auth.json" ] && [ -n "${NASTECH_AUTH_JSON_REBOOTSTRAP:-}"
     if refuse_symlinked_path "reseed" "$NASTECH_HOME/auth.json"; then
         :
     else
-        s6-setuidgid nastech "$INSTALL_DIR/.venv/bin/python" \
+        drop_to_nastech "$INSTALL_DIR/.venv/bin/python" \
             "$INSTALL_DIR/scripts/docker_rebootstrap_nastech_session.py" \
             "$NASTECH_HOME/auth.json" \
             || echo "[stage2] Warning: docker_rebootstrap_nastech_session.py failed; continuing"

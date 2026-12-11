@@ -16,8 +16,8 @@ noticed. One implementation, imported by both the fast path and the module
 constants, makes that drift structurally impossible; the parity guard test
 would have caught eb4040242 the day it landed.
 
-``nastech_cli/config.py``'s ``get_container_exec_info()`` reads the same
-``.container-mode`` file; keep the file-format assumptions here and there in
+``nastech_cli/main_container.py`` parses the same ``.container-mode`` file (and the module's root-owned
+copy at :data:`ROOT_CONTAINER_MODE`); keep the file-format assumptions here and there in
 sync (this module deliberately only PROBES existence/typos cheaply and errs
 toward the slow path, which then does the authoritative parse).
 """
@@ -29,6 +29,7 @@ import sys
 import zipimport
 
 __all__ = [
+    "ROOT_CONTAINER_MODE",
     "active_profile_may_override_home",
     "container_mode_may_be_active",
     "ensure_project_root_on_path",
@@ -145,6 +146,12 @@ def _resolved_home() -> str:
     return os.environ.get("NASTECH_HOME", "").strip() or _default_home()
 
 
+# The NixOS module's root-owned copy of the routing file (``environment.etc``), outside every container
+# mount. For the module's home (its ``nastech_home=`` line) and that home's profiles it alone decides container
+# routing; other homes still read their own ``.container-mode``. Here its presence only means "may route".
+ROOT_CONTAINER_MODE = "/etc/nastech/container-mode"
+
+
 def container_mode_may_be_active() -> bool:
     """Conservative probe for NixOS container-mode routing.
 
@@ -154,6 +161,8 @@ def container_mode_may_be_active() -> bool:
     """
     if os.environ.get("NASTECH_DEV") == "1" or is_container_startup_environment():
         return False
+    if os.path.lexists(ROOT_CONTAINER_MODE):
+        return True
     nastech_home = os.environ.get("NASTECH_HOME", "").strip()
     if nastech_home:
         if os.path.exists(os.path.join(nastech_home, ".container-mode")):

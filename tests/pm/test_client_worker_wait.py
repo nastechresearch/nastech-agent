@@ -27,7 +27,7 @@ def test_request_tolerates_slow_worker_exit_after_result(tmp_path, monkeypatch):
 
     from pm import client
 
-    monkeypatch.setattr(client, "_worker_command", lambda spec, arguments, worker_path, environment, launch=None: [sys.executable, "-I", str(worker)])
+    monkeypatch.setattr(client, "_worker_command", lambda spec, arguments, worker_path, environment: [sys.executable, "-I", str(worker)])
     monkeypatch.setattr(client, "runtime_environment", lambda: None)
     monkeypatch.setattr("pm.registry.package_definitions", lambda names: [])
 

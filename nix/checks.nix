@@ -767,6 +767,15 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
             execOf = name: units.${name}.serviceConfig.ExecStart;
             activation = cfg.system.activationScripts."nastech-agent-setup".text;
 
+            # Container mode installs a regular root:root copy of the routing
+            # file under /etc, outside every container mount; without
+            # container mode there is none.
+            containerModeEtc =
+              (evalNixosModule {
+                enable = true;
+                container.enable = true;
+              }).config.environment.etc."nastech/container-mode" or null;
+
             failures =
               lib.optional (names != [
                 "nastech-agent"
@@ -783,7 +792,17 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
               ) "gateway and backend must share one NASTECH_HOME"
               ++ lib.optional (
                 !lib.hasInfix "/var/lib/nastech/.nastech/SOUL.md" activation
-              ) "nastechHomeFiles must install into NASTECH_HOME";
+              ) "nastechHomeFiles must install into NASTECH_HOME"
+              ++ lib.optional (
+                containerModeEtc == null
+                || containerModeEtc.mode != "0644"
+                || containerModeEtc.user != "+0"
+                || !lib.hasInfix "container_name=nastech-agent" containerModeEtc.text
+                || !lib.hasInfix "\nnastech_home=/var/lib/nastech/.nastech\n" containerModeEtc.text
+              ) "container mode must install a 0644 root copy of the routing file, naming nastech_home, at /etc/nastech/container-mode"
+              ++ lib.optional (
+                cfg.environment.etc ? "nastech/container-mode"
+              ) "without container mode there must be no /etc/nastech/container-mode";
 
             # You cannot use container mode and the backend together. The
             # module says so with an assertion. Without the assertion it

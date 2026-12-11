@@ -31,6 +31,7 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   'nastech.desktop.portalArtwork.v1',
   'nastech.desktop.portalDensity.v1',
   'nastech.desktop.portalReadingWidth.v1',
+  'nastech.desktop.portalSidebarStyle.v1',
   'nastech.desktop.textDirection',
   'nastech.desktop.translucency.v2',
   'nastech.desktop.user-bubble-transparency.v1',

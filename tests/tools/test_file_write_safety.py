@@ -1283,3 +1283,24 @@ class TestPseudoFilesystemWriteGuard:
     @pytest.mark.parametrize("path", ("/dev/shmx", "/dev/shm/../null", "//dev/shm/../../dev/sda", "/dev/mqueue/q"))
     def test_the_dev_shm_exemption_covers_nothing_else(self, path):
         assert _is_write_denied(path)
+
+
+def test_config_refusal_names_the_cli_not_a_path_to_edit(tmp_path):
+    """The refusal sends the agent to `nastech config set`, not to editing the file it was just
+    refused, and names no ~/.nastech path, which is not where the profile is on Windows (#150443)."""
+    import tools.file_tools_write_guards as ft
+    from nastech_constants import reset_nastech_home_override, set_nastech_home_override
+
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "config.yaml").write_text("approvals:\n  mode: manual\n", encoding="utf-8")
+    tok = set_nastech_home_override(str(home))
+    try:
+        err = ft._check_sensitive_path(str(home / "config.yaml"), "default")
+    finally:
+        reset_nastech_home_override(tok)
+    assert err is not None and "Refusing to write to Nastech config file" in err
+    assert "nastech config set <key> <value>" in err
+    assert "nastech config path" in err
+    assert "~/.nastech" not in err
+    assert "directly" not in err

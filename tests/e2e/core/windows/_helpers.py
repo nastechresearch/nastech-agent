@@ -226,20 +226,14 @@ def persisted_messages(home: WinHome) -> list[sqlite3.Row]:
 # Processes -------------------------------------------------------------------
 
 
-def wait_until(pred: Callable[[], Any], timeout: float, what: str, interval: float = 0.1,
-               evidence: Callable[[], Any] | None = None) -> Any:
+def wait_until(pred: Callable[[], Any], timeout: float, what: str, interval: float = 0.1) -> Any:
     deadline = time.monotonic() + timeout
-    polls = 0
     while True:
-        polls += 1
         value = pred()
         if value:
             return value
         if time.monotonic() >= deadline:
-            message = f"timed out after {timeout}s waiting for {what} ({polls} polls)"
-            if evidence is not None:
-                message += f"\ncaller evidence: {evidence()}"
-            raise AssertionError(message)
+            raise AssertionError(f"timed out after {timeout}s waiting for {what}")
         time.sleep(interval)
 
 

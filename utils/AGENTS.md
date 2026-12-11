@@ -38,6 +38,7 @@ Code that fails a test has an owner elsewhere:
 | Nastech home and paths | `nastech_constants.py` |
 | Host facts, executable lookup | `nastech_platform/` |
 | Secrets and credentials | `agent/secret_scope.py` |
+| `.env` file contents, process-global env names, the process's own home | `nastech_cli/profile_env.py` |
 | Config reads and writes | `nastech_cli/config.py`, `nastech_cli/config_backend.py` |
 | YAML parsing policy | `nastech_yaml.py` |
 

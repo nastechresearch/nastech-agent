@@ -54,11 +54,12 @@ def discard_unpublished_vault_key(ref: Optional[dict]) -> None:
 def prepare_imported_tree(staged: Path) -> None:
     """Make an extracted ``nastech profile import`` tree safe to publish; runs on the staging tree."""
     from nastech_cli.config_backend import drop_other_access
-    from nastech_cli.home_data_layout import PM_RUNTIME_ROOT_DIRS
-    # Remove foreign runtime state before publishing, including file-shaped roots.
+    from nastech_cli.home_data_layout import PM_RUNTIME_ROOT_DIRS, is_proxy_token_path
+    # Remove foreign runtime state before publishing, including file-shaped roots, and a proxy token
+    # (published or staging): `nastech proxy start` would reuse a token the archive chose.
     # A failed removal must abort import rather than install a stale PM selection.
     for child in staged.iterdir():
-        if child.name in PM_RUNTIME_ROOT_DIRS:
+        if child.name in PM_RUNTIME_ROOT_DIRS or is_proxy_token_path((child.name,)):
             if child.is_dir() and not child.is_symlink():
                 shutil.rmtree(child)
             else:

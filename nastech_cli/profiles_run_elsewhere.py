@@ -24,7 +24,7 @@ load no env file and no secret source from it: ``load_nastech_dotenv`` (run at t
 config-backend selector from them and resolves none of its ``secrets:`` sources, and a host that
 serves the profile resolves none of them either (``hydrate_profile_secret_sources``). Code that
 asks for one value later gets none from the home either: the ``.env`` tokenizer
-(``agent.secret_scope.load_env_file``, behind ``nastech_cli.config.load_env`` / ``get_env_value``,
+(``nastech_cli.profile_env.load_env_file``, behind ``nastech_cli.config.load_env`` / ``get_env_value``,
 the credential pool's seeding and the secret scope a host builds for a profile) reads an env file
 in a marked home as empty and does not open it. Nastech's own ``.env`` writers still write there, so
 a key the user saves through the marking plugin's host process lands in the file. The marking

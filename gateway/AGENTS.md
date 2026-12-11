@@ -214,7 +214,7 @@ gateway under the backend, and do NOT "fix" update locks by widening the tree-ki
   set and cleared at the single writer (`_update_platform_runtime_status`) on the connect path.
 - **One launch-home identity.** "Does this task serve a routed profile?" compares the override
   with `nastech_constants.get_routing_process_nastech_home()` (`agent/secret_scope.py::
-  serves_routed_profile` and `_is_process_home`, `terminal_backends/local.py::_is_routed_home`,
+  serves_routed_profile`, `nastech_cli/profile_env.py::is_process_home`, `terminal_backends/local.py::_is_routed_home`,
   `nastech_cli/env_loader.py::_process_nastech_home`), never with `os.environ["NASTECH_HOME"]` read
   live: an embedding host that mirrors the served profile into the env var per turn (Nastech
   WebUI) pins its own home with `pin_process_nastech_home()`, and without a pin the resolver is

@@ -2,7 +2,7 @@
  "counts": {
   "http": {
    "keep-host-wide": 1,
-   "undecided": 370
+   "undecided": 372
   },
   "rpc": {
    "authority": 121,
@@ -308,6 +308,7 @@
   {"current_path": "nastech_cli.web_routers.models:set_model_assignment", "decision": "undecided", "handler": "POST /api/model/set", "kind": "http", "ref": ""},
   {"current_path": "nastech_cli.web_routers.actions:update_nastech", "decision": "undecided", "handler": "POST /api/nastech/update", "kind": "http", "ref": ""},
   {"current_path": "nastech_cli.web_routers.actions:cancel_nastech_update", "decision": "undecided", "handler": "POST /api/nastech/update/cancel", "kind": "http", "ref": ""},
+  {"current_path": "nastech_cli.web_routers.actions:set_nastech_update_channel", "decision": "undecided", "handler": "POST /api/nastech/update/channel", "kind": "http", "ref": ""},
   {"current_path": "nastech_cli.web_routers.ops:run_backup", "decision": "undecided", "handler": "POST /api/ops/backup", "kind": "http", "ref": ""},
   {"current_path": "nastech_cli.web_routers.ops:prune_checkpoints", "decision": "undecided", "handler": "POST /api/ops/checkpoints/prune", "kind": "http", "ref": ""},
   {"current_path": "nastech_cli.web_routers.status:run_config_migrate", "decision": "undecided", "handler": "POST /api/ops/config-migrate", "kind": "http", "ref": ""},
@@ -324,6 +325,7 @@
   {"current_path": "nastech_cli.web_routers.ops:approve_pairing", "decision": "undecided", "handler": "POST /api/pairing/approve", "kind": "http", "ref": ""},
   {"current_path": "nastech_cli.web_routers.ops:clear_pending_pairing", "decision": "undecided", "handler": "POST /api/pairing/clear-pending", "kind": "http", "ref": ""},
   {"current_path": "nastech_cli.web_routers.ops:revoke_pairing", "decision": "undecided", "handler": "POST /api/pairing/revoke", "kind": "http", "ref": ""},
+  {"current_path": "nastech_cli.web_routers.pool_claim:claim_pool_instance", "decision": "undecided", "handler": "POST /api/pool/claim", "kind": "http", "ref": ""},
   {"current_path": "nastech_cli.web_routers.profiles:create_profile_endpoint", "decision": "keep-host-wide", "handler": "POST /api/profiles", "kind": "http", "ref": ""},
   {"current_path": "nastech_cli.web_routers.profiles:set_active_profile_endpoint", "decision": "undecided", "handler": "POST /api/profiles/active", "kind": "http", "ref": ""},
   {"current_path": "nastech_cli.web_routers.profiles:import_profile_endpoint", "decision": "undecided", "handler": "POST /api/profiles/import", "kind": "http", "ref": ""},

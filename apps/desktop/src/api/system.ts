@@ -218,6 +218,19 @@ export function checkNastechUpdate(force = false, owner?: ResolvedOwner): Promis
     : nastechApi<BackendUpdateCheckResponse>({ ...profileScoped(), ...request })
 }
 
+/** Persist the connected source backend's update channel (`stable` | `canary` | `main`)
+ *  in its root config.yaml and return a fresh forced update check against that channel. */
+export function setNastechUpdateChannel(
+  channel: 'stable' | 'canary' | 'main',
+  owner?: ResolvedOwner
+): Promise<BackendUpdateCheckResponse> {
+  const request = { path: '/api/nastech/update/channel', method: 'POST', body: { channel } }
+
+  return owner
+    ? nastechApiAs<BackendUpdateCheckResponse>(owner, request)
+    : nastechApi<BackendUpdateCheckResponse>({ ...profileScoped(), ...request })
+}
+
 export function getActionStatus(
   name: string,
   lines = 200,
