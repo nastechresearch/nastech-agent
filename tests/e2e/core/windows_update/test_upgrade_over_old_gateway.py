@@ -6,8 +6,11 @@ it has that OLD gateway running and holding ``gateway.lock`` when ``nastech upda
 update must stop it, take the checkout to the new release, start the NEW gateway on that same
 lock, and leave every file the gateway needs usable by the same user without elevation:
 
-* ``base``: the release before the merge (``d04056d609b``, its first parent), installed with
-  ITS OWN ``install.ps1`` from the local origin, exactly what that user ran then.
+* ``base``: the release before the merge, installed with ITS OWN ``install.ps1`` from the
+  local origin, exactly what that user ran then.  On this fork that is the branded tree at
+  ``907460ad4`` — the parent of the first sync that carried the runtime merge (#157): the
+  upstream first parent (``d04056d609b``) is not a fork object, and its raw tree installs
+  ``hermes.exe``, not ``nastech.exe``.
 * ``nastech update`` to this checkout's HEAD (current main plus nothing but tests).
 
 Two journeys, one per file-level fixture, each on its own fresh profile:
@@ -43,8 +46,10 @@ from tests.fakes.fake_llm_provider import FakeLLMServer
 pytestmark = [pytest.mark.platforms("windows"), pytest.mark.integration,
               pytest.mark.live_system_guard_bypass, REQUIRES_OPT_IN]
 
-# The first parent of the #106742 merge (eb75627faf5): the last main before the unified runtime.
-PRE_RUNTIME_RELEASE = os.environ.get("NASTECH_E2E_W4_BASE", "d04056d609bb53530843a6c630493243b2ebdc24")
+# The last fork release before the unified runtime: parent of 764be87d0 (#157), the first
+# branded sync carrying the #106742 merge (eb75627faf5; its upstream first parent is
+# d04056d609bb, which this fork's squash history never contained).
+PRE_RUNTIME_RELEASE = os.environ.get("NASTECH_E2E_W4_BASE", "907460ad440e9b6367be7736378d9aca5b02e57e")
 _STATUS_LINE = re.compile(r"^.*[✓✗].*[Gg]ateway.*$", re.MULTILINE)
 _RESTART_FAILURE = re.compile(
     r"^.*(recovery failed|restart could not be verified|restart incomplete|not verified alive).*$", re.MULTILINE)
