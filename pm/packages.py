@@ -1025,11 +1025,17 @@ class Nodejs(_BionicDebArm, BinaryPackage, DebPackage):
         return self.main_bin_rel
 
     deb_package = "nodejs"
+    # Manual pin, like Python's: termux-main rotates its pool (only the
+    # current version is kept), so the version-templated URL 404s between
+    # rotations.  Name the version termux-main currently publishes.
+    _BIONIC_URL = (
+        "https://packages.termux.dev/apt/termux-main/pool/main/n/nodejs/"
+        "nodejs_26.14.0_aarch64.deb"
+    )
 
     def fetch_url(self, version: str, target: str) -> str:
         if target == "linux-arm64-bionic":
-            # termux's deb carries a -1 revision after the upstream version
-            return f"https://packages.termux.dev/apt/termux-main/pool/main/n/nodejs/nodejs_{version}-1_aarch64.deb"
+            return self._BIONIC_URL
         plat = _NODE_PLAT[target]
         ext = "zip" if target.startswith("win32") else "tar.xz"
         base = (
