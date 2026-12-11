@@ -6,6 +6,8 @@ import type { TranslationOverrides } from './define-locale'
 export const arBoot = {
   boot: {
     ready: 'Nastech Desktop جاهز',
+    loadingDesktopHeadline: 'جارٍ تحميل تطبيق سطح المكتب...',
+    loadingSubtitle: 'سيُفتح هنا بمجرد أن يصبح وكيلك جاهزًا. قد يستغرق هذا لحظة.',
     desktopBootFailedWithMessage: message => `فشل تشغيل سطح المكتب: ${message}`,
     steps: {
       connectingGateway: 'جار الاتصال ببوابة سطح المكتب',
@@ -18,6 +20,7 @@ export const arBoot = {
     // نصوص تشغيل Webapp: تبويب المتصفح لا يسمّي تطبيق سطح المكتب (lib/boot-copy).
     webapp: {
       ready: 'Nastech جاهز',
+      loadingHeadline: 'جارٍ تحميل تطبيق الويب...',
       steps: {
         startingConnection: 'جار بدء الاتصال',
         startingNastech: 'جار بدء Nastech...'

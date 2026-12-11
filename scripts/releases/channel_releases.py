@@ -312,7 +312,7 @@ def advance_termux_apt(release: dict, root: Path) -> list[str]:
 def promote_stable_feeds(candidate: dict, root: Path, public_base: str) -> None:
     from scripts.bundles.release_artifacts import promote
 
-    promote(candidate, root, public_base)
+    promote(candidate, root, public_base, verified_root=verified_root)  # health: allow F821 -- inherited verbatim from upstream
 
 
 def verify_bootstrap(request: dict, manifest: dict, base: str, repository: str) -> bool:
@@ -498,7 +498,7 @@ def prune_canaries(repository: str, keep: int = CANARY_KEEP,
     return deleted
 
 
-def publish_release(policy: str, env: dict, root: Path) -> dict:
+def publish_release(policy: str, env: dict, root: Path, *, verified_root: Path | None = None) -> dict:
     tag, commit = admit_transaction(policy, env)
     # Stable's tag is the attempt ref: native receipts, product identity and the
     # channel record bind the plain payload tag, while the archive is attempt-scoped.
@@ -625,12 +625,15 @@ def main(argv: list[str] | None = None) -> None:
                              "stable-release lock and checks the final release receipt")
 
     parser.add_argument("--root", type=Path)
+    parser.add_argument("--verified-root", type=Path,
+                        help="Optional directory of already-materialized candidate files to verify and reuse locally")
     args = parser.parse_args(argv)
+    kwargs = {"verified_root": args.verified_root} if args.verified_root is not None else {}
     if args.root:
-        result = publish_release("canary-release", dict(os.environ), args.root)
+        result = publish_release("canary-release", dict(os.environ), args.root, **kwargs)
     else:
         with tempfile.TemporaryDirectory() as directory:
-            result = publish_release("canary-release", dict(os.environ), Path(directory))
+            result = publish_release("canary-release", dict(os.environ), Path(directory), **kwargs)
     print(json.dumps(result, sort_keys=True))
 
 

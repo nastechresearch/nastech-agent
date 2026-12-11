@@ -19,8 +19,10 @@ def _relay_root() -> Path:
     """Install root shared by every profile (relay state is install-wide). Same formula as the
     writers (``bots/relay``, ``bots/dm_delivery``): both ends of the mailbox must agree for
     every NASTECH_HOME, including non-``profiles/`` subdirs of ``~/.nastech``."""
-    from bots.roster_probe import _default_home, _nastech_root
-    return _nastech_root(Path(_default_home()))
+    from bots.roster_probe import _default_home
+    home = Path(_default_home())
+    # Kept as text, like change_watcher._bot_relay_outbox_sig: profile_layout_root would move a `..` home off its folder.
+    return home.parent.parent if home.parent.name == "profiles" else home
 
 
 # Desktop deadline mirror; no retry runs here. The owner gateway retries a transiently failed

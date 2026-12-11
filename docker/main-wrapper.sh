@@ -24,11 +24,34 @@ if [ -z "${NASTECH_MAIN_WRAPPER_ENV_READY:-}" ] && \
    [ -z "${NASTECH_HOME:-}" ] && \
    [ -x /command/with-contenv ]; then
     export NASTECH_MAIN_WRAPPER_ENV_READY=1
-    exec /command/with-contenv sh "$0" "$@"
+    exec /command/with-contenv /bin/sh "$0" "$@"
 fi
 unset NASTECH_MAIN_WRAPPER_ENV_READY
 
-drop() { [ "$(id -u)" = 0 ] && set -- s6-setuidgid nastech "$@"; exec "$@"; }
+# This wrapper starts as root: resolve its own commands from system directories
+# only. The CMD gets the inherited PATH with the nastech user's ~/.local/bin
+# back after the venv bin and resolves its command name after the drop.
+nastech_path=":${PATH:-/opt/nastech/bin:/opt/nastech/.venv/bin:/usr/local/bin:/usr/bin:/bin}:"
+case "$nastech_path" in
+    *:/opt/data/.local/bin:*) ;;
+    *:/opt/nastech/.venv/bin:*)
+        nastech_path="${nastech_path%%:/opt/nastech/.venv/bin:*}:/opt/nastech/.venv/bin:/opt/data/.local/bin:${nastech_path#*:/opt/nastech/.venv/bin:}" ;;
+    *) nastech_path=":/opt/data/.local/bin$nastech_path" ;;
+esac
+nastech_path="${nastech_path#:}"
+nastech_path="${nastech_path%:}"
+PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+# After the drop, /bin/sh runs the CMD argv as given (env alone would read a
+# leading word containing "=" as one more variable).
+drop() {
+    if [ "$(/usr/bin/id -u)" = 0 ]; then
+        exec /command/s6-setuidgid nastech /usr/bin/env PATH="$nastech_path" /bin/sh -c 'exec "$@"' sh "$@"
+    fi
+    PATH="$nastech_path"
+    exec "$@"
+}
 
 # --- Reject the unsupported `docker run --user <uid>:<gid>` start ---
 # Mirror the guard in stage2-hook.sh (cont-init). This is the surface the
@@ -37,8 +60,8 @@ drop() { [ "$(id -u)" = 0 ] && set -- s6-setuidgid nastech "$@"; exec "$@"; }
 # baked image dirs (owned by the nastech build UID) are unwritable, so fail
 # fast here with actionable guidance rather than crashing on `cd`/EACCES
 # further down. See stage2-hook.sh for the full rationale.
-cur_uid="$(id -u)"
-if [ "$cur_uid" != 0 ] && [ "$cur_uid" != "$(id -u nastech)" ]; then
+cur_uid="$(/usr/bin/id -u)"
+if [ "$cur_uid" != 0 ] && [ "$cur_uid" != "$(/usr/bin/id -u nastech)" ]; then
     cat >&2 <<EOF
 [nastech] ERROR: container started with --user $cur_uid (an arbitrary, non-nastech UID) — not supported.
 
@@ -86,7 +109,9 @@ fi
 case "$1" in
     -*) ;;
     *)
-        if command -v "$1" >/dev/null 2>&1; then
+        # Look the name up in the PATH the CMD will run with (a lookup only;
+        # nothing found here runs before the drop).
+        if (PATH="$nastech_path"; command -v "$1") >/dev/null 2>&1; then
             # Bare executable — pass through directly.
             drop "$@"
         fi

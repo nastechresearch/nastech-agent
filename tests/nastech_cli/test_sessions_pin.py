@@ -16,7 +16,10 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def existing_store(tmp_path, monkeypatch):
-    monkeypatch.setattr("nastech_constants.get_nastech_home", lambda: tmp_path)
+    # The home comes from NASTECH_HOME, not a stand-in for nastech_constants.get_nastech_home:
+    # main() imports modules for the first time here, and each `from nastech_constants import
+    # get_nastech_home` would keep that stand-in, and this test's dead tmp_path, for the process.
+    monkeypatch.setenv("NASTECH_HOME", str(tmp_path))
     (tmp_path / "state.db").touch()
 
 

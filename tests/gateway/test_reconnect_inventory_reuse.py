@@ -32,6 +32,7 @@ async def _make_authority(tmp_path, monkeypatch, *, extra_config: str = ""):
     from gateway.session import SessionStore
     from gateway.session_authority import initialize_session_authority
     from nastech_cli import banner
+    from utils import files as files_mod
 
     home = tmp_path / "home"
     home.mkdir(parents=True, exist_ok=True)
@@ -40,6 +41,10 @@ async def _make_authority(tmp_path, monkeypatch, *, extra_config: str = ""):
         "platform_toolsets: {cli: [file, terminal, reconnect-probe]}\n"
         + extra_config
     )
+    # The inventory key carries config.yaml's racy content digest, which turns "" once the file is
+    # 2 s old: on a slow runner that lands between two RPCs and rebuilds the inventory mid-test.
+    # Treat the config as already settled; the config-edit case changes its size, so stat still moves.
+    monkeypatch.setattr(files_mod, "mtime_is_racy", lambda _mtime_ns: False)
     monkeypatch.setenv("NASTECH_HOME", str(home))
     monkeypatch.setattr(run, "_nastech_home", home)
     monkeypatch.setattr(banner, "_available_skills_cache", None)
@@ -83,10 +88,6 @@ async def test_reconnect_reuses_session_inventory_past_check_fn_ttl(tmp_path, mo
     registry_mod.invalidate_check_fn_cache()
     clock = install_module_clock(monkeypatch, registry_mod)
     monkeypatch.setattr(tool_schemas, "time", clock)
-    # Freeze the inventory cache's clock: this test simulates the registry
-    # check_fn TTL lapsing (above), not inventory expiry. A frozen monotonic
-    # keeps the fresh/reconnect windows from expiring on runner wall time.
-    monkeypatch.setattr(session_local_inventory, "time", install_module_clock(monkeypatch, session_local_inventory))
 
     inventory_calls = []
     real_inventory = session_local_inventory.session_inventory
@@ -463,10 +464,8 @@ async def test_fresh_info_rebuilds_after_fresh_ttl_while_live_reconnect_reuses_l
         await _rpc(conn2, "session.resume", session_id=sid)
         assert len(inventory_calls) == 1
 
-        # A fresh session.info at the same timestamp (90 s > 30 s) rebuilds. This
-        # call goes through the ORIGINAL connection: info on the reconnected
-        # connection reuses the reconnect window (#165070), info elsewhere is fresh.
-        await _rpc(conn1, "session.info", session_id=sid)
+        # A fresh session.info at the same timestamp (90 s > 30 s) rebuilds.
+        await _rpc(conn2, "session.info", session_id=sid)
         assert len(inventory_calls) == 2
 
         # Once past the 300 s reconnect TTL too, even a live reconnect rebuilds.
@@ -475,6 +474,7 @@ async def test_fresh_info_rebuilds_after_fresh_ttl_while_live_reconnect_reuses_l
         try:
             await _rpc(conn3, "session.events.since", session_id=sid, replay_epoch=replay_epoch, last_sequence=0)
             await _rpc(conn3, "session.resume", session_id=sid)
+            await asyncio.gather(*authority._inventory_inflight.values())  # resume refreshes in the background
             assert len(inventory_calls) == 3
         finally:
             await conn3.close()
@@ -517,6 +517,43 @@ async def test_session_info_deleted_during_off_loop_read_refuses_not_found(tmp_p
         reply = await pending
         assert "error" in reply, reply
         assert reply["error"].get("data", {}).get("reason") == "not_found", reply
+    finally:
+        await conn.close()
+        store.close_all_db_handles()
+
+
+@pytest.mark.asyncio
+async def test_resume_past_fresh_ttl_answers_from_stale_inventory_and_refreshes_in_background(tmp_path, monkeypatch):
+    """#166279: a phone open (``omit_messages``) past the 30 s TTL never waits on the inventory rebuild."""
+    from gateway import session_local_inventory
+    from gateway.session_controls import AuthorityConnection
+
+    now = [1000.0]  # this module's clock only: the loop's own timeout must still run
+    monkeypatch.setattr(session_local_inventory, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    _home, store, _runner, authority = await _make_authority(tmp_path, monkeypatch)
+    conn = AuthorityConnection(authority, object(), {"user_id": "human"})
+    try:
+        created = await _rpc(conn, "session.create", request_id="stale1", source="gui", cwd=str(tmp_path))
+        sid = created["session_id"]
+        release, builds = threading.Event(), []
+        real_inventory = session_local_inventory.session_inventory
+
+        def held_inventory(*args, **kwargs):
+            builds.append(1)
+            assert release.wait(5.0)
+            return real_inventory(*args, **kwargs)
+
+        monkeypatch.setattr(session_local_inventory, "session_inventory", held_inventory)
+        now[0] += 120.0
+        pending = asyncio.ensure_future(_rpc(conn, "session.resume", session_id=sid, omit_messages=True))
+        done, _ = await asyncio.wait({pending}, timeout=2.0)
+        release.set()
+        resumed = await pending
+        assert done, "session.resume waited on the inventory rebuild"
+        assert resumed["info"]["tools"] == created["info"]["tools"]
+        await asyncio.gather(*authority._inventory_inflight.values())
+        await _rpc(conn, "session.info", session_id=sid)  # the background rebuild refreshed the cache
+        assert len(builds) == 1
     finally:
         await conn.close()
         store.close_all_db_handles()

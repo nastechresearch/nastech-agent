@@ -14,7 +14,7 @@ description: "将你的 Nastech Portal 订阅（或其他 OAuth 提供商）用�
 |---|---|---|
 | 服务内容 | 你的 Agent（完整工具集、记忆、技能） | 原始模型推理 |
 | 使用场景 | "将 Nastech 用作聊天后端" | "从其他应用使用我的 Portal 订阅" |
-| 认证 | 你的 `API_SERVER_KEY` | 任意 bearer（代理附加真实凭据） |
+| 认证 | 你的 `API_SERVER_KEY` | 代理自己的令牌（代理附加真实凭据） |
 | 工具调用 | 是——Agent 执行工具 | 否——仅透传 |
 
 当你需要将 **Agent** 作为后端时，使用 API 服务器。当你只需要通过订阅访问**模型**时，使用代理。
@@ -36,13 +36,16 @@ nastech proxy start
 ```
 
 ```
-Starting Nastech proxy for Nastech Portal
+Nastech proxy for Nastech Portal
   Listening on:  http://127.0.0.1:8645/v1
   Forwarding to: (resolved per-request from your subscription)
-  Use any bearer token in the client — the proxy attaches your real credential.
+  API key:       9f3k...
+                 (minted; also in ~/.nastech/proxy_token, reused until that file is deleted)
 ```
 
-保持在前台运行。如需在注销后继续运行，请使用 `tmux`、`nohup` 或 systemd 单元。
+同一配置文件中之后的启动会改为打印 `(reused from ~/.nastech/proxy_token; delete that file to rotate it)`，因此你在一个配置文件中运行的所有代理都接受同一个密钥。
+
+保持在前台运行。如需在注销后继续运行，请使用 `tmux`、`nohup` 或 systemd 单元。当 stderr 不是终端时（例如 systemd 单元或重定向到文件），启动信息不会打印密钥，而是给出令牌文件的路径；请从该文件读取密钥。
 
 ### 3. 将你的应用指向代理
 
@@ -50,11 +53,11 @@ Starting Nastech proxy for Nastech Portal
 
 ```
 Base URL:   http://127.0.0.1:8645/v1
-API key:    任意值（例如 "sk-unused"）
+API key:    ~/.nastech/proxy_token 中的令牌（在终端运行时 nastech proxy start 也会显示它）
 Model:      Nastech-4-70B    # 或 Nastech-4.3-36B、Nastech-4-405B
 ```
 
-代理会忽略来自你应用的 `Authorization` 请求头，并将你真实的 Portal 凭据附加到上游请求中。当 bearer 令牌临近过期时，刷新会自动进行。
+本机的其他操作系统账户也能访问回环端口，因此代理只响应在 `Authorization` 请求头中以 Bearer 令牌形式发送其令牌的调用方。首次启动会生成令牌，并在成功监听端口后以仅属主可读（POSIX 上为 0600；Windows 上该文件继承所在目录的权限）的方式写入当前配置文件目录下的 `proxy_token`（默认 `~/.nastech/proxy_token`）。该配置文件中之后的启动（包括在另一个端口或提供商上运行的第二个代理）都会复用它，因此令牌在重启后保持不变，直到你删除该文件。若该文件是链接、其他账户可读，或不是可用的令牌，则会被新令牌替换。若要自行指定，请在该配置文件的 `.env` 中设置 `NASTECH_PROXY_TOKEN`（不能带首尾空白、控制字符或非 ASCII 字符），它优先于该文件。令牌不会离开代理：代理会改为将你真实的 Portal 凭据附加到上游请求中。当 bearer 令牌临近过期时，刷新会自动进行。
 
 ## 可用提供商
 
@@ -103,10 +106,12 @@ Nastech proxy upstream adapters
     "provider": "openai",
     "model": "Nastech-4-70B",
     "api_base": "http://127.0.0.1:8645/v1",
-    "api_key": "unused-proxy-attaches-real-creds"
+    "api_key": "<nastech proxy start 打印的令牌>"
   }
 }
 ```
+
+将 `api_key` 设为 `nastech proxy start` 打印的令牌（也保存在 `~/.nastech/proxy_token` 中）。它在重启后保持不变，直到删除该文件或用 `NASTECH_PROXY_TOKEN` 固定另一个值。
 
 然后在终端中与 `openviking-server` 一起启动代理：
 
@@ -127,7 +132,7 @@ OpenViking 的 VLM 调用现在将通过你的 Portal 订阅进行。Embedding �
 ```bash
 # Karakeep .env
 OPENAI_API_BASE_URL=http://127.0.0.1:8645/v1
-OPENAI_API_KEY=any-non-empty-string
+OPENAI_API_KEY=<nastech proxy start 打印的令牌>
 INFERENCE_TEXT_MODEL=Nastech-4-70B
 ```
 
@@ -141,7 +146,7 @@ INFERENCE_TEXT_MODEL=Nastech-4-70B
 nastech proxy start --host 0.0.0.0 --port 8645
 ```
 
-⚠ **注意：** 你网络中的任何人现在都可以使用你的 Portal 订阅。通配符绑定会跳过 `Host` 检查（任何主机名都可以访问），因此它会拒绝网页发出的所有请求（任何 `Origin`，或 `Sec-Fetch-Site` 不是 `none`）：浏览器无法使用以通配符绑定的代理。代理本身没有认证机制——它接受任意 bearer。如果你将其暴露在可信网络之外，请使用防火墙、VPN 或带有适当认证的反向代理。
+⚠ **注意：** 你网络中持有代理令牌的任何人现在都可以使用你的 Portal 订阅，且令牌以明文 HTTP 传输。通配符绑定会跳过 `Host` 检查（任何主机名都可以访问），因此它会拒绝网页发出的所有请求（任何 `Origin`，或 `Sec-Fetch-Site` 不是 `none`）：浏览器无法使用以通配符绑定的代理。如果你将其暴露在可信网络之外，请使用防火墙、VPN 或带有适当认证的反向代理。
 
 ## 速率限制
 

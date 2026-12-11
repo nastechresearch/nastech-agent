@@ -12,14 +12,12 @@ import {
   getActionStatus,
   getToolsetConfig,
   getToolsetModels,
-  pollOAuthSession,
   type ProfileScope,
   revealEnvVar,
   runToolsetPostSetup,
   selectToolsetModel,
   selectToolsetProvider,
-  setEnvVar,
-  startOAuthLogin
+  setEnvVar
 } from '@/nastech'
 import { upsertDesktopActionTask } from '@/store/activity'
 import { confirm } from '@/store/confirm'
@@ -37,6 +35,7 @@ import { EnvVarActionsMenu, EnvVarActionsTrigger, EnvVarContextMenu } from './en
 import { prettyName } from './helpers'
 import { Pill } from './primitives'
 import { type SettingsOwner, useSettingsOwner } from './profile-scope'
+import { ToolsetPostSetupAction, useToolsetOAuth } from './toolset-oauth'
 import { VoiceProviderFields } from './voice-provider-fields'
 
 interface ToolsetConfigPanelProps {
@@ -572,18 +571,6 @@ export function ToolsetConfigPanel({ toolset, onConfiguredChange, profile }: Too
   // Default-provider selection and a user click race just after config arrives:
   // a stale initialization effect must never replace an explicit choice.
   const providerChoiceClaimedRef = useRef(false)
-  // Guard the Nastech Portal sign-in poll loop against unmount/state updates.
-  const mountedRef = useRef(true)
-
-  // eslint-disable-next-line nastech-desktop/no-atom-mirrored-ref -- mount flag guarding an async poll loop, not an atom mirror
-  useEffect(() => {
-    mountedRef.current = true
-
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
-
   const refresh = useCallback(async () => {
     setLoading(true)
 
@@ -605,6 +592,18 @@ export function ToolsetConfigPanel({ toolset, onConfiguredChange, profile }: Too
       setLoading(false)
     }
   }, [copy.failedLoad, toolset, profile])
+
+  const handleOAuthApproved = useCallback(async () => {
+    await refresh()
+    onConfiguredChange?.()
+  }, [onConfiguredChange, refresh])
+
+  const { oauthPending, signInWithOAuth } = useToolsetOAuth({
+    copy,
+    onApproved: handleOAuthApproved,
+    profile,
+    toolset
+  })
 
   useEffect(() => {
     void refresh()
@@ -668,7 +667,7 @@ export function ToolsetConfigPanel({ toolset, onConfiguredChange, profile }: Too
           kind: 'warning',
           title: copy.nastechAuthNeededTitle,
           message: copy.nastechAuthNeededMessage(provider.name),
-          action: { label: copy.nastechAuthSignIn, onClick: () => void signInToNastechPortal() }
+          action: { label: copy.nastechAuthSignIn, onClick: () => void signInWithOAuth('nastech') }
         })
 
         return
@@ -681,74 +680,6 @@ export function ToolsetConfigPanel({ toolset, onConfiguredChange, profile }: Too
     } finally {
       setSelecting(null)
     }
-  }
-
-  // Drive the existing Nastech Portal OAuth device-code flow (the same session
-  // machinery onboarding uses: start → open verification URL → poll), then
-  // refetch the toolset config so is_active / status flip once entitled.
-  async function signInToNastechPortal() {
-    try {
-      const start = await startOAuthLogin('nastech', profile)
-
-      if (start.flow !== 'device_code') {
-        notifyNastechAuthFailed(`unexpected flow: ${start.flow}`)
-
-        return
-      }
-
-      const url = start.verification_url
-
-      if (window.nastechDesktop?.openExternal) {
-        try {
-          await window.nastechDesktop.openExternal(url)
-        } catch {
-          window.open(url, '_blank', 'noopener,noreferrer')
-        }
-      } else {
-        window.open(url, '_blank', 'noopener,noreferrer')
-      }
-
-      // Poll until the device-code session resolves (~5s cadence, bounded).
-      for (let attempt = 0; attempt < 120 && mountedRef.current; attempt += 1) {
-        await new Promise(resolve => window.setTimeout(resolve, 5000))
-
-        if (!mountedRef.current) {
-          return
-        }
-
-        const polled = await pollOAuthSession('nastech', start.session_id, profile)
-
-        if (polled.status === 'approved') {
-          notify({ kind: 'success', title: copy.nastechAuthDoneTitle, message: copy.nastechAuthDoneMessage })
-          await refresh()
-          onConfiguredChange?.()
-
-          return
-        }
-
-        if (polled.status !== 'pending') {
-          notifyNastechAuthFailed(polled.error_message || `Sign-in ${polled.status}`)
-
-          return
-        }
-      }
-    } catch (err) {
-      if (mountedRef.current) {
-        notifyNastechAuthFailed(err instanceof Error ? err.message : String(err))
-      }
-    }
-  }
-
-  // Plain failure copy with the raw poll status under Details and a one-click
-  // retry of the same sign-in flow (desktop-26).
-  function notifyNastechAuthFailed(detail: string) {
-    notify({
-      kind: 'error',
-      title: copy.nastechAuthFailed,
-      message: copy.nastechAuthFailedMessage,
-      detail,
-      action: { label: copy.nastechAuthTryAgain, onClick: () => void signInToNastechPortal() }
-    })
   }
 
   function patchEnv(key: string, isSet: boolean) {
@@ -767,7 +698,7 @@ export function ToolsetConfigPanel({ toolset, onConfiguredChange, profile }: Too
           kind: 'warning',
           title: copy.nastechAuthNeededTitle,
           message: copy.nastechAuthNeededMessage(provider.name),
-          action: { label: copy.nastechAuthSignIn, onClick: () => void signInToNastechPortal() }
+          action: { label: copy.nastechAuthSignIn, onClick: () => void signInWithOAuth('nastech') }
         })
         await refresh()
 
@@ -951,12 +882,22 @@ export function ToolsetConfigPanel({ toolset, onConfiguredChange, profile }: Too
                   ))
                 )}
                 {provider.post_setup && (
-                  <PostSetupRunner
-                    installed={provider.status === 'ready'}
-                    onComplete={() => void refresh()}
+                  <ToolsetPostSetupAction
+                    fallback={
+                      <PostSetupRunner
+                        installed={provider.status === 'ready'}
+                        onComplete={() => void refresh()}
+                        postSetupKey={provider.post_setup}
+                        profile={profile}
+                        toolset={toolset}
+                      />
+                    }
+                    oauthPending={oauthPending}
+                    onSignIn={(oauthProvider, label) => void signInWithOAuth(oauthProvider, label)}
                     postSetupKey={provider.post_setup}
-                    profile={profile}
-                    toolset={toolset}
+                    providerName={provider.name}
+                    providerStatus={status}
+                    signInLabel={copy.nastechAuthSignIn}
                   />
                 )}
                 {toolset === 'tts' && provider.tts_provider && (

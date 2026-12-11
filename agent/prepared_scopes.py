@@ -31,7 +31,7 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Iterator, Literal, Optional
 
-from agent.secret_scope import env_file_generation
+from nastech_cli.profile_env import env_file_generation
 from nastech_cli.config_backend import config_write_generation
 from nastech_constants import nastech_home_key
 

@@ -56,7 +56,7 @@ class Visible:
     extra: dict[str, Any] = field(default_factory=dict)
 
 
-def wait_until(pred: Callable[[], Any], what: str, timeout: float = 120.0, interval: float = 0.05,
+def wait_until(pred: Callable[[], Any], what: str, timeout: float = 60.0, interval: float = 0.05,
                on_timeout: Optional[Callable[[], str]] = None) -> Any:
     deadline = time.monotonic() + timeout
     while True:

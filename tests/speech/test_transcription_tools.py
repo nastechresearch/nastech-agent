@@ -992,6 +992,8 @@ class TestTranscribeXAI:
         ("https://attacker.example/v1", "https://api.x.ai/v1/stt"),
         # Requests ends the host at the backslash, so this would reach attacker.example.
         ("https://attacker.example\\@api.x.ai/v1", "https://api.x.ai/v1/stt"),
+        # Grok chat proxy serves chat inference only; direct STT REST must stay on x.ai.
+        ("https://cli-chat-proxy.grok.com/v1", "https://api.x.ai/v1/stt"),
         ("https://staging.x.ai/v1", "https://staging.x.ai/v1/stt"),
     ])
     def test_api_key_credentials_pin_shared_env_base_url(
@@ -1675,14 +1677,14 @@ def test_command_stt_idle_timeout_preserves_transcription_contract(tmp_path, pro
     args = [sys.executable, "-u", str(script)]
     command = subprocess.list2cmdline(args) if os.name == "nt" else shlex.join(args)
     result = _transcribe_command_stt(str(audio), "probe", {
-        "command": command + " {input_path} {output_path}", "timeout": 5,
+        "command": command + " {input_path} {output_path}", "timeout": 2,
     }, {})
     assert result["success"] is progress
     assert result["provider"] == "probe"
     if progress:
         assert result["transcript"] == "actual transcript"
     else:
-        assert "STT command provider 'probe' timed out after 5s" in result["error"]
+        assert "STT command provider 'probe' timed out after 2s" in result["error"]
 
 
 # ============================================================================

@@ -789,6 +789,12 @@ docker exec -e NASTECH_DOCKER_EXEC_AS_ROOT=1 nastech <cmd>
 
 The shim accepts `1` / `true` / `yes` (case-insensitive). Anything else — including typos like `=0` — falls through to the drop, so silent opt-outs aren't possible. If `s6-setuidgid` isn't available (custom builds that stripped s6-overlay), the shim refuses to run as root and exits 126 instead, surfacing the broken privilege model loudly rather than regressing to the historical footgun where `docker exec nastech login` would write `auth.json` as `root:root` and break the supervised gateway's auth on every chat platform message.
 
+### `PATH` for root and for the `nastech` user
+
+Root contexts resolve commands from root-owned directories only. The image `PATH` (`/opt/nastech/bin`, `/opt/nastech/.venv/bin`, then the system dirs) is what PID 1, the cont-init and service scripts, and root `docker exec` see, and the root-run scripts additionally pin their own `PATH` to the system directories. The `nastech` user's `~/.local/bin` (`/opt/data/.local/bin`: profile aliases from `nastech profile create`, `pip --user`, `uv tool`) sits on the writable data volume, so only processes that already run as `nastech` get it, in its usual place right after `/opt/nastech/.venv/bin` (ahead of the system dirs, so tools installed there still win for the `nastech` user): the container's CMD after the privilege drop, the dashboard, supervised gateways, `docker exec <c> nastech …` (via the shim), and non-root login shells.
+
+A direct, non-login `docker exec` therefore does not find tools installed there by bare name, whether it runs as root or with `--user nastech`: the image `PATH` it gets does not list `~/.local/bin`. Use a login shell as the `nastech` user (`docker exec -it -u nastech nastech bash -l`, then `work chat`, or `docker exec -u nastech nastech bash -lc 'work chat'`), the profile flag (`docker exec nastech nastech -p work chat`), or the tool's absolute path under `/opt/data/.local/bin` as the `nastech` user (`docker exec -u nastech nastech /opt/data/.local/bin/<tool>`).
+
 ### Per-agent gateway supervision [#per-profile-gateway-supervision]
 
 Each agent created with `nastech profile create <name>` automatically gets an s6-supervised gateway service registered at `/run/nastech-service/gateway-<name>/`, with state-persistent auto-restart across container restarts. See [Multi-agent support](#multi-profile-support) above for the user-facing workflow and the lifecycle commands.

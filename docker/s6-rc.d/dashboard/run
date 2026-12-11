@@ -1,10 +1,25 @@
-#!/command/with-contenv sh
+#!/command/with-contenv /bin/sh
 # shellcheck shell=sh
 # Dashboard service. Always declared so s6 has a supervised slot; if
 # NASTECH_DASHBOARD isn't truthy the run script exits cleanly and the
 # companion finish script returns 125 (s6's "permanent failure, do
 # not restart" marker), so s6-svstat reports the slot as down. See
 # also docker/s6-rc.d/dashboard/finish.
+
+# Runs as root: resolve commands from system directories only. The dashboard
+# gets the inherited PATH with the nastech user's ~/.local/bin back after the venv bin and
+# resolves `nastech` after the drop.
+nastech_path=":${PATH:-/opt/nastech/bin:/opt/nastech/.venv/bin:/usr/local/bin:/usr/bin:/bin}:"
+case "$nastech_path" in
+    *:/opt/data/.local/bin:*) ;;
+    *:/opt/nastech/.venv/bin:*)
+        nastech_path="${nastech_path%%:/opt/nastech/.venv/bin:*}:/opt/nastech/.venv/bin:/opt/data/.local/bin:${nastech_path#*:/opt/nastech/.venv/bin:}" ;;
+    *) nastech_path=":/opt/data/.local/bin$nastech_path" ;;
+esac
+nastech_path="${nastech_path#:}"
+nastech_path="${nastech_path%:}"
+PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
 
 case "${NASTECH_DASHBOARD:-}" in
     1|true|TRUE|True|yes|YES|Yes) ;;
@@ -52,6 +67,7 @@ esac
 # dashboard may retire itself, between sessions, once a dependency rebuild leaves it pinning a
 # generation the install no longer selects. A foreground `nastech dashboard` never does.
 # Skip the drop when already non-root.
-[ "$(id -u)" = 0 ] || exec nastech dashboard --host "$dash_host" --port "$dash_port" --no-open --external-supervisor
-exec s6-setuidgid nastech nastech dashboard \
-    --host "$dash_host" --port "$dash_port" --no-open --external-supervisor
+[ "$(/usr/bin/id -u)" = 0 ] || exec /usr/bin/env PATH="$nastech_path" \
+    nastech dashboard --host "$dash_host" --port "$dash_port" --no-open --external-supervisor
+exec /command/s6-setuidgid nastech /usr/bin/env PATH="$nastech_path" \
+    nastech dashboard --host "$dash_host" --port "$dash_port" --no-open --external-supervisor

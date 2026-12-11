@@ -347,6 +347,11 @@ function setSensitiveNastechHome(nastechHome: null | string | undefined) {
   nastechHomes = [...new Set(homes)]
 }
 
+/** The Nastech homes registered with `setSensitiveNastechHome` (given spelling and realpath). */
+function sensitiveNastechHomes(): readonly string[] {
+  return nastechHomes
+}
+
 function realpathOrNull(filePath: string): null | string {
   try {
     return fs.realpathSync.native(filePath)
@@ -874,6 +879,7 @@ export {
   SAFE_STORAGE_ENCODING,
   SECRET_FILE_MODE,
   sensitiveFileBlockReason,
+  sensitiveNastechHomes,
   setSensitiveNastechHome,
   TEXT_PREVIEW_SOURCE_MAX_BYTES,
   tightenSecretFileMode,

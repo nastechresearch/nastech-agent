@@ -1,4 +1,4 @@
-#!/command/with-contenv sh
+#!/command/with-contenv /bin/sh
 # shellcheck shell=sh
 # Unprivileged supervision tree for per-profile gateways.
 #
@@ -17,6 +17,21 @@
 
 scandir=/run/nastech-service
 
+# Runs as root: resolve commands from system directories only. The gateway
+# tree gets the inherited PATH with the nastech user's ~/.local/bin back after the venv bin
+# after the drop.
+nastech_path=":${PATH:-/opt/nastech/bin:/opt/nastech/.venv/bin:/usr/local/bin:/usr/bin:/bin}:"
+case "$nastech_path" in
+    *:/opt/data/.local/bin:*) ;;
+    *:/opt/nastech/.venv/bin:*)
+        nastech_path="${nastech_path%%:/opt/nastech/.venv/bin:*}:/opt/nastech/.venv/bin:/opt/data/.local/bin:${nastech_path#*:/opt/nastech/.venv/bin:}" ;;
+    *) nastech_path=":/opt/data/.local/bin$nastech_path" ;;
+esac
+nastech_path="${nastech_path#:}"
+nastech_path="${nastech_path%:}"
+PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
 # Skip the drop when already non-root (setgroups() lacks CAP_SETGID).
-[ "$(id -u)" = 0 ] || exec s6-svscan "$scandir"
-exec s6-setuidgid nastech s6-svscan "$scandir"
+[ "$(/usr/bin/id -u)" = 0 ] || exec /usr/bin/env PATH="$nastech_path" /command/s6-svscan "$scandir"
+exec /command/s6-setuidgid nastech /usr/bin/env PATH="$nastech_path" /command/s6-svscan "$scandir"

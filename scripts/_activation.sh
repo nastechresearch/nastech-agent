@@ -117,6 +117,12 @@ nastech_activation_current() {
 nastech_ensure_env() {
     local repo="$1" script
     nastech_activation_current "$repo" && return 0
+    # An ordinary git command must not bootstrap into the implicit user home.
+    if [[ ${__NASTECH_GIT_HOOK:-} == 1 ]] &&
+       [[ ${NASTECH_HOME:-} != *[![:space:]]* || ${NASTECH_RUNTIME_DIR:-} != *[![:space:]]* ]]; then
+        echo "git hook needs the Nastech dev environment: run 'source ./activate' at the checkout root, then retry" >&2
+        return 1
+    fi
     nastech_sync "$repo" || {
         echo "setup failed" >&2
         return 1

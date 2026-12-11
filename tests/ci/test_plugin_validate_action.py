@@ -27,7 +27,7 @@ def test_external_validator_checkout_uses_requested_ref_and_preserves_caller(tmp
            "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": f"url.{repo.as_uri()}.insteadOf",
            "GIT_CONFIG_VALUE_0": "https://github.com/NastechResearch/nastech-agent.git"}
     subprocess.run(["bash", "-c", source_step["run"]], cwd=caller, env=env, check=True,
-                   capture_output=True, text=True, timeout=300)
+                   capture_output=True, text=True, timeout=60)
     outputs = dict(line.split("=", 1) for line in output.read_text().splitlines())
     source = Path(outputs["source"])
     assert source.is_relative_to(runner)

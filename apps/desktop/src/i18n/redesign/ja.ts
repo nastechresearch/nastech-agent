@@ -134,8 +134,9 @@ export const jaRedesign: RedesignOverlay = {
     },
     about: {
       channel: {
+        backendTitle: 'マシンのアップデートチャンネル',
         heldBody: (v: string) =>
-          `このビルドは安定版 ${v} より新しく、チャットはすでに ${v} では開けない Nastech ランタイムを使っています。新しい安定版が出るまで、Nastech はこのビルドのままです。`
+          `このビルドはリリース ${v} より新しく、チャットはすでに ${v} では開けない Nastech ランタイムを使っています。新しいリリースが出るまで、Nastech はこのビルドのままです。`
       }
     },
     gateway: {

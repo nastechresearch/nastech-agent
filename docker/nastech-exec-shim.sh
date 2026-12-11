@@ -49,9 +49,29 @@ if [ ! -x "$REAL" ]; then
     exit 127
 fi
 
+# PATH for the nastech CLI: the caller's PATH plus the nastech user's
+# ~/.local/bin (profile aliases, pip --user, uv tool) after the venv bin. That
+# directory is on the nastech-writable volume, so it is never handed to a
+# process that keeps root.
+nastech_path=":${PATH:-/opt/nastech/bin:/opt/nastech/.venv/bin:/usr/local/bin:/usr/bin:/bin}:"
+case "$nastech_path" in
+    *:/opt/data/.local/bin:*) ;;
+    *:/opt/nastech/.venv/bin:*)
+        nastech_path="${nastech_path%%:/opt/nastech/.venv/bin:*}:/opt/nastech/.venv/bin:/opt/data/.local/bin:${nastech_path#*:/opt/nastech/.venv/bin:}" ;;
+    *) nastech_path=":/opt/data/.local/bin$nastech_path" ;;
+esac
+nastech_path="${nastech_path#:}"
+nastech_path="${nastech_path%:}"
+
 # Already non-root? Just exec the real binary. This is the hot path for
 # supervised processes (uid 10000) and for `docker exec --user nastech`.
-if [ "$(id -u)" != "0" ]; then
+# id by absolute path: this branch decides whether the drop below happens.
+if [ "$(/usr/bin/id -u)" != "0" ]; then
+    # A supervised gateway's run script already set its PATH (an extra_env PATH as given).
+    if [ -z "${NASTECH_S6_SUPERVISED_CHILD:-}" ]; then
+        PATH="$nastech_path"
+        export PATH
+    fi
     exec "$REAL" "$@"
 fi
 
@@ -84,4 +104,4 @@ fi
 # fail with EACCES. Mirrors main-wrapper.sh.
 export HOME=/opt/data
 
-exec "$S6_SUID" nastech "$REAL" "$@"
+exec "$S6_SUID" nastech /usr/bin/env PATH="$nastech_path" "$REAL" "$@"

@@ -51,6 +51,40 @@ def standalone_host(tmp_path, monkeypatch):
         process_ownership.release(profile.resolve())
 
 
+async def _rescan(home, runner):
+    """The creator's ``rescan-profiles`` ask. The verb waits 5 s for the reconcile, so on a loaded host it
+    can answer ``pending`` while the reconcile it started still runs (an added profile's startup work
+    included): then await that reconcile's own result, or its error, instead of the 5 s snapshot."""
+    from gateway import control_socket
+    from tests.waiting import async_wait_until
+    real_reconcile = runner.reconcile_served_profiles
+    finished = []
+
+    async def recorded(**kwargs):
+        ours = kwargs.get("reason") == "control-socket"  # not the 30 s watcher's
+        try:
+            result = await real_reconcile(**kwargs)
+        except Exception as exc:
+            if ours:
+                finished.append(exc)
+            raise
+        if ours:
+            finished.append(result)
+        return result
+
+    runner.reconcile_served_profiles = recorded
+    try:
+        answer = await asyncio.to_thread(control_socket.rescan_gateway_profiles, home)
+        if answer.get("pending"):
+            await async_wait_until(lambda: finished, what="the pending rescan's reconcile to finish")
+            if isinstance(finished[0], Exception):
+                raise finished[0]
+            answer = {"multiplex": bool(getattr(runner.config, "multiplex_profiles", False)), **finished[0]}
+    finally:
+        del runner.reconcile_served_profiles
+    return answer
+
+
 def _mkprofile(home, name):
     d = home / "profiles" / name
     d.mkdir()
@@ -74,17 +108,9 @@ async def test_profile_created_after_a_single_profile_boot_is_served_without_a_r
 
         bot = _mkprofile(home, "daily-news-bot")
         (bot / ".env").write_text("OPENAI_API_KEY=bot-own-key\n", encoding="utf-8")
-        # A credential-add reconcile can outlast the handler's bounded wait on a
-        # loaded runner and answer pending; follow it until the serve lands.
-        answer = await asyncio.to_thread(control_socket.rescan_gateway_profiles, home)
-        pending_seen = bool(answer.get("pending"))
-        for _ in range(600):
-            if not answer.get("pending"):
-                break
-            await asyncio.sleep(0.2)
-            answer = await asyncio.to_thread(control_socket.rescan_gateway_profiles, home)
+        answer = await _rescan(home, runner)
         assert answer["multiplex"] is True
-        assert answer.get("added") == ["daily-news-bot"] or pending_seen, answer
+        assert answer["added"] == ["daily-news-bot"]
         assert answer["served_profiles"] == ["default", "daily-news-bot"]
         assert restarts == [] and not runner._draining
         # The new profile reads its own credentials and never borrows the launch profile's env.
@@ -108,14 +134,8 @@ async def test_profile_created_after_a_single_profile_boot_is_served_without_a_r
 
         # Deleting it again unserves it in place; the host keeps running.
         shutil.rmtree(bot)
-        answer = await asyncio.to_thread(control_socket.rescan_gateway_profiles, home)
-        for _ in range(600):
-            if not answer.get("pending"):
-                break
-            await asyncio.sleep(0.2)
-            answer = await asyncio.to_thread(control_socket.rescan_gateway_profiles, home)
-        assert answer.get("removed") == ["daily-news-bot"] or "daily-news-bot" not in answer["served_profiles"], answer
-        assert answer["served_profiles"] == ["default"]
+        answer = await _rescan(home, runner)
+        assert answer["removed"] == ["daily-news-bot"] and answer["served_profiles"] == ["default"]
         assert restarts == []
     finally:
         await server.stop()

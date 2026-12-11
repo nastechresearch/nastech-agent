@@ -18,7 +18,8 @@ def _write(path, port):
 
 
 def _readers():
-    from nastech_cli.config import load_config, load_config_readonly, read_raw_config
+    from nastech_cli.config import (
+        load_config, load_config_readonly, read_raw_config, require_readable_config_before_write)
     from nastech_cli.config_backend import read_config_doc_readonly
     from nastech_cli.config_effective import load_user_config_effective
     from nastech_cli.config import get_config_path
@@ -29,6 +30,7 @@ def _readers():
         'read_raw_config': lambda: read_raw_config(),
         'load_user_config_effective': lambda: load_user_config_effective(path),
         'read_config_doc_readonly': lambda: read_config_doc_readonly(path),
+        'require_readable_config_before_write': lambda: require_readable_config_before_write(path),
     }
 
 

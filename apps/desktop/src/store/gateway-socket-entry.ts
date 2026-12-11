@@ -1,5 +1,6 @@
 import { isGatewayReauthRequired, resolveGatewayWsUrl } from '@nastech/shared'
 
+import type { GatewayDialTarget } from '@/api/client'
 import type { NastechConnection } from '@/global'
 import { UnservedProfileError } from '@/lib/browser-served-profiles'
 import { CloudMachineAsleepError, cloudSignInRefusalOf, offerCloudSignInRefusal } from '@/lib/browser-transport'
@@ -249,3 +250,8 @@ export function routeOpened(entry: Pick<Secondary, 'connectionId' | 'profile'>):
     dismissNotification(prompt)
   }
 }
+
+/** What a secondary declares for: its descriptor under the connection id its requests are tagged with (a legacy
+ *  profile route's descriptor may name a registry connection the app does not judge them as). */
+export const secondaryDialTarget = (entry: Pick<Secondary, 'connection' | 'connectionId'>): GatewayDialTarget | null =>
+  entry.connection && { ...entry.connection, connectionId: entry.connectionId ?? undefined }

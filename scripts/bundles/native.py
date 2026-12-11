@@ -22,8 +22,21 @@ from pm.registry import get_package, walk
 from pm.store import current_target
 from pm.testenv import DEVELOPER_TOOLS
 
-# The browser tool installs it on first use; Squirrel.Mac before Electron 44.7 can't download a 1 GiB update ZIP.
-_FIRST_USE_TOOLS = frozenset({"chromium"})
+# Local AI engines (llamacpp-*) and Chromium install into the writable store on
+# demand instead of packing every GPU backend into every desktop installer.
+_FIRST_USE_TOOLS = frozenset({
+    "chromium",
+    "llamacpp-cpu",
+    "llamacpp-cuda",
+    "llamacpp-hip",
+    "llamacpp-metal",
+    "llamacpp-vulkan",
+})
+# Smart App Control blocks the unsigned Chrome for Testing download once its hash lacks cloud reputation; the bundle's signing pass signs this copy.
+_SIGNED_ON_WINDOWS = frozenset({"chromium"})
+# Non-excluded extension (MakeAppx skips DEFLATE on .zip/.tar/.gz/.cab): storing
+# members uncompressed inside .hpkg lets MakeAppx compress 64 KiB blocks natively
+# while collapsing ~33k loose Windows uv-cache entries into one MSIX entry.
 UV_CACHE_ARCHIVE_NAME = "uv-cache.hpkg"
 _DETERMINISTIC_ZIP_TIME = (2026, 1, 1, 0, 0, 0)
 
@@ -57,7 +70,6 @@ def _tools_for_builder(names: list[str], store: Path, target: str) -> list[str]:
     return [name for name in names if name not in staged]
 
 
-
 def _arch_guard(store_dir: Path) -> list[str]:
     """Every staged binary must be built for this machine's target — a
     payload staged with a mismatched interpreter or PATH tool ships an
@@ -82,6 +94,19 @@ def _arch_guard(store_dir: Path) -> list[str]:
             problems.append(f"{name}: {binary.name} is not a {target} binary")
     return problems
 
+
+
+from pm.uv_cache_prune import lock_package_names, prune_uv_cache_to_lock
+
+__all__ = [
+    "PORTABLE_GIT_TRIM_SUBDIRS",
+    "UV_CACHE_ARCHIVE_NAME",
+    "lock_package_names",
+    "pack_uv_cache_archive",
+    "prune_uv_cache_to_lock",
+    "stage_uv_cache",
+    "trim_portable_git",
+]
 
 
 def _raise_walk_error(error: OSError) -> None:
@@ -255,12 +280,29 @@ PORTABLE_GIT_TRIM_SUBDIRS = (
 _LICENSE_NAME_TOKENS = ("LICENSE", "LICENCE", "COPYING", "NOTICE", "COPYRIGHT")
 
 
+def trim_portable_git(git_dir: Path) -> int:
+    """Remove audited non-license Vim runtime and git-doc files from a staged PortableGit tree."""
+    from pm.filesystem import long_root
 
-
-from pm.uv_cache_prune import lock_package_names, prune_uv_cache_to_lock
-
-__all__ = ["UV_CACHE_ARCHIVE_NAME", "lock_package_names", "pack_uv_cache_archive",
-           "prune_uv_cache_to_lock", "stage_uv_cache"]
+    root = long_root(git_dir)
+    if not root.is_dir():
+        return 0
+    removed = 0
+    for rel_dir in PORTABLE_GIT_TRIM_SUBDIRS:
+        target = root / rel_dir
+        if not target.is_dir() or target.is_symlink():
+            continue
+        for dirpath, dirnames, filenames in os.walk(target, topdown=False):
+            current = Path(dirpath)
+            for name in filenames:
+                upper = name.upper()
+                if any(token in upper for token in _LICENSE_NAME_TOKENS):
+                    continue
+                (current / name).unlink()
+                removed += 1
+            if not any(current.iterdir()):
+                current.rmdir()
+    return removed
 
 
 def stage_uv_cache(source: Path, destination: Path) -> None:
@@ -277,6 +319,10 @@ def stage_uv_cache(source: Path, destination: Path) -> None:
     symlinks into ``archive-v0/``, and they ship as links. Following them
     stored every unpacked wheel a second time and gave the seeded machine
     cache directories where uv renames its own links (#141891).
+
+    The builder's editable caches (``sdists-v*/editable``) are copied too:
+    ``prune_uv_cache_to_lock`` reads their pointers to find the editable
+    wheel buckets, then drops both.
     """
     def ignore(directory: str, names: list[str]) -> set[str]:
         path = Path(directory)
@@ -435,12 +481,13 @@ def _prepare_native(*, out: Path, ref: str, source: Path, cache: Path,
     ]
     from pm import prepare_tools, stage_tools
 
-    with _phase(f"preparing {len(names)} pinned tools"):
-        prepare_tools(names, out=Path(tools) if tools is not None else store_dir,
+    local = _tools_for_builder(names, store_dir, current_target())
+    with _phase(f"preparing {len(local)} pinned tools"):
+        prepare_tools(local, out=Path(tools) if tools is not None else store_dir,
                       target=current_target(), cache=cache)
     if tools is not None:
         with _phase("copying verified tools into the payload store"):
-            stage_tools(names, source_store=Path(tools), out=store_dir, target=current_target())
+            stage_tools(local, source_store=Path(tools), out=store_dir, target=current_target())
 
     # Prune the staged store BEFORE the venv sync and packaging: drop the
     # fetch-<sha> download-cache archives (needed only at install time — dead
@@ -515,6 +562,16 @@ def _prepare_native(*, out: Path, ref: str, source: Path, cache: Path,
         from scripts.bundles.msix_names import drop_msix_reserved_names
         for tree in drop_msix_reserved_names(out):
             print(f"✓ msix: dropped {tree.as_posix()} (holds a package-reserved name, never read at runtime)")
+        archive_path = out / UV_CACHE_ARCHIVE_NAME
+        packed = pack_uv_cache_archive(payload_cache, archive_path)
+        shutil.rmtree(long_root(payload_cache))
+        print(f"✓ uv-cache: packed {packed} entries into {UV_CACHE_ARCHIVE_NAME} (ZIP_STORED)", flush=True)
+        git_fact = facts.get("git")
+        if git_fact and git_fact.get("entry"):
+            # record_tools() below hashes the trimmed tree into facts.json.
+            trimmed = trim_portable_git(store_dir / git_fact["entry"])
+            if trimmed:
+                print(f"✓ git: trimmed {trimmed} unused Vim/git-doc files from staged PortableGit")
 
     bad = _arch_guard(store_dir)
     for line in bad:
@@ -539,6 +596,13 @@ def _prepare_native(*, out: Path, ref: str, source: Path, cache: Path,
     from scripts.bundles.bytecode import bake_bytecode
     baked = bake_bytecode(out, python_bin)
     print(f"✓ baked bytecode ({baked['modules']} modules, unchecked-hash, owner-writable caches)")
+    if current_target().startswith("win32-"):
+        from scripts.bundles.hpkg_packages import pack_pilot_site_packages
+        for info in pack_pilot_site_packages(site, python_bin):
+            print(
+                f"✓ hpkg: packed {info['package']} into {info['archive']} "
+                f"({info['members']} members, {info['pyc_checked']} unchecked-hash pycs verified)"
+            )
     inputs = AgentInputs(
         project=repo_dir / "pyproject.toml", code=repo_dir, repo="nastech-agent",
         placement="contained", target=current_target(), python=python_bin,
