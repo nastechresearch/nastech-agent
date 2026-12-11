@@ -92,15 +92,17 @@ def test_exec_schtasks_round_trips_non_ascii_task_argument_live(monkeypatch):
     `scheduled_task_drift` needs the exact characters back (#116193)."""
     monkeypatch.setattr(gateway_windows.locale, "getpreferredencoding", lambda *a, **k: "utf-8")
     task = f"Nastech_Test_{os.getpid()}"
-    # schtasks stores /TR in the system ANSI code page but writes /XML pipe output in the OEM
-    # page, so the marker must be representable in BOTH: ë is one byte in every Western ACP but is
-    # destroyed ("?") on cp936/932/949 hosts, and a CJK literal fails the other way on cp1252
-    # (#119845); on a cp936-OEM runner ë cannot survive the pipe conversion at all (dispatch run
-    # 48677950763 read it back as a CJK char). Derive it from the live pages; skip only when no
-    # non-ASCII candidate survives both, so the #116193 guard keeps coverage on every locale.
+    # schtasks stores /TR in the system ANSI code page but writes /XML pipe output through the
+    # console code page, so the marker must be representable in ANSI, OEM *and* console output CP:
+    # ë is one byte in every Western ACP but is destroyed ("?") on cp936/932/949 hosts, and a CJK
+    # literal fails the other way on cp1252 (#119845); on a cp936-console runner ë cannot survive
+    # the pipe conversion at all (dispatch runs 48677950763 / 48686724056 read it back as a CJK
+    # char). Derive it from the live pages; skip only when no non-ASCII candidate survives all
+    # three, so the #116193 guard keeps coverage on every locale that can carry it.
     import ctypes
     acp = f"cp{ctypes.windll.kernel32.GetACP()}"
     oem = f"cp{ctypes.windll.kernel32.GetOEMCP()}"
+    console = f"cp{ctypes.windll.kernel32.GetConsoleOutputCP()}"
 
     def _encodable(text: str, encoding: str) -> bool:
         try:
@@ -109,9 +111,10 @@ def test_exec_schtasks_round_trips_non_ascii_task_argument_live(monkeypatch):
             return False
 
     marker = next((c for c in ("Zo\u00eb", "\u65b9\u821f", "\u30c6\u30b9\u30c8", "\ud55c\uae00")
-                   if _encodable(c, acp) and _encodable(c, oem)), None)
+                   if _encodable(c, acp) and _encodable(c, oem) and _encodable(c, console)), None)
     if marker is None:
-        pytest.skip(f"no non-ASCII marker is representable in both ANSI ({acp}) and OEM ({oem})")
+        pytest.skip(f"no non-ASCII marker is representable in ANSI ({acp}), OEM ({oem}) and "
+                    f"console ({console})")
     created = subprocess.run(
         ["schtasks", "/Create", "/F", "/TN", task, "/SC", "ONLOGON", "/TR", f'wscript.exe //B "C:\\{marker}\\x.vbs"'],
         capture_output=True, timeout=30,
