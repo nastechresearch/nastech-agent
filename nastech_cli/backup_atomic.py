@@ -8,6 +8,14 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from nastech_cli.backup_staging import staged_backup_file
+
+# Stale-module bridge: this module binds ``utils.fsync_directory`` at import time, so a fresh
+# import in a post-pull updater process (pre-handoff purge keeps root modules cached) dies
+# unless the stale ``utils`` is dropped first. See nastech_cli.stale_modules.
+from nastech_cli.stale_modules import drop_stale_root_modules
+
+drop_stale_root_modules()
+
 from utils import fsync_directory
 
 _DIR_FSYNC_UNSUPPORTED = frozenset({errno.EINVAL, errno.ENOTSUP, errno.EOPNOTSUPP})
