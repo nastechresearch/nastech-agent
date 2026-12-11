@@ -657,9 +657,18 @@ def test_clean_update_keeps_long_scalar_lines_verbatim(clean_leg):
 
 def test_update_with_local_edits_and_orphan_autostash(leg, provider):
     # A file that does not change N-1 -> HEAD, so restoring the user's edit is conflict-free.
-    unchanged = next(p for p in ("README.md", "LICENSE", "AGENTS.md")
-                     if (leg.install / p).exists()
-                     and not _git("diff", "--name-only", _refs().base, _refs().head, "--", p, cwd=H.WORKTREE))
+    # The preferred names churn upstream over time, so fall back to any unchanged root file.
+    changed = set(_git("diff", "--name-only", _refs().base, _refs().head, cwd=H.WORKTREE).splitlines())
+    unchanged = next(
+        (p for p in ("README.md", "LICENSE", "AGENTS.md")
+         if (leg.install / p).exists() and p not in changed),
+        None,
+    )
+    if unchanged is None:
+        unchanged = next(
+            p.name for p in sorted(leg.install.iterdir())
+            if p.is_file() and p.name not in changed and not p.name.startswith(".")
+        )
     # An orphan autostash from an earlier update that never restored it (#63717).
     (leg.install / unchanged).write_text((leg.install / unchanged).read_text() + "\norphan edit\n")
     _git("stash", "push", "-m", "nastech-update-autostash-20260101-000000", cwd=leg.install)
