@@ -213,13 +213,8 @@ class Uv(_BionicDebArm, BinaryPackage, DebPackage):
         return self.main_bin_rel
 
     deb_package = "uv"
-    # Manual pin, like Python's and Node's: termux-main rotates its pool, so
-    # the version-templated URL 404s between rotations (astral's version and
-    # termux's packaged version also drift independently).
-    _BIONIC_URL = (
-        "https://packages.termux.dev/apt/termux-main/pool/main/u/uv/"
-        "uv_0.13.14_aarch64.deb"
-    )
+    # Manual pin: termux-main rotates its pool; astral/termux versions drift apart.
+    _BIONIC_URL = "https://packages.termux.dev/apt/termux-main/pool/main/u/uv/uv_0.13.14_aarch64.deb"
 
     def fetch_url(self, version: str, target: str) -> str:
         if target == "linux-arm64-bionic":
@@ -253,21 +248,13 @@ class Python(_BionicDebArm, BinaryPackage, DebPackage):
     def main_rel(self, target: str) -> str:
         return self.main_bin_rel
 
-    # termux-main (official termux repo) python deb. Termux rotates its pool
-    # (only the current version is kept), so this manual pin must name the
-    # version termux-main currently publishes -- 3.14.6-1 404s since the pool
-    # rotated to 3.14.10-2. It is never derived from the node version, and
-    # pm update leaves it alone (no bionic resolver).
+    # Manual pin: termux-main rotates its pool (only the current version is kept), so name the
+    # currently published deb; pm update leaves it alone (no bionic resolver).
     deb_package = "python"
-    _BIONIC_URL = (
-        "https://packages.termux.dev/apt/termux-main/pool/main/p/python/"
-        "python_3.14.10-2_aarch64.deb"
-    )
-    # Termux links its interpreter for the one place Termux installs it: the RUNPATH is
-    # $PREFIX/lib, where a phone keeps Termux's own libpython, often another patch release under
-    # the same file name. Staged with its own lib folder first, the interpreter loads the
-    # libpython it shipped with from wherever the tree sits, so no launcher has to name that
-    # folder in LD_LIBRARY_PATH, where every child process inherits it (#158261).
+    _BIONIC_URL = "https://packages.termux.dev/apt/termux-main/pool/main/p/python/python_3.14.10-2_aarch64.deb"
+    # Termux links its interpreter for $PREFIX/lib, where a phone keeps Termux's own libpython;
+    # staged with its own lib folder first, it loads the shipped libpython from wherever the tree
+    # sits, so no launcher names that folder in LD_LIBRARY_PATH (#158261).
     _BIONIC_RUNPATH = f"$ORIGIN/../lib:/{DebPackage.prefix_rel}/lib"
 
     def stage(self, store: Store, staged: Path, version: str, target: str) -> None:
@@ -1033,13 +1020,8 @@ class Nodejs(_BionicDebArm, BinaryPackage, DebPackage):
         return self.main_bin_rel
 
     deb_package = "nodejs"
-    # Manual pin, like Python's: termux-main rotates its pool (only the
-    # current version is kept), so the version-templated URL 404s between
-    # rotations.  Name the version termux-main currently publishes.
-    _BIONIC_URL = (
-        "https://packages.termux.dev/apt/termux-main/pool/main/n/nodejs/"
-        "nodejs_26.14.0_aarch64.deb"
-    )
+    # Manual pin: termux-main rotates its pool; name the currently published deb.
+    _BIONIC_URL = "https://packages.termux.dev/apt/termux-main/pool/main/n/nodejs/nodejs_26.14.0_aarch64.deb"
 
     def fetch_url(self, version: str, target: str) -> str:
         if target == "linux-arm64-bionic":
@@ -1437,13 +1419,8 @@ class Ffmpeg(_BionicDebArm, BinaryPackage, DebPackage):
     # and is accepted by every ffmpeg build.
     probe_args = ["-version"]
 
-    # Manual pin, like Python's/Node's/uv's: termux-main rotates its pool and
-    # its ffmpeg version (9.1-3) does not match this package's major.minor
-    # lock label, so the version-templated URL 404s.
-    _BIONIC_URL = (
-        "https://packages.termux.dev/apt/termux-main/pool/main/f/ffmpeg/"
-        "ffmpeg_9.1-3_aarch64.deb"
-    )
+    # Manual pin: termux rotates its pool and ffmpeg's version differs from the lock label.
+    _BIONIC_URL = "https://packages.termux.dev/apt/termux-main/pool/main/f/ffmpeg/ffmpeg_9.1-3_aarch64.deb"
 
     def fetch_url(self, version: str, target: str) -> str:
         if target == "linux-arm64-bionic":
