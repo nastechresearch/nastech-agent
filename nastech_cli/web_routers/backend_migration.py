@@ -355,6 +355,7 @@ def _unfinished(host, target: Target) -> Optional[JSONResponse]:
     all, 409 for a profile a plugin runs elsewhere: no move or undo is started for it, and no command
     that would roll one back is named."""
     from nastech_cli.gateway_migrate_backends_apply import _in_progress, read_manifest, unreadable_manifest
+    from nastech_cli.gateway_migrate_backends_lock import busy_message
     from nastech_cli.profiles_run_elsewhere import run_elsewhere_refusal
     if (elsewhere := run_elsewhere_refusal(host.home)) is not None:
         return _refuse(host, 409, "blocked", "Nothing was started.", blockers=[f"{elsewhere} Nothing changed."])
@@ -366,7 +367,7 @@ def _unfinished(host, target: Target) -> Optional[JSONResponse]:
         return None
     if _in_progress(host, m):
         return _refuse(host, 409, "already_running", "A move is already running.", step=m.get("step"),
-                       status_command=target.command("--status"))
+                       detail=busy_message(Path(host.home)), status_command=target.command("--status"))
     command = target.command("--apply")
     return _refuse(host, 409, "unfinished_run",
                    f"An earlier move did not finish (state {m.get('state')}, step {m.get('step')}). "
@@ -618,8 +619,10 @@ async def backend_migration_apply(body: Optional[ApplyBody] = None, profile: Opt
         return _unknown_profile(str(exc))
     host = _host(target.home)
     if _launcher_busy(target.home):
+        from nastech_cli.gateway_migrate_backends_lock import busy_message
+
         return _refuse(host, 409, "already_running", "A move is already starting.",
-                       status_command=target.command("--status"))
+                       detail=busy_message(Path(target.home)), status_command=target.command("--status"))
     if (refusal := await _off_loop(target, lambda: _unfinished(host, target))) is not None:
         return refusal
     plan = await _off_loop(target, lambda: _build_plan(host, body))
@@ -672,8 +675,10 @@ async def backend_migration_restore(profile: Optional[str] = None):
         return _unknown_profile(str(exc))
     host = _host(target.home)
     if _launcher_busy(target.home):
+        from nastech_cli.gateway_migrate_backends_lock import busy_message
+
         return _refuse(host, 409, "already_running", "A move is already starting.",
-                       status_command=target.command("--status"))
+                       detail=busy_message(Path(target.home)), status_command=target.command("--status"))
     if (refusal := await _off_loop(target, lambda: _unfinished(host, target))) is not None:
         return refusal
     m = await asyncio.to_thread(read_manifest, host.home)
