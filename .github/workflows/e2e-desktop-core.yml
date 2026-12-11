@@ -44,7 +44,8 @@ jobs:
 
       - name: Install system dependencies for Electron
         run: |
-          sudo apt-get update -qq
+          # Tolerate third-party repo metadata rot (see e2e-desktop-update.yml).
+          sudo apt-get update -qq || true
           sudo apt-get install -y -qq \
             xvfb \
             libgtk-3-0 libnotify4 libnss3 libxss1 libxtst6 \

@@ -59,7 +59,10 @@ jobs:
 
       - name: Install system dependencies for Electron and the sandbox
         run: |
-          sudo apt-get update -qq
+          # Tolerate third-party repo metadata rot (e.g. the Microsoft prod repo
+          # 403ing on new Ubuntu releases): the install below still fails loudly
+          # if the packages themselves are unavailable.
+          sudo apt-get update -qq || true
           sudo apt-get install -y -qq \
             xvfb bubblewrap \
             libgtk-3-0 libnotify4 libnss3 libxss1 libxtst6 \
