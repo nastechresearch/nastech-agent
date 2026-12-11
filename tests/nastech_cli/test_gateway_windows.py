@@ -43,10 +43,10 @@ def test_exec_schtasks_decodes_ansi_output_under_utf8_mode(monkeypatch):
     assert gateway_windows._is_access_denied(err) and gateway_windows._should_fall_back(1, err)
 
 
-def test_decode_schtasks_output_prefers_ansi_over_oem(monkeypatch):
-    """ANSI task XML must not be decoded as OEM first: cp1252 bytes EB 5C read
-    as cp437/GBK mojibake (the schtasks round-trip test saw ``Zoë`` return as a
-    CJK char).  The ANSI page is the storage encoding, so it decodes first."""
+def test_decode_schtasks_output_prefers_oem_over_ansi(monkeypatch):
+    """schtasks writes pipe output in the OEM page: cp437 bytes must decode as
+    OEM, not ANSI (cp437 0x89 read as cp1252 is a per-mille sign, dispatch run
+    48677950763).  The task *storage* is ANSI, but the /XML pipe bytes are not."""
     class _FakeKernel32:
         @staticmethod
         def GetConsoleOutputCP():
@@ -64,7 +64,7 @@ def test_decode_schtasks_output_prefers_ansi_over_oem(monkeypatch):
                         SimpleNamespace(kernel32=_FakeKernel32), raising=False)
     xml = r'<Arguments>//B "C:\Zoë\x.vbs"</Arguments>'
 
-    assert gateway_windows._decode_schtasks_output(xml.encode("cp1252")) == xml
+    assert gateway_windows._decode_schtasks_output(xml.encode("cp437")) == xml
 
 
 @pytest.mark.platforms("windows")
@@ -92,22 +92,26 @@ def test_exec_schtasks_round_trips_non_ascii_task_argument_live(monkeypatch):
     `scheduled_task_drift` needs the exact characters back (#116193)."""
     monkeypatch.setattr(gateway_windows.locale, "getpreferredencoding", lambda *a, **k: "utf-8")
     task = f"Nastech_Test_{os.getpid()}"
-    # schtasks stores /TR in the system ANSI code page, so the marker must be representable THERE:
-    # ë is one byte in every Western ACP but is destroyed ("?") on cp936/932/949 hosts, and a CJK
-    # literal fails the other way on cp1252 (#119845). Derive it from the live ACP; skip only when
-    # no non-ASCII candidate survives, so the #116193 guard keeps its coverage on every locale.
+    # schtasks stores /TR in the system ANSI code page but writes /XML pipe output in the OEM
+    # page, so the marker must be representable in BOTH: ë is one byte in every Western ACP but is
+    # destroyed ("?") on cp936/932/949 hosts, and a CJK literal fails the other way on cp1252
+    # (#119845); on a cp936-OEM runner ë cannot survive the pipe conversion at all (dispatch run
+    # 48677950763 read it back as a CJK char). Derive it from the live pages; skip only when no
+    # non-ASCII candidate survives both, so the #116193 guard keeps coverage on every locale.
     import ctypes
     acp = f"cp{ctypes.windll.kernel32.GetACP()}"
+    oem = f"cp{ctypes.windll.kernel32.GetOEMCP()}"
 
-    def _encodable(text: str) -> bool:
+    def _encodable(text: str, encoding: str) -> bool:
         try:
-            return text.encode(acp).decode(acp) == text
+            return text.encode(encoding).decode(encoding) == text
         except (UnicodeError, LookupError):
             return False
 
-    marker = next((c for c in ("Zo\u00eb", "\u65b9\u821f", "\u30c6\u30b9\u30c8", "\ud55c\uae00") if _encodable(c)), None)
+    marker = next((c for c in ("Zo\u00eb", "\u65b9\u821f", "\u30c6\u30b9\u30c8", "\ud55c\uae00")
+                   if _encodable(c, acp) and _encodable(c, oem)), None)
     if marker is None:
-        pytest.skip(f"no non-ASCII marker is representable in the host ANSI code page {acp}")
+        pytest.skip(f"no non-ASCII marker is representable in both ANSI ({acp}) and OEM ({oem})")
     created = subprocess.run(
         ["schtasks", "/Create", "/F", "/TN", task, "/SC", "ONLOGON", "/TR", f'wscript.exe //B "C:\\{marker}\\x.vbs"'],
         capture_output=True, timeout=30,
