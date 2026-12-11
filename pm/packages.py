@@ -213,10 +213,17 @@ class Uv(_BionicDebArm, BinaryPackage, DebPackage):
         return self.main_bin_rel
 
     deb_package = "uv"
+    # Manual pin, like Python's and Node's: termux-main rotates its pool, so
+    # the version-templated URL 404s between rotations (astral's version and
+    # termux's packaged version also drift independently).
+    _BIONIC_URL = (
+        "https://packages.termux.dev/apt/termux-main/pool/main/u/uv/"
+        "uv_0.13.14_aarch64.deb"
+    )
 
     def fetch_url(self, version: str, target: str) -> str:
         if target == "linux-arm64-bionic":
-            return f"https://packages.termux.dev/apt/termux-main/pool/main/u/uv/uv_{version}_aarch64.deb"
+            return self._BIONIC_URL
         triple = _RUST_TRIPLE[target]
         ext = "zip" if target.startswith("win32") else "tar.gz"
         return f"https://github.com/astral-sh/uv/releases/download/{version}/uv-{triple}.{ext}"
@@ -1430,9 +1437,17 @@ class Ffmpeg(_BionicDebArm, BinaryPackage, DebPackage):
     # and is accepted by every ffmpeg build.
     probe_args = ["-version"]
 
+    # Manual pin, like Python's/Node's/uv's: termux-main rotates its pool and
+    # its ffmpeg version (9.1-3) does not match this package's major.minor
+    # lock label, so the version-templated URL 404s.
+    _BIONIC_URL = (
+        "https://packages.termux.dev/apt/termux-main/pool/main/f/ffmpeg/"
+        "ffmpeg_9.1-3_aarch64.deb"
+    )
+
     def fetch_url(self, version: str, target: str) -> str:
         if target == "linux-arm64-bionic":
-            return f"https://packages.termux.dev/apt/termux-main/pool/main/f/ffmpeg/ffmpeg_{version}_aarch64.deb"
+            return self._BIONIC_URL
         if target in MUSL_TARGETS:
             raise InstallError(self.name, f"unavailable on {target}: {self.missing_reason(target)}")
         osname, arch = target.split("-")
