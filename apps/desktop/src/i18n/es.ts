@@ -69,7 +69,7 @@ export const esOverrides = {
   simplifiedAgents: simplifiedAgentsCopy['es'],
   gatewayGroupOpen: {
     opening: 'Abriendo el chat de grupo…',
-    lookupFailed: "No se pudo encontrar este grupo en la pasarela. Inténtalo de nuevo.",
+    lookupFailed: 'No se pudo encontrar este grupo en la pasarela. Inténtalo de nuevo.',
     missing: 'Este chat de grupo ya no existe.'
   },
   sharedMetrics: esSharedMetrics,
@@ -479,14 +479,16 @@ export const esOverrides = {
     },
     configIssues: {
       title: 'Problemas en config.yaml',
-      message: (count: number) => `Nastech encontró ${count} ${count === 1 ? 'problema' : 'problemas'} en config.yaml. Esos ajustes pueden ignorarse hasta que se corrijan.`
+      message: (count: number) =>
+        `Nastech encontró ${count} ${count === 1 ? 'problema' : 'problemas'} en config.yaml. Esos ajustes pueden ignorarse hasta que se corrijan.`
     },
     errors: {
       elevenLabsNeedsKey: 'La entrada de voz necesita una clave de ElevenLabs. Añade una en Configuración → Claves.',
       elevenLabsRejectedKey:
         'ElevenLabs no aceptó tu clave API. Actualízala en Configuración → Claves e inténtalo de nuevo.',
       diskFull: 'Disco lleno — libera espacio y vuelve a intentarlo.',
-      storageFailure: 'Nastech no pudo guardar en su carpeta de datos. Abre Mantenimiento para comprobarla y repararla.',
+      storageFailure:
+        'Nastech no pudo guardar en su carpeta de datos. Abre Mantenimiento para comprobarla y repararla.',
       gatewayAuthFailed:
         'Este Nastech ya no acepta tu inicio de sesión guardado. Abre Gateways y vuelve a iniciar sesión (o pega un nuevo token de acceso) e inténtalo otra vez.',
       methodNotAllowed:
@@ -1989,7 +1991,7 @@ export const esOverrides = {
       perMonth: (amount: string) => `${amount}/mes`,
       creditsPerMonth: (amount: string) => `${amount} créditos/mes`,
       usageLabel: (label: string) => `Uso de ${label}`,
-  freeTier: {
+      freeTier: {
         signIn: 'Iniciar sesión',
         title: 'Estás en el plan gratuito de Nastech',
         message: 'Inicia sesión con una cuenta de Nastech para desbloquear más modelos y herramientas.',
@@ -2308,13 +2310,16 @@ export const esOverrides = {
       removedTitle: 'Cuenta eliminada',
       removedMessage: provider => `Se eliminó ${provider}.`,
       revokeFailedTitle: 'Credenciales locales eliminadas: falló la revocación remota',
-      revokeFailedMessage: provider => `Se eliminó el inicio de sesión local de ${provider}, pero falló la revocación remota.`,
-      revokeFailedMessageWithUrl: (provider, url) => `Se eliminó el inicio de sesión local de ${provider}, pero falló la revocación remota. Revoca el acceso en ${url}.`,
+      revokeFailedMessage: provider =>
+        `Se eliminó el inicio de sesión local de ${provider}, pero falló la revocación remota.`,
+      revokeFailedMessageWithUrl: (provider, url) =>
+        `Se eliminó el inicio de sesión local de ${provider}, pero falló la revocación remota. Revoca el acceso en ${url}.`,
       manageConnections: 'Gestionar aplicaciones conectadas',
       signOutLocal: 'Cerrar sesión en este dispositivo',
       disconnectAccount: 'Desconectar cuenta',
       signOutConfirm: 'Los demás dispositivos con esta cuenta seguirán conectados.',
-      disconnectConfirm: 'Esto revoca el acceso de Nastech en el proveedor y elimina las credenciales de este dispositivo.',
+      disconnectConfirm:
+        'Esto revoca el acceso de Nastech en el proveedor y elimina las credenciales de este dispositivo.',
       failedRemove: provider => `No se pudo eliminar ${provider}`,
       noProviderKeys: 'No hay claves API de proveedores disponibles.',
       searchKeys: 'Buscar proveedores…',
@@ -2389,7 +2394,8 @@ export const esOverrides = {
       activeBackend: 'Activo',
       activeBackendHint: 'Este es tu backend activo',
       useBackend: 'Usar este backend',
-      nastechIncluded: 'Incluido con una suscripción de Nastech: inicia sesión con tu cuenta de Nastech para activarlo.',
+      nastechIncluded:
+        'Incluido con una suscripción de Nastech: inicia sesión con tu cuenta de Nastech para activarlo.',
       nastechAuthNeededTitle: 'Inicia sesión con tu cuenta de Nastech',
       nastechAuthNeededMessage: (provider: string) =>
         `${provider} está guardado, pero solo funcionará cuando inicies sesión con tu cuenta de Nastech.`,
@@ -2571,7 +2577,8 @@ export const esOverrides = {
     tabPlugins: 'Plugins',
     plugins: {
       agentTitle: 'Plugins del agente',
-      agentBlurb: 'Amplían el agente del perfil seleccionado: herramientas, hooks, proveedores. Se aplican tras reiniciar el gateway.',
+      agentBlurb:
+        'Amplían el agente del perfil seleccionado: herramientas, hooks, proveedores. Se aplican tras reiniciar el gateway.',
       pageBlurb: 'Un plugin puede ampliar esta app, el agente o ambos; cada mitad tiene su propio interruptor.',
       halfDesktop: 'Escritorio',
       halfDesktopHint: 'esta app, igual para todos los perfiles',
@@ -3031,15 +3038,17 @@ export const esOverrides = {
       sectionTitle: 'Disponibles para instalar',
       badges: { official: 'Oficial', verified: 'Verificado' },
       notInstalled: 'No instalado',
-      intro: (name: string) => `${name} es un plugin del catálogo de Nastech. Al instalarlo se activa y luego puedes introducir sus credenciales aquí.`,
+      intro: (name: string) =>
+        `${name} es un plugin del catálogo de Nastech. Al instalarlo se activa y luego puedes introducir sus credenciales aquí.`,
       disclosure: 'Aviso:',
       install: 'Instalar',
       installing: 'Instalando…',
       installed: (name: string) => `${name} instalado`,
       installedDetail: 'Introduce sus credenciales para conectarlo.',
       installFailed: (name: string) => `No se pudo instalar ${name}`,
-      lazyOff: 'Las instalaciones automáticas de plugins están desactivadas (security.allow_lazy_installs), así que Nastech no lo instala desde aquí.',
-      runCommand: 'Instálalo desde una terminal:',
+      lazyOff:
+        'Las instalaciones automáticas de plugins están desactivadas (security.allow_lazy_installs), así que Nastech no lo instala desde aquí.',
+      runCommand: 'Instálalo desde una terminal:'
     },
     search: 'Buscar mensajería...',
     statusFilter: {
@@ -3155,7 +3164,8 @@ export const esOverrides = {
       refused: (platform: string) => `${platform} rechazó la vinculación. Pide un código nuevo e inténtalo otra vez.`,
       qrAlt: (platform: string) => `Código QR del bot compartido de ${platform}`,
       managed: 'Gestionado por Team Gateway',
-      managedNote: (platform: string) => `Team Gateway gestiona la mensajería en esta instancia, así que el gateway desactiva la conexión directa de ${platform} en cada inicio. Para usarla junto al relay, define GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true en el entorno del gateway (una conexión directa impide que la instancia escale a cero y puede entregar mensajes dos veces).`,
+      managedNote: (platform: string) =>
+        `Team Gateway gestiona la mensajería en esta instancia, así que el gateway desactiva la conexión directa de ${platform} en cada inicio. Para usarla junto al relay, define GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true en el entorno del gateway (una conexión directa impide que la instancia escale a cero y puede entregar mensajes dos veces).`,
       managedIntro: 'Las cuentas de este agente se vinculan desde Nastech Portal.',
       openPortal: 'Vincular cuentas en Nastech Portal',
       noNewAccount: (platform: string) =>
@@ -3368,7 +3378,8 @@ export const esOverrides = {
     fieldDeliver: 'Entregar a',
     fieldDeliverOnly: 'Entregar solo la carga útil',
     fieldSignature: 'Firma',
-    fieldSignatureHint: 'El único esquema de firma que acepta esta ruta. Las entregas de GitHub, GitLab y Linear necesitan su propio esquema.',
+    fieldSignatureHint:
+      'El único esquema de firma que acepta esta ruta. Las entregas de GitHub, GitLab y Linear necesitan su propio esquema.',
     signatureOptions: {
       generic: 'Genérica (con marca de tiempo)',
       github: 'GitHub',
@@ -3656,8 +3667,7 @@ export const esOverrides = {
     failedSave: 'No se pudo guardar la tarea cron',
     editTitle: 'Editar tarea cron',
     createTitle: 'Nueva tarea cron',
-    editDesc:
-      'Actualiza la programación, el prompt o el destino. Los cambios se aplican en la próxima ejecución.',
+    editDesc: 'Actualiza la programación, el prompt o el destino. Los cambios se aplican en la próxima ejecución.',
     createDesc:
       'Programa un prompt para ejecutarlo automáticamente. Usa sintaxis cron o una frase como "cada 15 minutos".',
     nameLabel: 'Nombre',
@@ -3890,13 +3900,15 @@ export const esOverrides = {
       statusBackgroundSimple: 'En curso',
       statusBackgroundAdvanced: 'Tarea en segundo plano',
       popoverWorkingSimple: count => `Escribiendo respuesta · ${count} ${count === 1 ? 'tarea' : 'tareas'} en curso`,
-      popoverWorkingAdvanced: count => `Escribiendo respuesta · ${count} ${count === 1 ? 'subagente' : 'subagentes'} en curso`,
+      popoverWorkingAdvanced: count =>
+        `Escribiendo respuesta · ${count} ${count === 1 ? 'subagente' : 'subagentes'} en curso`,
       popoverDelegatingSimple: count => `Terminando · quedan ${count} ${count === 1 ? 'tarea' : 'tareas'}`,
       popoverDelegatingAdvanced: count => `${count} ${count === 1 ? 'subagente' : 'subagentes'} en curso`,
       taskStatusRunning: 'En curso',
       taskStatusDone: 'Listo',
       srDelegatingSimple: count => `respuesta lista, ${count} ${count === 1 ? 'tarea' : 'tareas'} aún en curso`,
-      srDelegatingAdvanced: count => `respuesta lista, ${count} ${count === 1 ? 'subagente' : 'subagentes'} aún en curso`,
+      srDelegatingAdvanced: count =>
+        `respuesta lista, ${count} ${count === 1 ? 'subagente' : 'subagentes'} aún en curso`,
       srAllTasksDoneSimple: 'todas las tareas listas',
       srAllTasksDoneAdvanced: 'todos los subagentes listos',
       rollupNeedsYou: count => `${count} te necesita`,
@@ -4073,7 +4085,8 @@ export const esOverrides = {
         'Mostrar el uso de tokens y los límites de frecuencia; `reset` canjea un restablecimiento de límite de Codex acumulado',
       '/platform': 'Pausar, reanudar o listar una plataforma del gateway que falla',
       '/version': 'Mostrar la versión de Nastech Agent',
-      '/debug': 'Informe de depuración (versiones, claves de configuración, recuentos de errores; sin texto de registros): muestra primero el aviso de privacidad; /debug upload comparte enlaces',
+      '/debug':
+        'Informe de depuración (versiones, claves de configuración, recuentos de errores; sin texto de registros): muestra primero el aviso de privacidad; /debug upload comparte enlaces',
       '/model': 'Cambiar el modelo de esta sesión'
     },
     hotkeyDescs: {
@@ -4579,7 +4592,8 @@ export const esOverrides = {
   pageDescriptions: {
     library: 'Imágenes, archivos y enlaces que tus agentes crearon o guardaron, todo en un solo lugar.',
     agent: 'Lo que este agente puede hacer, lo que sabe y cuándo trabaja por su cuenta.',
-    providers: 'Los servicios de IA en los que se ejecutan tus agentes. Inicia sesión con una cuenta o añade una clave.',
+    providers:
+      'Los servicios de IA en los que se ejecutan tus agentes. Inicia sesión con una cuenta o añade una clave.',
     toolsKeys: 'Claves que permiten a tus agentes usar herramientas externas, como la búsqueda web o la voz.',
     mainModel: 'El modelo con el que empiezan los chats nuevos y cuánto piensa antes de responder.',
     behavior: 'Cómo te hablan tus agentes y qué muestran en un chat.',
@@ -4779,7 +4793,8 @@ export const esOverrides = {
     },
     approvalMode: {
       perProfile: 'Por perfil',
-      perProfileDescription: 'El modo de aprobación se configura por perfil. Abre un bot o perfil para cambiar su modo.',
+      perProfileDescription:
+        'El modo de aprobación se configura por perfil. Abre un bot o perfil para cambiar su modo.',
       title: 'Modo de aprobación',
       ariaLabel: mode => `Modo de aprobación: ${mode}`,
       manual: 'Manual',
@@ -4814,7 +4829,8 @@ export const esOverrides = {
       promptCacheCold: 'Caché fría',
       promptCacheLiveTitle: until =>
         `La caché del prompt sigue activa hasta las ${until}: tu próximo mensaje la reutiliza, cuesta menos y empieza antes`,
-      promptCacheColdTitle: 'La caché del prompt está fría: tu próximo mensaje vuelve a procesar todo el prompt a precio completo',
+      promptCacheColdTitle:
+        'La caché del prompt está fría: tu próximo mensaje vuelve a procesar todo el prompt a precio completo',
       togglePromptCache: 'Caché del prompt',
       hideTerminal: 'Ocultar terminal',
       gateway: 'Gateway',
@@ -5447,7 +5463,8 @@ export const esOverrides = {
       copyPath: 'Copiar ruta',
       failedCalls: (count: number) =>
         `${count} ${count === 1 ? 'llamada a herramienta falló' : 'llamadas a herramientas fallaron'}`,
-      notRecordedCalls: (count: number) => `${count} ${count === 1 ? 'llamada a herramienta más no registrada' : 'llamadas a herramientas más no registradas'}`,
+      notRecordedCalls: (count: number) =>
+        `${count} ${count === 1 ? 'llamada a herramienta más no registrada' : 'llamadas a herramientas más no registradas'}`,
       skillActivity: {
         loading: 'Cargando skill',
         loaded: 'Skill cargada',

@@ -134,7 +134,9 @@ describe('DelegationRoutingSection plugin restart-required flow (HADESK-215)', (
 
       fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }))
 
-      await screen.findByText('Advanced Delegation is on, but Nastech has not loaded it yet. Restart Nastech to finish.')
+      await screen.findByText(
+        'Advanced Delegation is on, but Nastech has not loaded it yet. Restart Nastech to finish.'
+      )
       const restartButton = await screen.findByRole('button', { name: restartBtn })
       expect($notifications.get().some(n => n.kind === 'warning' && n.message.includes('Restart Nastech'))).toBe(true)
 
@@ -242,7 +244,9 @@ describe('DelegationRoutingSection plugin restart-required flow (HADESK-215)', (
       </I18nProvider>
     )
 
-    await screen.findByText('Subagents will not start until Nastech loads Advanced Delegation. Restart Nastech to finish.')
+    await screen.findByText(
+      'Subagents will not start until Nastech loads Advanced Delegation. Restart Nastech to finish.'
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Restart Nastech' }))
 
     await waitFor(() => expect(runGatewayRestart).toHaveBeenCalledWith('work'))

@@ -803,7 +803,8 @@ export const frRedesign: RedesignOverlay = {
     remoteSetupDesc:
       'Entrez l’URL de votre machine. Nastech Desktop détectera s’il a besoin d’un jeton ou d’une connexion par navigateur.',
     remoteUrlTitle: 'URL de la machine',
-    remoteUrlDesc: 'Utilisez l’URL de base de Nastech sur la machine, y compris https:// pour les connexions distantes.',
+    remoteUrlDesc:
+      'Utilisez l’URL de base de Nastech sur la machine, y compris https:// pour les connexions distantes.',
     probing: 'Détection de l’authentification de la machine...',
     probeError: "Impossible d'atteindre cet ordinateur avec Nastech.",
     authNeedsOauth: provider => `Connectez-vous avec ${provider} avant de tester la connexion à cette machine.`,

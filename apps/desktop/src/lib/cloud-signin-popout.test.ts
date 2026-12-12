@@ -31,7 +31,10 @@ const { $desktopOnboarding } = await import('@/store/onboarding')
 
 const nastechSignInSucceeds = () => {
   const before = $desktopOnboarding.get()
-  $desktopOnboarding.set({ ...before, flow: { provider: { id: 'nastech', name: 'Nastech' }, status: 'success' } as never })
+  $desktopOnboarding.set({
+    ...before,
+    flow: { provider: { id: 'nastech', name: 'Nastech' }, status: 'success' } as never
+  })
   $desktopOnboarding.set(before)
 }
 

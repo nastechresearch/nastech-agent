@@ -175,7 +175,10 @@ describe('GitHub PR inline links', () => {
     [3, 'Closed']
   ])('marks PR #%i as %s on its glyph', async (number, label) => {
     render(
-      <MarkdownTextContent isRunning={false} text={`See https://github.com/NastechResearch/nastech-agent/pull/${number}`} />
+      <MarkdownTextContent
+        isRunning={false}
+        text={`See https://github.com/NastechResearch/nastech-agent/pull/${number}`}
+      />
     )
 
     expect(await screen.findByRole('img', { name: label })).toBeTruthy()
@@ -224,7 +227,9 @@ describe('GitHub PR inline links', () => {
   })
 
   it('leaves non-PR GitHub links alone', async () => {
-    render(<MarkdownTextContent isRunning={false} text="See https://github.com/NastechResearch/nastech-agent/issues/12" />)
+    render(
+      <MarkdownTextContent isRunning={false} text="See https://github.com/NastechResearch/nastech-agent/issues/12" />
+    )
 
     const anchor = await screen.findByRole('link')
     expect(anchor.textContent).toContain('github.com/NastechResearch/nastech-agent/issues/12')

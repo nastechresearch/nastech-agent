@@ -31,18 +31,8 @@ import { $overviewContributions } from '@/store/overview-contributions'
 import { closeOverviewPane, openOverviewPane, OVERVIEW_PANE_ID } from '@/store/overview-pane'
 import { $portalAgentAvatars } from '@/store/portal-agent-avatar'
 import { $profiles } from '@/store/profile'
-import {
-  clearApprovalRequest,
-  clearSecretRequest,
-  clearSudoRequest,
-  setApprovalRequest
-} from '@/store/prompts'
-import {
-  $gatewayState,
-  setActiveSessionId,
-  setSelectedStoredSessionId,
-  setSessions
-} from '@/store/session'
+import { clearApprovalRequest, clearSecretRequest, clearSudoRequest, setApprovalRequest } from '@/store/prompts'
+import { $gatewayState, setActiveSessionId, setSelectedStoredSessionId, setSessions } from '@/store/session'
 import { $lastApprovalContentPane } from '@/store/session-focus'
 import { $shellChoice } from '@/store/shell-variant'
 import { registerToolPanelPane, unregisterToolPanelPane } from '@/store/tool-panel-panes'
@@ -642,9 +632,13 @@ describe('OverviewPane in group chat mode (Figma 3175:11109)', () => {
 
     expect(container.querySelector('.portal-overview-status-dot')?.getAttribute('data-status')).toBe('working')
     expect(container.querySelector('.portal-overview-status-word')?.textContent).toBe('MA working')
-    expect(container.querySelector('[data-member-id="ma"] .portal-overview-row-meta')?.getAttribute('data-status-tone')).toBe('working')
+    expect(
+      container.querySelector('[data-member-id="ma"] .portal-overview-row-meta')?.getAttribute('data-status-tone')
+    ).toBe('working')
     expect(container.querySelector('[data-member-id="ma"] .portal-overview-row-meta')?.textContent).toBe('Working')
-    expect(container.querySelector('[data-member-id="mini"] .portal-overview-row-meta')?.getAttribute('data-status-tone')).toBe('offline')
+    expect(
+      container.querySelector('[data-member-id="mini"] .portal-overview-row-meta')?.getAttribute('data-status-tone')
+    ).toBe('offline')
     expect(container.querySelector('[data-member-id="mini"] .portal-overview-row-meta')?.textContent).toBe('Offline')
 
     // Once MA finishes, offline peer surfaces in the hero status line.
@@ -700,7 +694,9 @@ describe('OverviewPane in group chat mode (Figma 3175:11109)', () => {
     expect(items.querySelector('.portal-overview-count')?.textContent).toBe('3')
     expect(within(items).getByRole('button', { name: /Release report/ })).toBeTruthy()
     expect(within(items).getByRole('button', { name: /checklist\.pdf/ })).toBeTruthy()
-    expect(within(items).getByRole('button', { name: /nastechresearch\.github\.io\/nastech-agent\/release/ })).toBeTruthy()
+    expect(
+      within(items).getByRole('button', { name: /nastechresearch\.github\.io\/nastech-agent\/release/ })
+    ).toBeTruthy()
 
     fireEvent.click(within(items).getByRole('button', { name: /Files/ }))
     expect(within(items).getByRole('button', { name: /checklist\.pdf/ })).toBeTruthy()
@@ -760,12 +756,22 @@ describe('OverviewPane in group chat mode (Figma 3175:11109)', () => {
     const groupA = makeGroup({
       key: 'canonical:local:default:room-a',
       paneId: 'plugin-workspace:nastech-bots:group:room-a',
-      room: { members: [makeMember('ma', 'MA'), makeMember('ada', 'Ada')], name: 'Room A', revision: 1, room_id: 'room-a' }
+      room: {
+        members: [makeMember('ma', 'MA'), makeMember('ada', 'Ada')],
+        name: 'Room A',
+        revision: 1,
+        room_id: 'room-a'
+      }
     })
     const groupB = makeGroup({
       key: 'canonical:local:default:room-b',
       paneId: 'plugin-workspace:nastech-bots:group:room-b',
-      room: { members: [makeMember('ma', 'MA'), makeMember('ada', 'Ada')], name: 'Room B', revision: 1, room_id: 'room-b' }
+      room: {
+        members: [makeMember('ma', 'MA'), makeMember('ada', 'Ada')],
+        name: 'Room B',
+        revision: 1,
+        room_id: 'room-b'
+      }
     })
     publishGroupOverview(groupA)
     publishGroupOverview(groupB)

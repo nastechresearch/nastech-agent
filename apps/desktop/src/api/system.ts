@@ -191,9 +191,10 @@ export function getUpdateActiveWork(owner?: ResolvedOwner): Promise<UpdateActive
     : nastechApi<UpdateActiveWorkResponse>({ ...profileScoped(), ...request })
 }
 
-export function cancelNastechUpdate(
-  options?: { owner?: ResolvedOwner; actionId?: string }
-): Promise<CancelUpdateResponse> {
+export function cancelNastechUpdate(options?: {
+  owner?: ResolvedOwner
+  actionId?: string
+}): Promise<CancelUpdateResponse> {
   const owner = options?.owner
   const actionId = options?.actionId
   const request = {

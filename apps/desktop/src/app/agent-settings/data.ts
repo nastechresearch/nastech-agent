@@ -1,10 +1,5 @@
 import { capabilityScoped, nastechApi } from '@/api/client'
-import type {
-  CronJob,
-  CronJobCreatePayload,
-  CronJobUpdates,
-  MessagingPlatformsResponse
-} from '@/nastech'
+import type { CronJob, CronJobCreatePayload, CronJobUpdates, MessagingPlatformsResponse } from '@/nastech'
 
 export interface AgentSettingsOwner {
   connectionId?: string

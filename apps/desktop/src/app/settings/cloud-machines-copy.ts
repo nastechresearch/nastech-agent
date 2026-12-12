@@ -280,7 +280,8 @@ const de: CloudMachinesCopy = {
 const es: CloudMachinesCopy = {
   title: 'Nastech Cloud',
   desc: 'Las máquinas que tu cuenta de Nastech ejecuta en Nastech Cloud. Cada una se guarda aquí, con sus agentes, en cuanto está lista.',
-  editorSignedIn: 'Tus máquinas de Nastech Cloud se guardan automáticamente y aparecen en Nastech Cloud en esta página.',
+  editorSignedIn:
+    'Tus máquinas de Nastech Cloud se guardan automáticamente y aparecen en Nastech Cloud en esta página.',
   accountProvider: 'El inicio de sesión de Nastech de este Nastech',
   accountMenu: team => `Opciones de la cuenta: ${team}`,
   refresh: 'Actualizar',
@@ -351,8 +352,7 @@ const es: CloudMachinesCopy = {
     internal_error: 'Nastech Cloud tuvo un error. Inténtalo de nuevo.',
     invalid_agent_id: 'Nastech Cloud no conoce esta máquina. Actualiza la lista.',
     migration_in_progress: 'Esta máquina se está trasladando. Inténtalo de nuevo en unos minutos.',
-    not_connectable:
-      'Esta máquina aún no está lista para conectarse. Actualiza la lista cuando termine de iniciarse.',
+    not_connectable: 'Esta máquina aún no está lista para conectarse. Actualiza la lista cuando termine de iniciarse.',
     not_startable: 'Esta máquina no se puede iniciar en su estado actual. Actualiza la lista para ver su estado.',
     org_access_denied:
       'Ya no tienes acceso a este equipo. Vuelve a iniciar sesión en Nastech con una cuenta que pertenezca a él.',
@@ -467,7 +467,8 @@ const fr: CloudMachinesCopy = {
     rate_limited: 'Trop de requêtes vers Nastech Cloud. Patientez un instant, puis réessayez.',
     temporarily_unavailable: 'Nastech Cloud est momentanément indisponible. Réessayez dans un instant.',
     unknown: 'Un problème est survenu. Réessayez.',
-    unknown_account: 'Cette machine appartient à un compte Nastech auquel Nastech n’est plus connecté. Actualisez la liste.'
+    unknown_account:
+      'Cette machine appartient à un compte Nastech auquel Nastech n’est plus connecté. Actualisez la liste.'
   }
 }
 
@@ -560,7 +561,8 @@ const ja: CloudMachinesCopy = {
     rate_limited: 'Nastech Cloud へのリクエストが多すぎます。少し待ってから、もう一度お試しください。',
     temporarily_unavailable: 'Nastech Cloud は一時的に利用できません。少し待ってからお試しください。',
     unknown: '問題が発生しました。もう一度お試しください。',
-    unknown_account: 'このマシンは、Nastech がサインインしていない Nastech アカウントのものです。一覧を更新してください。'
+    unknown_account:
+      'このマシンは、Nastech がサインインしていない Nastech アカウントのものです。一覧を更新してください。'
   }
 }
 
@@ -608,7 +610,8 @@ const zh: CloudMachinesCopy = {
   rowTeam: team => `Nastech Cloud · ${team}`,
   removeAutoDesc: (label, team) =>
     `“${label}”将从此应用断开连接，Nastech 在列出 ${team} 的机器时不会自动重新添加它。你可以随时在 Nastech Cloud 中重新连接。`,
-  removeAutoLegacyDesc: (label, team) => `“${label}”会从此应用中移除，但 Nastech 下次列出 ${team} 的机器时会再次添加它。`,
+  removeAutoLegacyDesc: (label, team) =>
+    `“${label}”会从此应用中移除，但 Nastech 下次列出 ${team} 的机器时会再次添加它。`,
   page: {
     savedTitle: '已保存的 Cloud 机器',
     savedDesc: '你手动保存的机器。使用其中一台不会更改默认设置。',
@@ -693,7 +696,8 @@ const zhHant: CloudMachinesCopy = {
   rowTeam: team => `Nastech Cloud · ${team}`,
   removeAutoDesc: (label, team) =>
     `「${label}」將從此應用程式中斷連線，Nastech 在列出 ${team} 的機器時不會自動重新加入它。你可以隨時在 Nastech Cloud 中重新連線。`,
-  removeAutoLegacyDesc: (label, team) => `「${label}」會從此應用程式中移除，但 Nastech 下次列出 ${team} 的機器時會再次加入。`,
+  removeAutoLegacyDesc: (label, team) =>
+    `「${label}」會從此應用程式中移除，但 Nastech 下次列出 ${team} 的機器時會再次加入。`,
   page: {
     savedTitle: '已儲存的 Cloud 機器',
     savedDesc: '你手動儲存的機器。使用其中一台不會變更預設設定。',
@@ -714,7 +718,8 @@ const zhHant: CloudMachinesCopy = {
       min === null
         ? '你的餘額不足，無法啟動機器。請在 Nastech Portal 儲值後重試。'
         : `啟動機器需要至少 ${usd('zh-hant', min)} 的餘額。請在 Nastech Portal 儲值後重試。`,
-    insufficient_scope: '此登入無法啟動機器。請重新登入 Nastech（「供應商」設定，或 `nastech auth add nastech`）後重試。',
+    insufficient_scope:
+      '此登入無法啟動機器。請重新登入 Nastech（「供應商」設定，或 `nastech auth add nastech`）後重試。',
     internal_error: 'Nastech Cloud 發生錯誤。請重試。',
     invalid_agent_id: 'Nastech Cloud 無法辨識這台機器。請重新整理清單。',
     migration_in_progress: '這台機器正在搬移。請幾分鐘後重試。',

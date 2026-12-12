@@ -3,7 +3,14 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import type { NastechConnection } from '@/global'
 import { readKey, writeKey } from '@/lib/storage'
-import { $sessions, $sessionsLoading, mergeSessionPage, setConnection, setSessions, setSessionsLoading } from '@/store/session'
+import {
+  $sessions,
+  $sessionsLoading,
+  mergeSessionPage,
+  setConnection,
+  setSessions,
+  setSessionsLoading
+} from '@/store/session'
 import type { SessionInfo } from '@/types/nastech'
 
 import {
