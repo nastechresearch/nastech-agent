@@ -840,3 +840,56 @@ def test_reconciler_purges_after_a_failed_sequencer_pass_but_not_one_that_never_
     assert runs("failure", failed=True)
     assert not runs("skipped", failed=True)
     assert not runs("failure", cancelled=True)
+
+
+def _workflow_call_inputs(name):
+    on = workflow(name).get("on") or {}
+    call = on.get("workflow_call") or {}
+    return call.get("inputs") or {}, call.get("outputs") or {}
+
+
+def test_every_reusable_call_passes_only_declared_inputs():
+    """GitHub rejects a run at startup (conclusion=startup_failure, no jobs, no logs) when a
+    caller passes an input the called workflow_call never declared -- every canary dispatch
+    died exactly this way on an undeclared ``bundle_env``. Every local reusable call in every
+    workflow must stay inside the callee's declared input set, and must supply every required
+    input that carries no default."""
+    workflows_dir = ROOT / ".github/workflows"
+    violations = []
+    for path in sorted([*workflows_dir.glob("*.yml"), *workflows_dir.glob("*.yaml")]):
+        doc = YAML(typ="base").load(path.read_text(encoding="utf-8"))
+        for job_name, job in (doc.get("jobs") or {}).items():
+            uses = job.get("uses") if isinstance(job, dict) else None
+            if not uses or not str(uses).startswith("./.github/workflows/"):
+                continue
+            declared, _ = _workflow_call_inputs(Path(str(uses)).name)
+            given = job.get("with") or {}
+            unknown = sorted(set(given) - set(declared))
+            if unknown:
+                violations.append(f"{path.name}:{job_name} passes undeclared inputs {unknown} to {uses}")
+            for key, spec in declared.items():
+                if isinstance(spec, dict) and spec.get("required") and "default" not in spec and key not in given:
+                    violations.append(f"{path.name}:{job_name} omits required input {key} for {uses}")
+    assert not violations, "reusable workflow calls:\n" + "\n".join(violations)
+
+
+def test_desktop_validate_outputs_carry_admission_core_and_legacy_flags():
+    """stable.verify emits core-version/legacy-commit-build, and the Windows bundle legs read
+    them as needs.validate.outputs.*; without the job outputs the values arrive empty and a
+    legacy commit build is staged as a current-contract one."""
+    desktop = workflow("desktop-bundled-release.yml")
+    outputs = desktop["jobs"]["validate"]["outputs"]
+    assert outputs["core-version"] == "${{ steps.admission.outputs.core-version }}"
+    assert outputs["legacy-commit-build"] == "${{ steps.admission.outputs.legacy-commit-build || 'false' }}"
+
+
+def test_desktop_reusable_call_declares_the_claim_bundle_defaults():
+    """Stable Release passes needs.admit.outputs.bundle-env to every desktop bundle call; the
+    reusable workflow must declare bundle_env under workflow_call (not only workflow_dispatch)
+    or the whole release run fails to start."""
+    inputs, _ = _workflow_call_inputs("desktop-bundled-release.yml")
+    assert inputs["bundle_env"]["default"] == "{}"
+    jobs = workflow("stable-release.yml")["jobs"]
+    for name in ("candidates-darwin-arm64", "candidates-win32-arm64", "candidates-win32-x64",
+                 "candidates-win32-bundle", "candidates-termux"):
+        assert jobs[name]["with"]["bundle_env"] == "${{ needs.admit.outputs.bundle-env }}", name

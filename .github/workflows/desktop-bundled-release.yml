@@ -114,6 +114,10 @@ on:
         description: 'Stable only: smoke the staged per-arch MSIX packages in the win32-bundle call, beside assembly, instead of after each per-arch build.'
         type: boolean
         default: false
+      bundle_env:
+        description: 'A claim''s baked bundle defaults: JSON object of non-secret defaults (strings) or forced clears (null). Stable Release passes the admitted claim''s bundle-env here; a reusable call that received it without this input would be rejected at startup.'
+        type: string
+        default: '{}'
     outputs:
       darwin-arm64-receipt-url:
         value: ${{ jobs.stage-receipt-darwin-arm64.outputs.receipt-url }}
@@ -265,6 +269,10 @@ jobs:
       sha: ${{ steps.admission.outputs.sha }}
       tag-object: ${{ steps.admission.outputs.tag-object }}
       payload-version: ${{ steps.admission.outputs.payload-version }}
+      # stable.verify reports the payload's core version and whether the claim's commit
+      # predates claim-tag support; the Windows bundle legs read both through needs.validate.
+      core-version: ${{ steps.admission.outputs.core-version }}
+      legacy-commit-build: ${{ steps.admission.outputs.legacy-commit-build || 'false' }}
       release-epoch: ${{ steps.admission.outputs.release-epoch }}
       receiver-candidate: ${{ steps.admission.outputs.receiver-candidate }}
       public-root: ${{ steps.admission.outputs.public-root }}
