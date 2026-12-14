@@ -17,6 +17,14 @@ def test_the_default_ships_every_lane_this_fork_publishes():
     assert lane_set.select() == lane_set.DEFAULT
 
 
+def test_canary_never_submits_to_the_store_unless_asked():
+    # A canary publishes to the canary channels only; the Store lane needs the MS_STORE_*
+    # credentials this fork has never had, so it stays opt-in on a canary exactly as on DEFAULT.
+    assert "windows-store" not in lane_set.CANARY
+    assert lane_set.select(policy="canary") == lane_set.CANARY
+    assert lane_set.select(policy="canary", with_=["windows-store"]) == lane_set.CANARY | {"windows-store"}
+
+
 @pytest.mark.parametrize("kwargs,expected", [
     # The request that motivated lanes: only the Windows bundles and the image, no tests.
     ({"only": ["windows", "docker"]}, {"windows", "docker"}),

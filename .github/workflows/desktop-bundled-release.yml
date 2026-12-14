@@ -102,6 +102,10 @@ on:
         description: 'Build and stage without native smokes or in-build test suites. Set for unsigned canaries: their apps cannot pass native signature verification.'
         type: boolean
         default: false
+      bundle_env:
+        description: "A commit claim's baked bundle defaults (its claim bundleEnv); validate refuses anything else."
+        type: string
+        default: '{}'
       skip-signed:
         description: 'Stable candidates only: build no signed package at all -- no Azure signing for Windows, no Apple signing or notarization for macOS. Needs neither account.'
         type: boolean
@@ -265,6 +269,8 @@ jobs:
       sha: ${{ steps.admission.outputs.sha }}
       tag-object: ${{ steps.admission.outputs.tag-object }}
       payload-version: ${{ steps.admission.outputs.payload-version }}
+      core-version: ${{ steps.admission.outputs.core-version }}
+      legacy-commit-build: ${{ steps.admission.outputs.legacy-commit-build || 'false' }}
       release-epoch: ${{ steps.admission.outputs.release-epoch }}
       receiver-candidate: ${{ steps.admission.outputs.receiver-candidate }}
       public-root: ${{ steps.admission.outputs.public-root }}
