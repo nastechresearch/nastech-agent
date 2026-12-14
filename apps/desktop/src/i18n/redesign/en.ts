@@ -896,7 +896,8 @@ export const enRedesign: RedesignOverlay = {
         alwaysDescription: 'The folder is added to this agent’s sandbox. Nastech won’t ask again for it in any chat.'
       },
       network: {
-        alwaysDescription: 'The site is added to this agent’s allowed sites. Nastech won’t ask again for it in any chat.'
+        alwaysDescription:
+          'The site is added to this agent’s allowed sites. Nastech won’t ask again for it in any chat.'
       },
       timedOutSystemLine:
         'Approval timed out — the command was not run. Ask the agent to try again, or raise the limit in Settings → Safety → Approval timeout.',
@@ -1017,7 +1018,8 @@ export const enRedesign: RedesignOverlay = {
   },
   updates: {
     applyStatus: {
-      noReturn: 'Backend didn’t come back online. The update may not have completed — check the machine running Nastech.'
+      noReturn:
+        'Backend didn’t come back online. The update may not have completed — check the machine running Nastech.'
     }
   },
   freeTier: {

@@ -73,7 +73,9 @@ describe('media protocol helpers', () => {
 
     expect(isStreamableMediaPath(url)).toBe(true)
 
-    const response = await createMediaProtocolHandler(deps)(request(`nastech-media://remote/${encodeURIComponent(url)}`))
+    const response = await createMediaProtocolHandler(deps)(
+      request(`nastech-media://remote/${encodeURIComponent(url)}`)
+    )
 
     expect(response.status).toBe(206)
     expect(deps.fetchRemote).toHaveBeenCalledOnce()
@@ -370,7 +372,9 @@ describe('createMediaProtocolHandler', () => {
 
     expect(response.status).toBe(200)
     expect(fetchRemote).toHaveBeenCalledOnce()
-    expect((fetchRemote.mock.calls[0]?.[1] as Headers | undefined)?.get('authorization')).toBe('Bearer native-access-token')
+    expect((fetchRemote.mock.calls[0]?.[1] as Headers | undefined)?.get('authorization')).toBe(
+      'Bearer native-access-token'
+    )
     expect(fetchRemote.mock.calls[0]?.[2]).toBe('HEAD')
     expect(deps.fetchRemoteWithCookies).not.toHaveBeenCalled()
   })

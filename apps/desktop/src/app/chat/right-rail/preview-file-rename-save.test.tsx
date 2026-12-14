@@ -36,7 +36,10 @@ interface FakeFsOptions {
   files?: Record<string, string>
   onReadDataUrl?: (request: NastechApiRequest) => Promise<{ dataUrl: string }> | { dataUrl: string }
   onReadText?: (request: NastechApiRequest, requestedPath: string, readIndex: number) => Promise<void> | void
-  onRename?: (request: NastechApiRequest, body: { name: string; path: string }) => Promise<{ ok: boolean; path: string }>
+  onRename?: (
+    request: NastechApiRequest,
+    body: { name: string; path: string }
+  ) => Promise<{ ok: boolean; path: string }>
   onWriteText?: (request: NastechApiRequest, body: { content: string; path: string }) => Promise<void> | void
 }
 
@@ -203,7 +206,9 @@ describe('preview file rename and save coordination', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Overwrite' }))
     await screen.findByRole('button', { name: 'Edit' })
 
-    expect(writes).toEqual([{ content: 'unsaved draft before rename', path: '/workspace/renamed-note.txt', profile: 'default' }])
+    expect(writes).toEqual([
+      { content: 'unsaved draft before rename', path: '/workspace/renamed-note.txt', profile: 'default' }
+    ])
     expect(files.has('/workspace/note.txt')).toBe(false)
     expect(files.get('/workspace/renamed-note.txt')).toBe('unsaved draft before rename')
   })
@@ -448,7 +453,10 @@ describe('preview file rename and save coordination', () => {
 
     setPreviewScope('personal')
     $previewTabs.set([])
-    activateConnection({ connectionId: 'gateway-a', mode: 'remote', profile: 'personal' } as NastechConnection, 'personal')
+    activateConnection(
+      { connectionId: 'gateway-a', mode: 'remote', profile: 'personal' } as NastechConnection,
+      'personal'
+    )
     openFileTab('/workspace/shared.txt')
     const { editor } = await renderEditorForTab()
     replaceEditorText(editor, 'saved-personal')

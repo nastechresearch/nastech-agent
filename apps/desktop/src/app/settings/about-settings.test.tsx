@@ -1,7 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { DesktopUpdatePrestagePreference, DesktopUpdateStatus, DesktopVersionInfo, NastechConnection } from '@/global'
+import type {
+  DesktopUpdatePrestagePreference,
+  DesktopUpdateStatus,
+  DesktopVersionInfo,
+  NastechConnection
+} from '@/global'
 import { en } from '@/i18n/en'
 import { $confirmRequest, settleConfirm } from '@/store/confirm'
 import { notifyError } from '@/store/notifications'
@@ -65,7 +70,9 @@ vi.mock('@/store/updates', async (): Promise<Record<string, unknown>> => {
     checkUpdates: vi.fn<() => Promise<DesktopUpdateStatus | null>>().mockResolvedValue(null),
     refreshDesktopVersion: vi.fn<() => Promise<DesktopVersionInfo | null>>().mockResolvedValue(null),
     refreshPrestagePreference: vi.fn<() => Promise<DesktopUpdatePrestagePreference | null>>().mockResolvedValue(null),
-    setPrestagePreference: vi.fn<(enabled: boolean) => Promise<DesktopUpdatePrestagePreference | null>>().mockResolvedValue(null),
+    setPrestagePreference: vi
+      .fn<(enabled: boolean) => Promise<DesktopUpdatePrestagePreference | null>>()
+      .mockResolvedValue(null),
     setUpdateChannel: vi.fn<() => Promise<DesktopUpdateStatus | null>>().mockResolvedValue(null),
     sourceUpdateChannel: (await vi.importActual<typeof UpdatesStore>('@/store/updates')).sourceUpdateChannel,
     sourceUpdateTrack: (await vi.importActual<typeof UpdatesStore>('@/store/updates')).sourceUpdateTrack,
@@ -136,7 +143,11 @@ describe('AboutSettings', (): void => {
   })
 
   it('hides the Nastech Cloud backend update card and never checks it', (): void => {
-    $connection.set({ ...connection('remote'), baseUrl: 'https://lab.agents.nastechresearch.github.io', remoteKind: 'cloud' })
+    $connection.set({
+      ...connection('remote'),
+      baseUrl: 'https://lab.agents.nastechresearch.github.io',
+      remoteKind: 'cloud'
+    })
     render(<AboutSettings />)
 
     expect(screen.getByText(en.updates.latestBody)).toBeTruthy()
@@ -242,9 +253,13 @@ describe('AboutSettings', (): void => {
       expect(screen.getByText(en.updates.channels.stable)).toBeTruthy()
       expect(screen.getByText(about.packagedStableDescription)).toBeTruthy()
       const canaryLink = screen.getByRole('link', { name: about.downloadCanary })
-      expect(canaryLink.getAttribute('href')).toBe('https://nastech-assets.nastechresearch.workers.dev/releases/canary/index.html')
+      expect(canaryLink.getAttribute('href')).toBe(
+        'https://nastech-assets.nastechresearch.workers.dev/releases/canary/index.html'
+      )
       fireEvent.click(canaryLink)
-      expect(openExternal).toHaveBeenCalledWith('https://nastech-assets.nastechresearch.workers.dev/releases/canary/index.html')
+      expect(openExternal).toHaveBeenCalledWith(
+        'https://nastech-assets.nastechresearch.workers.dev/releases/canary/index.html'
+      )
 
       $desktopVersion.set({
         ...$desktopVersion.get()!,
@@ -401,9 +416,7 @@ describe('AboutSettings', (): void => {
       const { rerender } = render(<AboutSettings />)
 
       expect(
-        screen.getByText(
-          'v0.23.6+5 · The backend is ahead of the latest release (Stable v0.23.6) · Last checked never'
-        )
+        screen.getByText('v0.23.6+5 · The backend is ahead of the latest release (Stable v0.23.6) · Last checked never')
       ).toBeTruthy()
 
       $backendUpdateStatus.set({
@@ -416,9 +429,7 @@ describe('AboutSettings', (): void => {
       })
       rerender(<AboutSettings />)
       expect(
-        screen.getByText(
-          'v0.24.0 · The backend is running the latest version (Canary v0.24.0) · Last checked never'
-        )
+        screen.getByText('v0.24.0 · The backend is running the latest version (Canary v0.24.0) · Last checked never')
       ).toBeTruthy()
 
       $backendUpdateStatus.set({ supported: true, behind: 0 })

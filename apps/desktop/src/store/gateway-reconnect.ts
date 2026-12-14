@@ -25,9 +25,7 @@ export function registerPrimaryGatewayRecovery(
   }
 }
 
-export function recoverRegisteredPrimaryGateway(
-  gateway: NastechGateway
-): Promise<PrimaryGatewayRecoveryResult> | null {
+export function recoverRegisteredPrimaryGateway(gateway: NastechGateway): Promise<PrimaryGatewayRecoveryResult> | null {
   const handler = primaryRecoveryHandlers.get(gateway)
 
   return handler ? handler() : null

@@ -41,7 +41,11 @@ describe('parseGithubPrUrl', () => {
     ['https://github.com/NastechResearch/nastech-agent/pull/164443/files', 'files', ''],
     ['https://github.com/NastechResearch/nastech-agent/pull/164443/commits', 'commits', ''],
     ['https://github.com/NastechResearch/nastech-agent/pull/164443/checks', 'checks', ''],
-    ['https://github.com/NastechResearch/nastech-agent/pull/164443#discussion_r4809715896', '', 'discussion_r4809715896'],
+    [
+      'https://github.com/NastechResearch/nastech-agent/pull/164443#discussion_r4809715896',
+      '',
+      'discussion_r4809715896'
+    ],
     ['https://github.com/NastechResearch/nastech-agent/pull/164443#pullrequestreview-123', '', 'pullrequestreview-123'],
     ['https://github.com/NastechResearch/nastech-agent/pull/164443/files#issuecomment-9', 'files', 'issuecomment-9'],
     ['https://www.github.com/NastechResearch/nastech-agent/pull/164443?w=1', '', '']
@@ -102,7 +106,7 @@ describe('isRestatedPrLabel', () => {
     expect(isRestatedPrLabel(label, ref)).toBe(false)
   })
 
-  it('keeps an explicit other/repo#N label on that repository\'s own link', () => {
+  it("keeps an explicit other/repo#N label on that repository's own link", () => {
     const other = parseGithubPrUrl('https://github.com/other/repo/pull/42')!
 
     expect(isRestatedPrLabel('other/repo#42', other)).toBe(false)
@@ -191,7 +195,7 @@ describe('loadGithubPrPreview', () => {
     expect(await loadGithubPrPreview(ref)).toMatchObject({ data: { state: 'open' }, status: 'ready' })
   })
 
-  it('asks another gateway or profile anew instead of reusing the first owner\'s cached error', async () => {
+  it("asks another gateway or profile anew instead of reusing the first owner's cached error", async () => {
     const withoutAccess = { connectionId: null, identity: 'local', profile: null }
     const withAccess = { connectionId: 'remote-1', identity: 'remote-1', profile: 'work' }
     api.mockRejectedValueOnce(new Error('404 Not Found')).mockResolvedValueOnce(PREVIEW)
@@ -244,7 +248,11 @@ describe('loadGithubPrPreview', () => {
         identity: 'remote-1',
         profile: 'work'
       })
-      expect(githubPrOwnerFor({ profile: 'work' })).toEqual({ connectionId: 'local', identity: 'local', profile: 'work' })
+      expect(githubPrOwnerFor({ profile: 'work' })).toEqual({
+        connectionId: 'local',
+        identity: 'local',
+        profile: 'work'
+      })
       expect(githubPrOwnerFor({})).toEqual({ connectionId: 'local', identity: 'local', profile: 'default' })
     } finally {
       setApiRequestConnection(null)

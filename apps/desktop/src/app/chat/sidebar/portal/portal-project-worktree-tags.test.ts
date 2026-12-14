@@ -23,7 +23,13 @@ const tree = (groups: SidebarSessionGroup[], path = '/code/nastech-agent'): Side
     label: 'Nastech Agent',
     path,
     repos: [
-      { groups, id: path, label: 'nastech-agent', path, sessionCount: groups.reduce((n, g) => n + g.sessions.length, 0) }
+      {
+        groups,
+        id: path,
+        label: 'nastech-agent',
+        path,
+        sessionCount: groups.reduce((n, g) => n + g.sessions.length, 0)
+      }
     ],
     sessionCount: groups.reduce((n, g) => n + g.sessions.length, 0)
   }

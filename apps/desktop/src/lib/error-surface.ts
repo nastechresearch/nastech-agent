@@ -196,12 +196,7 @@ function freeModelField(raw: { free_model?: unknown }): Partial<ErrorSurface> {
 // OAuth-only providers never take a pasted API key; an older backend that
 // omitted `auth_kind` (or dropped `provider` on a pre-agent resolution
 // failure) must still route to sign-in instead of Settings → API keys.
-const OAUTH_ONLY_PROVIDERS: ReadonlySet<string> = new Set([
-  'minimax-oauth',
-  'nastech',
-  'openai-codex',
-  'xai-oauth'
-])
+const OAUTH_ONLY_PROVIDERS: ReadonlySet<string> = new Set(['minimax-oauth', 'nastech', 'openai-codex', 'xai-oauth'])
 
 const OAUTH_AUTH_ERROR_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bnot logged into nastech portal\b|\bno (?:access|refresh) token found for nastech portal\b/i, 'nastech'],

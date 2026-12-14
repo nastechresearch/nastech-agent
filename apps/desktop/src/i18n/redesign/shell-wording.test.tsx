@@ -36,8 +36,12 @@ describe('per-shell wording', () => {
     const classic = resolveTranslations('en', 'classic').connectorsPage
     const redesign = resolveTranslations('en', 'redesign').connectorsPage
 
-    expect(classic.dialog.disconnectBody).toBe('Nastech stops acting as this account. You can connect again at any time.')
-    expect(classic.accounts.removeBody).toBe('Nastech stops acting as this account. Your other accounts stay connected.')
+    expect(classic.dialog.disconnectBody).toBe(
+      'Nastech stops acting as this account. You can connect again at any time.'
+    )
+    expect(classic.accounts.removeBody).toBe(
+      'Nastech stops acting as this account. Your other accounts stay connected.'
+    )
     expect(redesign.dialog.disconnectBody).toMatch(/for all agents using the same Nastech account/)
     expect(redesign.accounts.removeBody).toMatch(/for all agents using the same Nastech account/)
     expect(TRANSLATIONS.en.cron.blueprints.scheduleIt).toBe('Schedule it')

@@ -26,7 +26,7 @@ export const esRedesign: RedesignOverlay = {
         'Esto desconecta la cuenta para todos los agentes que usan la misma cuenta de Nastech, no solo para este agente. Puedes volver a conectarla cuando quieras.',
       nastechLine: 'Las apps de Nastech siguen a tu cuenta, no al agente.',
       rulesSignIn: 'Inicia sesión para cambiar lo que el agente puede hacer aquí.',
-      appSwitch: (name: string) => `El agente puede usar ${name}`,
+      appSwitch: (name: string) => `El agente puede usar ${name}`
     },
     accounts: {
       removeBody:
@@ -257,7 +257,8 @@ export const esRedesign: RedesignOverlay = {
         unavailableDetail: reason => `Nastech no pudo servir la aplicación web: ${reason}`,
         restartBusy:
           'Guardado. Hay un chat en curso, así que Nastech no se reinició. Elige «Reiniciar Nastech» cuando termine.',
-        restartFailed: 'Guardado, pero Nastech no pudo reiniciarse. Elige «Reiniciar Nastech» para volver a intentarlo.',
+        restartFailed:
+          'Guardado, pero Nastech no pudo reiniciarse. Elige «Reiniciar Nastech» para volver a intentarlo.',
         restartFailedBecause: reason => `Nastech no pudo reiniciarse: ${reason}`,
         startTimedOut: 'Nastech no sirvió la aplicación web en 90 segundos.',
         stopTimedOut: 'Nastech no dejó de servir la aplicación web en 90 segundos.',
@@ -409,7 +410,8 @@ export const esRedesign: RedesignOverlay = {
   },
   skills: {
     plugins: {
-      agentBlurb: 'Amplían el agente seleccionado: herramientas, hooks, proveedores. Se aplican tras reiniciar Nastech.',
+      agentBlurb:
+        'Amplían el agente seleccionado: herramientas, hooks, proveedores. Se aplican tras reiniciar Nastech.',
       halfDesktopHint: 'esta app, igual para todos los agentes',
       halfAgentIn: (profile: string) => `Agente: ${profile}`,
       defaultProfile: 'Agente predeterminado',

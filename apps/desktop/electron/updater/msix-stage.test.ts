@@ -53,7 +53,9 @@ afterEach((): void => {
 
 describe('checkAppInstallerMainEntry', () => {
   it('accepts a MainBundle on the feed origin for the installed identity', () => {
-    expect(checkAppInstallerMainEntry(CANARY_ENTRY, FEED_URL, 'NastechResearch.NastechBundledCanary')).toEqual(CANARY_ENTRY)
+    expect(checkAppInstallerMainEntry(CANARY_ENTRY, FEED_URL, 'NastechResearch.NastechBundledCanary')).toEqual(
+      CANARY_ENTRY
+    )
   })
 
   it('rejects cross-origin URIs, bad versions, identity mismatches, and missing attributes', () => {
@@ -333,7 +335,8 @@ exit $code
       {
         event: 'error',
         ok: false,
-        error: 'Descriptor publisher CN=Someone Else does not match the installed CN=Nastech Research, O=Nastech Research'
+        error:
+          'Descriptor publisher CN=Someone Else does not match the installed CN=Nastech Research, O=Nastech Research'
       }
     ])
   }, 30_000)

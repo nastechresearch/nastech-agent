@@ -178,7 +178,9 @@ export function registerNativeNotifications({
   })
   // Read-only, so the renderer can tell ahead of time whether `nastech:notify` could show anything.
   // Linux asks the session bus for a notification service each time it is asked.
-  ipcMain.handle('nastech:notify:supported', () => (isLinux ? getLinuxNotifications().then(linux => linux.available()) : supported()))
+  ipcMain.handle('nastech:notify:supported', () =>
+    isLinux ? getLinuxNotifications().then(linux => linux.available()) : supported()
+  )
 
   return {
     dispose: () => {

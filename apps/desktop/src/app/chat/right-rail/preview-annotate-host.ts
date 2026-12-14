@@ -99,7 +99,9 @@ export function overlayInstallScript(source: string, session = ++nextOverlaySess
     `if ((window.__nastechAnnotateSession || 0) >= ${session}) return;` +
     `window.__nastechAnnotateSession = ${session};` +
     'if (window.__nastechAnnotate) window.__nastechAnnotate.teardown();' +
-    'var api=' + source + ';window.__nastechAnnotate=api;api.install();})()'
+    'var api=' +
+    source +
+    ';window.__nastechAnnotate=api;api.install();})()'
   )
 }
 

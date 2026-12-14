@@ -133,7 +133,8 @@ export class MockApiClient {
  */
 export function installMockApiClient(extraBridge: Partial<Window['nastechDesktop']> = {}) {
   const api = vi.fn(<T = unknown>(request: NastechApiRequest): Promise<T> => MockApiClient.dispatch<T>(request))
-  const current = typeof window !== 'undefined' ? (window as { nastechDesktop?: Record<string, unknown> }).nastechDesktop : undefined
+  const current =
+    typeof window !== 'undefined' ? (window as { nastechDesktop?: Record<string, unknown> }).nastechDesktop : undefined
 
   Object.defineProperty(window, 'nastechDesktop', {
     configurable: true,

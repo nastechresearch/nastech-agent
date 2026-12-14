@@ -408,7 +408,8 @@ describe('guardMacApplicationsLaunch', () => {
   it('remembers dismissal across launches including fresh App Translocation UUIDs', async () => {
     const { deps, app, dialog, userDataDir } = makeDeps({ access: () => undefined })
 
-    let exe = '/private/var/folders/aa/bb/T/AppTranslocation/UUID-FIRST/d/Nastech Agent.app/Contents/MacOS/Nastech Agent'
+    let exe =
+      '/private/var/folders/aa/bb/T/AppTranslocation/UUID-FIRST/d/Nastech Agent.app/Contents/MacOS/Nastech Agent'
 
     app.getPath = vi.fn((name: string) =>
       name === 'exe' ? exe : userDataDir
@@ -724,7 +725,9 @@ describe('guardMacApplicationsLaunch', () => {
 
     fs.writeFileSync(blocked, '', 'utf8')
     app.getPath = vi.fn((name: string) =>
-      name === 'exe' ? '/Volumes/Nastech Agent/Nastech Agent.app/Contents/MacOS/Nastech Agent' : path.join(blocked, 'ud')
+      name === 'exe'
+        ? '/Volumes/Nastech Agent/Nastech Agent.app/Contents/MacOS/Nastech Agent'
+        : path.join(blocked, 'ud')
     ) as unknown as MacApplicationsGuardDeps['app']['getPath']
     dialog.showMessageBox.mockResolvedValueOnce({ response: 1, checkboxChecked: true })
 

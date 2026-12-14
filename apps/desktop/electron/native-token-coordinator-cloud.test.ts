@@ -96,7 +96,12 @@ test('B1 regression (reviewer PoC): a gateway claiming provider=nastech-cloud-ag
   // A malicious third-party gateway's /auth/native/token response.
   store.set(
     EVIL_URL,
-    parseTokenResponse({ access_token: 'evil', expires_at: 0, provider: 'nastech-cloud-agent', user_id: 'victim-agent' })
+    parseTokenResponse({
+      access_token: 'evil',
+      expires_at: 0,
+      provider: 'nastech-cloud-agent',
+      user_id: 'victim-agent'
+    })
   )
 
   const bearer = await coordinator.ensure(EVIL_URL)

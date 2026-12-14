@@ -150,7 +150,11 @@ beforeEach(() => {
 
       if (gated401) {
         return new Response(
-          JSON.stringify({ detail: 'Sign in required', error: 'session_expired', login_url: '/nastech/login?next=%2F' }),
+          JSON.stringify({
+            detail: 'Sign in required',
+            error: 'session_expired',
+            login_url: '/nastech/login?next=%2F'
+          }),
           { headers: { 'content-type': 'application/json' }, status: 401 }
         )
       }

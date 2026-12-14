@@ -84,7 +84,11 @@ export interface BackendOwnershipInput {
  * backend all outlive it; but any server the app itself manages (another
  * window's SSH connection) might be where the turn is running, so it counts.
  */
-export function backendOwnedByApp({ ownedBackendCount, primaryRouteKind, primarySshAttached = false }: BackendOwnershipInput): boolean {
+export function backendOwnedByApp({
+  ownedBackendCount,
+  primaryRouteKind,
+  primarySshAttached = false
+}: BackendOwnershipInput): boolean {
   return (primaryRouteKind === 'ssh' && !primarySshAttached) || ownedBackendCount > 0
 }
 
@@ -127,7 +131,8 @@ export function quitPromptFor(
       .filter(line => line !== null)
       .join('\n')
       .trim(),
-    message: work.count === 1 ? 'Nastech is still working on 1 chat.' : `Nastech is still working on ${work.count} chats.`
+    message:
+      work.count === 1 ? 'Nastech is still working on 1 chat.' : `Nastech is still working on ${work.count} chats.`
   }
 }
 

@@ -32,7 +32,9 @@ it('a pop-out opened onto a machine that is not a Cloud row keeps its own recove
   } as never)
   window.history.replaceState(null, '', '/?win=secondary&connectionId=box&profile=default')
 
-  expect(parkCloudPrimaryBoot(new Error('Timed out connecting to Nastech backend after 8000ms'), () => true)).toBe(false)
+  expect(parkCloudPrimaryBoot(new Error('Timed out connecting to Nastech backend after 8000ms'), () => true)).toBe(
+    false
+  )
   expect($primaryGatewayRoute.get().connectionId).toBeNull()
 })
 

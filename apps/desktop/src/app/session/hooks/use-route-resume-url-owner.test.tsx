@@ -62,7 +62,11 @@ describe('useRouteResume URL owner routing', () => {
     const creatingSessionRef = { current: false }
     const selectedStoredSessionIdRef: MutableRefObject<null | string> = { current: null }
     window.document.documentElement.dataset.nastechDesktopHost = 'browser'
-    window.history.replaceState(null, '', '/?profile=nastech-contributor#/remote-1?connection=dados-fly&profile=default')
+    window.history.replaceState(
+      null,
+      '',
+      '/?profile=nastech-contributor#/remote-1?connection=dados-fly&profile=default'
+    )
 
     render(
       <RouteResumeUrlHarness

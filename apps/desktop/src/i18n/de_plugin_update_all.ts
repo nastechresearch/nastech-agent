@@ -13,7 +13,8 @@ export const dePluginUpdateAll: PluginUpdateAllTranslations = {
   checkingForUpdates: 'Wird geprüft…',
   updatesAvailable: (count: number) => `${count} Plugin-Update${count === 1 ? '' : 's'} verfügbar`,
   checkFailed: 'Updates konnten nicht geprüft werden',
-  checkUnsupported: 'Dieses Backend kann nicht nach Plugin-Updates suchen. Nastech aktualisieren, um dies zu aktivieren',
+  checkUnsupported:
+    'Dieses Backend kann nicht nach Plugin-Updates suchen. Nastech aktualisieren, um dies zu aktivieren',
   autoUpdate: 'Automatisch aktualisieren',
   autoUpdateTip: (hours: number) =>
     `Plugin-Updates automatisch anwenden, wenn das Gateway prüft (alle ${hours} h). Neuer Code wird in neuen Sitzungen geladen.`,

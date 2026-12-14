@@ -283,7 +283,9 @@ describe('loadLinearIssuePreview', () => {
     api.mockImplementation(() => new Promise(resolve => resolvers.push(() => resolve(PREVIEW))))
 
     const ids = Array.from({ length: 6 }, (_, i) => `HADESK-${i + 1}`)
-    const lookups = ids.map(identifier => loadLinearIssuePreview({ identifier, workspace: 'nastech' }).catch(() => null))
+    const lookups = ids.map(identifier =>
+      loadLinearIssuePreview({ identifier, workspace: 'nastech' }).catch(() => null)
+    )
     const flush = () => new Promise(resolve => setTimeout(resolve, 0))
 
     await flush()
