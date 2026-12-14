@@ -181,7 +181,9 @@ def test_a_canary_runs_every_stable_job_with_every_lane_and_differs_only_in_publ
     jobs = workflow("stable-release.yml")["jobs"]
     # The canary app cannot upgrade a stable install; install-e2e tests old stable -> this commit.
     # Termux stays opt-in via --with termux, matching DEFAULT.
-    assert lane_set.CANARY == frozenset(lane_set.NAMES) - {"upgrade"}
+    # windows-store stays opt-in too: a canary never submits to Partner Center, and this
+    # fork has never had the MS_STORE_* credentials the lane needs (see lanes.DEFAULT).
+    assert lane_set.CANARY == frozenset(lane_set.NAMES) - {"upgrade", "windows-store"}
     canary = lane_set.jobs_to_run(lane_set.CANARY, "canary")
     assert set(canary) <= set(jobs)
     upgrade = {job for job, needs in lane_set.JOB_LANES.items() if "upgrade" in needs}
@@ -840,3 +842,65 @@ def test_reconciler_purges_after_a_failed_sequencer_pass_but_not_one_that_never_
     assert runs("failure", failed=True)
     assert not runs("skipped", failed=True)
     assert not runs("failure", cancelled=True)
+
+
+def _workflow_call_inputs(name):
+    doc = workflow(name)
+    on = doc.get("on") or {}
+    call = on.get("workflow_call") or {}
+    return call.get("inputs") or {}, call.get("outputs") or {}
+
+
+def test_every_reusable_call_passes_only_declared_inputs():
+    """GitHub refuses a run at startup (conclusion=startup_failure, no jobs, no logs) when a
+    caller passes an input the called workflow_call never declared -- the rc.1-v1.0.1 stable
+    dispatch died exactly this way on an undeclared ``bundle_env``. Every local reusable call
+    in every workflow must stay inside the callee's declared input set, and must supply every
+    required input that carries no default."""
+    workflows_dir = ROOT / ".github/workflows"
+    for path in sorted([*workflows_dir.glob("*.yml"), *workflows_dir.glob("*.yaml")]):
+        doc = YAML(typ="base").load(path.read_text(encoding="utf-8"))
+        for job_name, job in (doc.get("jobs") or {}).items():
+            uses = job.get("uses") if isinstance(job, dict) else None
+            if not uses or not str(uses).startswith("./.github/workflows/"):
+                continue
+            declared, _ = _workflow_call_inputs(Path(str(uses)).name)
+            given = job.get("with") or {}
+            unknown = sorted(set(given) - set(declared))
+            assert not unknown, f"{path.name}:{job_name} passes undeclared inputs {unknown} to {uses}"
+            for key, spec in declared.items():
+                if isinstance(spec, dict) and spec.get("required") and "default" not in spec:
+                    assert key in given, f"{path.name}:{job_name} omits required input {key} for {uses}"
+
+
+def test_desktop_validate_outputs_carry_admission_core_and_legacy_flags():
+    """stable.verify emits core-version/legacy-commit-build only for a commit claim, and the
+    Windows bundle legs read them as needs.validate.outputs.*; without the job outputs the
+    mapping they arrive empty and a legacy commit build is staged as a current-contract one."""
+    desktop = workflow("desktop-bundled-release.yml")
+    outputs = desktop["jobs"]["validate"]["outputs"]
+    assert outputs["core-version"] == "${{ steps.admission.outputs.core-version }}"
+    assert outputs["legacy-commit-build"] == "${{ steps.admission.outputs.legacy-commit-build || 'false' }}"
+    # The claim's baked bundle defaults cross the reusable boundary on bundle_env: the caller
+    # passes the admitted claim's bundle-env, so the callee must declare the input.
+    inputs, _ = _workflow_call_inputs("desktop-bundled-release.yml")
+    assert inputs["bundle_env"]["default"] == "{}"
+    jobs = workflow("stable-release.yml")["jobs"]
+    for name in ("candidates-darwin-arm64", "candidates-win32-arm64", "candidates-win32-x64",
+                 "candidates-win32-bundle", "candidates-termux"):
+        assert jobs[name]["with"]["bundle_env"] == "${{ needs.admit.outputs.bundle-env }}", name
+
+
+def test_scheduled_canary_may_publish_without_green_manual_canary_waits_by_default():
+    """release.py records the scheduled canary as --no-require-green (its candidate publishes
+    once built and smoked; red suites still report) while a manual dispatch defaults to
+    waiting for every suite. The dispatch input is the operator's opt-out of that wait."""
+    canary = workflow("canary-release.yml")
+    dispatch = (canary["on"] or {}).get("workflow_dispatch") or {}
+    require_green = (dispatch.get("inputs") or {}).get("require_green") or {}
+    assert str(require_green.get("default")).lower() == "true"
+    tag_step = next(step for step in canary["jobs"]["tag"]["steps"] if "run" in step)
+    assert tag_step["env"]["REQUIRE_GREEN"] == (
+        "${{ github.event_name == 'workflow_dispatch' && inputs.require_green && 'true' || 'false' }}")
+    run = tag_step["run"]
+    assert "--no-require-green" in run and '"$green"' in run
