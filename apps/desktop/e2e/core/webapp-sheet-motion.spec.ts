@@ -145,6 +145,15 @@ async function assertSheetEnterAndCloseFlows(
   // 1. Open and assert enter animations, line-by-line stagger, fade sweep, and drawn ×.
   await openTrigger()
   await page.locator('[data-slot="sheet-content"], [data-slot="connection-sheet"]').waitFor({ state: 'attached' })
+  // startSheetReveal tags targets in a layout effect after mount. Wait until all
+  // expected lines carry --sheet-reveal-delay before sampling the timing, or a
+  // fast inspect sees only the first lines and reports a false line-count gap.
+  await expect
+    .poll(async () => (await inspectEnterState(page)).revealLines.length, {
+      message: `${opts.label}: all reveal lines tagged`,
+      timeout: 5_000
+    })
+    .toBeGreaterThanOrEqual(opts.minLines)
   const enter = await inspectEnterMotion(page)
 
   expect(enter.contentAnims, `${opts.label}: sheet enter animation`).toEqual(

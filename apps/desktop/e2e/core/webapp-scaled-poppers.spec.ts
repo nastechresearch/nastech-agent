@@ -181,11 +181,14 @@ test('model picker aligns to its right-edge trigger, scrolls, and keeps submenus
 
     for (const percent of [80, 100, 110, 125, 150, 200]) {
       await setScale(page, percent)
-      const triggerBox = (await trigger.boundingBox())!
       await trigger.click()
       const menu = page.locator('[data-slot="dropdown-menu-content"]')
       await expectContained(menu, page, `model picker at ${percent}%`)
 
+      // Read both boxes after opening: the menu can add a scrollbar / shift the
+      // trigger at some zoom levels, so a box captured before the click compares
+      // against pre-reflow geometry and reports a false alignment error.
+      const triggerBox = (await trigger.boundingBox())!
       const menuBox = (await menu.boundingBox())!
       // align="end" anchors the menu's right edge to the trigger's right edge (never shifted past it).
       expect(Math.abs(menuBox.x + menuBox.width - (triggerBox.x + triggerBox.width))).toBeLessThanOrEqual(4)

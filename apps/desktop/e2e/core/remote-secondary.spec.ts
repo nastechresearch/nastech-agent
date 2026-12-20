@@ -348,9 +348,13 @@ test('bot on a remote secondary connection: a client-only image reaches it as by
         'the model received the client image bytes'
       ).toBe(true)
 
+      // Only the REMOTE bot turn is cross-machine. The window's own local primary
+      // legitimately knows its own cwd, and the provider fake records those
+      // marker-less completions too; scoping to this turn is the contract
+      // (#120730) that a client-only path never crosses to the remote backend.
       expect(
-        JSON.stringify(provider.completions.map(c => c.body)).includes(clientBox.root),
-        'no client-side path ever reached the backend'
+        JSON.stringify(provider.completions.filter(c => c.marker === U1).map(c => c.body)).includes(clientBox.root),
+        'no client-side path ever reached the remote backend'
       ).toBe(false)
       expect(JSON.stringify(ws.sent).includes(clientPath), 'the client path never went on the wire').toBe(false)
     })

@@ -205,8 +205,11 @@ test('remote backend: first chat, image bytes not client paths, rename across a 
         'the model received the client image bytes'
       ).toBe(true)
 
-      const everySent = JSON.stringify(provider.completions.map(c => c.body))
-      expect(everySent.includes(clientBox.root), 'no client-side path ever reached the backend').toBe(false)
+      // The window's local primary legitimately sees its own cwd; the fake records
+      // those marker-less completions too. The cross-machine contract (#120730) is
+      // about the remote turn that staged the client-only image (U2).
+      const everySent = JSON.stringify(provider.completions.filter(c => c.marker === U(2)).map(c => c.body))
+      expect(everySent.includes(clientBox.root), 'no client-side path ever reached the remote backend').toBe(false)
       const sentOnWire = JSON.stringify(ws.sent)
       expect(sentOnWire.includes(`"path":"${clientPath}"`), 'the client path was never sent as an attach path').toBe(
         false

@@ -50,8 +50,14 @@ test.afterAll(async () => {
 })
 
 async function setScale(page: Page, percent: number) {
-  await page.evaluate(value => {
+  await page.evaluate(async value => {
     ;(window as unknown as { setTestZoom: (percent: number) => void }).setTestZoom(value)
+    // CSS zoom is applied synchronously, but Radix's floating positioning remeasures
+    // on the resize event the zoom dispatches; wait for two frames like the other
+    // scaled-viewport specs so a menu's boundingBox is read after that reflow.
+    await new Promise<void>(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+    })
   }, percent)
 }
 
